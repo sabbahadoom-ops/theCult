@@ -154,6 +154,17 @@
       p.rect(5, 26, 59, 30, [70, 90, 110]);                // 수술실 띠
       p.rect(28, 0, 36, 4, [20, 20, 20]);
     }, 27);
+    // 안쪽 유리 칸막이 (바깥에 면한 유리는 렌더러가 먼 풍경을 그린다)
+    T.hospital_glass = tex(p => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const frame = x < 2 || x > 61 || y < 2 || y > 59 || Math.abs(y - 43) < 1;
+        const streak = ((x * 2 + y) % 40) < 3;
+        const n = (p.rng() - 0.5) * 6;
+        if (frame) p.set(x, y, 54, 58, 62);
+        else if (streak) p.set(x, y, 190 + n, 206 + n, 210 + n);
+        else p.set(x, y, 128 + n, 150 + n, 156 + n);
+      }
+    }, 34);
     T.hospital_shutter = tex(p => slats(p, [130, 134, 136]), 31);
     T.hospital_shutter_fire = tex(p => slats(p, [150, 70, 56]), 32);
     T.hospital_shutter_gap = tex(p => slats(p, [126, 128, 130], 9), 33);

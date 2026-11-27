@@ -312,18 +312,18 @@
 
     refreshHint() {
       const g = this.game;
-      if (!g || !g.state || this.modal || g.inBattle || g.busy && g.anim) { if (this.modal || (g && g.inBattle)) this.el.hint.hidden = true; return; }
-      const f = g.frontInfo();
+      if (!g || !g.state || this.modal || g.inBattle || g.scene || g.busy && g.anim) { if (this.modal || (g && (g.inBattle || g.scene))) this.el.hint.hidden = true; return; }
+      const f = this.el.map.hidden ? g.frontInfo() : null;
       this.el.hint.hidden = !f;
-      if (f) this.el.hint.textContent = f === 'door' ? '문 ▸ 조사' : '무언가 있다 ▸ 조사';
+      if (f) this.el.hint.textContent = { door: '문 ▸ 조사', side: '앞면은 다른 쪽이다', object: '무언가 있다 ▸ 조사' }[f];
     }
 
     // ---------------------------------------------------------------- 자동 지도
     toggleMap() {
-      if (this.el.map.hidden) { this.el.map.hidden = false; HE.drawAutomap(this.el.map, this.game); }
+      if (this.el.map.hidden) { this.el.map.hidden = false; HE.drawAutomap(this.el.map, this.game); this.refreshHint(); }
       else this.closeMap();
     }
-    closeMap() { this.el.map.hidden = true; }
+    closeMap() { this.el.map.hidden = true; this.refreshHint(); }
 
     // ---------------------------------------------------------------- 전체 화면 카드
     card(html, buttons) {

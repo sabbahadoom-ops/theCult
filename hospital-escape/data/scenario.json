@@ -24,7 +24,8 @@
       "#": "벽",
       ".": "열림",
       "D": "일반 문",
-      "1-9": "특수 문 (해당 층 doors의 키)"
+      "1-9": "특수 문 (해당 층 doors의 키)",
+      "G": "유리 (통과 불가, 맵 밖에 면하면 바깥 풍경이 보임)"
     },
     "note": "칸 (x,y) = 문자 (행 2y+1, 열 2x+1). 같은 글자가 여러 칸에 있으면 같은 이벤트를 공유한다."
   },
@@ -376,7 +377,9 @@
           "object": {
             "render": "stack",
             "model": "safe",
-            "blocking": true
+            "blocking": true,
+            "facing": "S",
+            "wrongSideText": "금고의 옆면이다. 다이얼은 남쪽을 향해 있다."
           },
           "do": [
             {
@@ -509,7 +512,8 @@
           "object": {
             "render": "stack",
             "model": "monitor",
-            "blocking": true
+            "blocking": true,
+            "facing": "W"
           },
           "do": [
             {
@@ -559,6 +563,12 @@
         },
         "A": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "chain",
+            "down": "open"
+          },
           "do": [
             {
               "choice": {
@@ -595,6 +605,11 @@
         },
         "B": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "down": "open"
+          },
           "do": [
             {
               "choice": {
@@ -841,7 +856,8 @@
           "object": {
             "render": "stack",
             "model": "terminal",
-            "blocking": true
+            "blocking": true,
+            "facing": "S"
           },
           "do": [
             {
@@ -950,7 +966,8 @@
           "object": {
             "render": "stack",
             "model": "vending_machine",
-            "blocking": true
+            "blocking": true,
+            "facing": "S"
           },
           "do": [
             {
@@ -1105,6 +1122,12 @@
         },
         "A": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "open",
+            "down": "rubble"
+          },
           "do": [
             {
               "choice": {
@@ -1141,6 +1164,12 @@
         },
         "B": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "up": "welded",
+            "down": "open"
+          },
           "do": [
             {
               "choice": {
@@ -1301,7 +1330,9 @@
           "object": {
             "render": "stack",
             "model": "generator_panel",
-            "blocking": true
+            "blocking": true,
+            "facing": "E",
+            "wrongSideText": "제어반 옆면이다. 레버와 계기판은 동쪽을 향해 있다."
           },
           "do": [
             {
@@ -1625,6 +1656,12 @@
         },
         "A": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "rubble",
+            "down": "shutter"
+          },
           "do": [
             {
               "choice": {
@@ -1657,6 +1694,18 @@
         },
         "B": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "up": "open",
+            "down": {
+              "if": {
+                "flag": "shutter_1f_open"
+              },
+              "then": "open",
+              "else": "shutter"
+            }
+          },
           "do": [
             {
               "choice": {
@@ -1881,7 +1930,8 @@
           "object": {
             "render": "stack",
             "model": "control_panel",
-            "blocking": true
+            "blocking": true,
+            "facing": "W"
           },
           "do": [
             {
@@ -1986,7 +2036,8 @@
           "object": {
             "render": "stack",
             "model": "payphone",
-            "blocking": true
+            "blocking": true,
+            "facing": "W"
           },
           "do": [
             {
@@ -2021,7 +2072,8 @@
           "object": {
             "render": "stack",
             "model": "television",
-            "blocking": true
+            "blocking": true,
+            "facing": "N"
           },
           "do": [
             {
@@ -2108,6 +2160,11 @@
         },
         "A": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "shutter"
+          },
           "do": [
             {
               "choice": {
@@ -2132,6 +2189,17 @@
         },
         "B": {
           "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "up": {
+              "if": {
+                "flag": "shutter_1f_open"
+              },
+              "then": "open",
+              "else": "shutter"
+            }
+          },
           "do": [
             {
               "choice": {

@@ -19,6 +19,7 @@
     CAMERA_OFFSET: 0.3,  // 칸 중심에서 뒤로 물러난 거리
     MOVE_MS: 190,
     TURN_MS: 160,
+    DOOR_MS: 220,
     ENCOUNTER_COOLDOWN: 4, // 전투 직후 이만큼 걷는 동안은 랜덤 인카운트 없음
   };
 

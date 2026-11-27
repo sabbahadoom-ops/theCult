@@ -10,6 +10,12 @@
     const st = game.state, R = game.rules, fl = R.floor;
     const visited = st.visited[fl.id] || {};
     const seen = (x, y) => !!visited[`${x},${y}`];
+    // 들어갈 수 없는 오브젝트 칸도 바로 옆을 지나갔으면 밝힌다
+    const known = (x, y) => seen(x, y) || (R.isBlockingCell(fl.id, x, y) && !fl.isSolid(x, y) && HE.DIRS.some(d => {
+      const [dx, dy] = HE.DV[d];
+      const ch = fl.edge(x, y, d);
+      return ch !== '#' && ch !== 'G' && seen(x + dx, y + dy);
+    }));
     g.clearRect(0, 0, CW, CH);
     g.fillStyle = 'rgba(8, 11, 10, 0.93)';
     g.fillRect(0, 0, CW, CH);
@@ -28,7 +34,7 @@
 
     // 칸
     for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
-      if (!seen(x, y)) continue;
+      if (!known(x, y)) continue;
       g.fillStyle = R.isDark(fl.id, x, y) ? '#1b2234' : '#26302b';
       g.fillRect(ox + x * cs, oy + y * cs, cs, cs);
       const ch = fl.cell(x, y);
@@ -47,8 +53,7 @@
       if (!ev.object || ev.object.render === 'floor') continue;
       if (R.objectState(fl.id, L) === 'hidden') continue;
       for (const [x, y] of fl.anchors[L] || []) {
-        const near = HE.DIRS.some(d => { const [dx, dy] = HE.DV[d]; return seen(x + dx, y + dy) && fl.edge(x, y, d) !== '#'; });
-        if (!near && !seen(x, y)) continue;
+        if (!known(x, y)) continue;
         g.fillStyle = ev.object.model === 'nurse' ? '#c2457a' : '#8f7f58';
         const s = Math.floor(cs * 0.36);
         g.fillRect(ox + x * cs + (cs - s) / 2, oy + y * cs + (cs - s) / 2, s, s);
@@ -75,12 +80,13 @@
       g.stroke();
     };
     for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
-      if (!seen(x, y)) continue;
+      if (!known(x, y)) continue;
       for (const d of HE.DIRS) {
         const ch = fl.edge(x, y, d);
         const [dx, dy] = HE.DV[d];
         if (ch === '.') { if (fl.isSolid(x + dx, y + dy)) seg(x, y, d, '#dcd4bf', 3); continue; }
         if (ch === '#') { seg(x, y, d, '#dcd4bf', 3); continue; }
+        if (ch === 'G') { seg(x, y, d, '#8fc8e8', 4); continue; }
         if (ch === 'D') { seg(x, y, d, '#dcd4bf', 3, true); seg(x, y, d, '#9a7a4a', 6, false); seg(x, y, d, '#dcd4bf', 3, true); continue; }
         const door = R.doorDef(fl, ch);
         const col = door ? DOOR_COL[door.type] || '#999' : '#999';

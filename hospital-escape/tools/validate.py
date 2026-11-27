@@ -101,7 +101,7 @@ class Game:
     def edge_ok(self, fl, x, y, d, st):
         ch = fl.edge(x, y, d)
         if ch in '.D': return True
-        if ch == '#': return False
+        if ch in '#G': return False   # G = 유리 (통과 불가)
         door = fl.d['doors'][ch]
         t = door['type']
         if t == 'blocked': return False
@@ -122,13 +122,15 @@ class Game:
         return seen
 
     def event_reachable(self, fl, L, ev, reach, st):
+        facing = (ev.get('object') or {}).get('facing')   # 앞면이 정해진 오브젝트는 그쪽 이웃 칸에서만 조사
         for (x, y) in fl.anchors.get(L, []):
             if ev.get('trigger') == 'step' or not ev.get('object') or not ev['object'].get('blocking'):
                 if (fl.id, x, y) in reach: return True
             else:
                 for d, (dx, dy) in DIRS.items():
+                    if facing and d != facing: continue
                     nx, ny = x + dx, y + dy
-                    if (fl.id, nx, ny) in reach and fl.edge(x, y, d) != '#':
+                    if (fl.id, nx, ny) in reach and fl.edge(x, y, d) not in '#G':
                         back = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}[d]
                         if self.edge_ok(fl, nx, ny, back, st) or fl.edge(x, y, d) in '.D':
                             return True

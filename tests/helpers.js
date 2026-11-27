@@ -145,16 +145,8 @@ class Bot {
   }
 
   async examineAt(x, y, ...wants) {
-    const fl = this.game.rules.floor;
-    const spots = [];
-    for (const d of this.HE.DIRS) {
-      const [dx, dy] = this.HE.DV[d];
-      const ax = x - dx, ay = y - dy; // 여기서 d를 보면 (x,y)가 정면
-      if (!fl.inBounds(ax, ay) || fl.isSolid(ax, ay)) continue;
-      const ch = fl.edge(ax, ay, d);
-      if (ch === '#') continue;
-      spots.push([ax, ay, d]);
-    }
+    // 조사할 수 있는 자리 (앞면이 정해진 오브젝트는 앞쪽에서만)
+    const spots = this.game.rules.examineSpots(this.st.floor, x, y);
     await this.walk((cx, cy) => spots.some(s => s[0] === cx && s[1] === cy), `examine ${x},${y}`);
     const s = spots.find(p => p[0] === this.st.x && p[1] === this.st.y);
     await this.face(s[2]);

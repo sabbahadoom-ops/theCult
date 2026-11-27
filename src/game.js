@@ -41,6 +41,8 @@
       this.busy = false;
       this.queued = null;
       this.inBattle = null;
+      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만)
+      this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
     }
 
     // ---------------------------------------------------------------- 상태
@@ -51,6 +53,8 @@
       this.rules = new HE.Rules(this.world, st);
       this.rng = HE.makeRng(st.rng);
       this.queued = null;
+      this.scene = null;
+      this.doorFx = {};
       this.snapCamera();
       this.onFloorChange(true);
       this.notify();
@@ -96,6 +100,13 @@
       };
     }
 
+    // 카메라는 그대로 두고 시간만 보낸다. 새 입력으로 건너뛰면 onSkip을 부른다.
+    wait(ms, onSkip) {
+      if (!this.animate || ms <= 0) return Promise.resolve();
+      const p = Object.assign({}, this.pose);
+      return new Promise(res => { this.anim = { from: p, to: p, final: p, t0: now(), ms, res, bump: false, onSkip }; });
+    }
+
     animateTo(target, ms, bump) {
       if (!this.animate || ms <= 0) {
         if (!bump) this.pose = target;
@@ -123,12 +134,40 @@
       };
     }
 
-    finishAnim() {
+    finishAnim(early) {
       const an = this.anim;
       if (!an) return;
       this.anim = null;
       this.pose = an.final;
+      if (early && an.onSkip) an.onSkip();
       an.res();
+    }
+
+    // ---------------------------------------------------------------- 문 애니메이션
+    // 두 칸이 공유하는 경계를 하나의 키로
+    doorKey(fid, x, y, d) {
+      if (d === 'E') return `${fid}:${x},${y}:v`;
+      if (d === 'W') return `${fid}:${x - 1},${y}:v`;
+      if (d === 'S') return `${fid}:${x},${y}:h`;
+      return `${fid}:${x},${y - 1}:h`;
+    }
+
+    doorOpenness(key, t) {
+      const f = this.doorFx[key];
+      if (!f) return 0;
+      const p = HE.clamp((t - f.t0) / C.DOOR_MS, 0, 1);
+      return f.open ? p : 1 - p;
+    }
+
+    setDoor(key, open, instant) {
+      this.doorFx[key] = { open, t0: instant ? -1e9 : now() };
+    }
+
+    // 지나갈 때 열리고 닫히는 문 (일반 문, 연 잠긴 문, 전원이 들어온 자동문)
+    isAnimatedDoor(fl, ch) {
+      if (ch === 'D') return true;
+      const door = this.rules.doorDef(fl, ch);
+      return !!(door && (door.type === 'locked' || door.type === 'powered'));
     }
 
     // ---------------------------------------------------------------- 입력
@@ -138,7 +177,7 @@
         // 애니메이션 도중의 새 입력: 이전 애니메이션을 즉시 끝내고 다음 행동을 예약
         if (this.anim) {
           this.queued = action;
-          if (!repeat && !this.anim.bump) this.finishAnim();
+          if (!repeat && !this.anim.bump) this.finishAnim(true);
         }
         return;
       }
@@ -207,12 +246,22 @@
       if (!r.ok) {
         this.sfx(r.reason === 'door' ? 'locked' : 'bump');
         await this.bump(d);
+        if (r.reason === 'glass') this.toast('두꺼운 유리에 막혔다.');
         if (r.text) await this.say(r.text);
         return;
       }
       const fl = this.rules.floor;
       const door = r.edge !== '.' && r.edge !== 'D' ? this.rules.doorDef(fl, r.edge) : null;
       this.sfx(r.edge === '.' ? 'step' : door && door.type === 'oneway' ? 'shutter' : 'door');
+      // 문이면 먼저 열리는 모습을 보여 주고, 지나간 뒤 닫는다
+      const doorKey = this.isAnimatedDoor(fl, r.edge) ? this.doorKey(st.floor, st.x, st.y, d) : null;
+      if (doorKey && this.animate) {
+        const o = this.doorOpenness(doorKey, now());
+        if (o < 1) {
+          this.doorFx[doorKey] = { open: true, t0: now() - o * C.DOOR_MS };
+          await this.wait(C.DOOR_MS * (1 - o), () => this.setDoor(doorKey, true, true));
+        }
+      }
       const wasDark = this.rules.isDark(st.floor, st.x, st.y);
       st.x = r.nx; st.y = r.ny; st.steps++;
       HE.markVisited(st);
@@ -220,6 +269,7 @@
       const dark = this.rules.isDark(st.floor, st.x, st.y);
       if (dark !== wasDark && this.audio) this.audio.setFloor(st.floor, dark);
       await this.animateTo(this.poseFor(st.x, st.y, st.dir), C.MOVE_MS);
+      if (doorKey && this.animate) this.setDoor(doorKey, false);
       if (r.passText) await this.say(r.passText);
       await this.arrive();
     }
@@ -273,9 +323,14 @@
         if (r.unlock) return this.unlockDoor(r.unlock, r.text);
         if (r.text) { this.sfx('locked'); return this.say(r.text); }
       }
+      if (ch === 'G') { this.toast('유리 너머로 바깥이 보인다.'); return; }
       if (ch !== '#') {
         const o = this.rules.eventAt(st.floor, nx, ny);
         if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
+          if (!this.rules.examineAllowed(st.floor, nx, ny, d)) {
+            const obj = o.ev.object;
+            return this.say(obj.wrongSideText || `이쪽에서는 쓸 수 없다. 앞면이 ${HE.DIR_KO[obj.facing]}쪽을 향해 있다.`);
+          }
           this.sfx('examine');
           return this.runEvent(st.floor, o.letter);
         }
@@ -295,18 +350,35 @@
       if (ch === '#') return null;
       if (ch !== '.' && ch !== 'D' && !this.rules.edgePassable(fl, ch, d)) return 'door';
       const o = this.rules.eventAt(st.floor, st.x + dx, st.y + dy);
-      if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') return 'object';
+      if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
+        return this.rules.examineAllowed(st.floor, st.x + dx, st.y + dy, d) ? 'object' : 'side';
+      }
       return null;
     }
 
     async runEvent(fid, letter) {
       const ev = this.world.floors[fid].def.events[letter];
       if (!ev) return;
+      // 계단 같은 이벤트는 도는 동안 전용 장면을 보여 준다
+      const scene = ev.scene ? this.resolveScene(ev.scene, fid) : null;
+      if (scene) this.scene = scene;
       try {
         await HE.runScript(this, ev.do, { floor: fid, letter });
       } finally {
+        if (scene && this.scene === scene) this.scene = null;
         this.notify();
       }
+    }
+
+    resolveScene(spec, fid) {
+      const R = this.rules;
+      return {
+        type: spec.type,
+        floor: fid,
+        label: spec.label || '',
+        up: R.sceneValue(spec.up),
+        down: R.sceneValue(spec.down),
+      };
     }
 
     // ---------------------------------------------------------------- 스크립트 훅
@@ -365,6 +437,16 @@
       st.floor = fid; st.x = a[0][0]; st.y = a[0][1];
       if (dir) st.dir = dir;
       HE.markVisited(st);
+      this.scene = null;
+      this.doorFx = {};
+      // 엘리베이터로 도착하면 앞의 문이 열린 채로 기다린다
+      if (at === 'E' && this.animate) {
+        const fl2 = this.world.floors[fid];
+        if (fl2.edge(st.x, st.y, st.dir) === 'D') {
+          const k = this.doorKey(fid, st.x, st.y, st.dir);
+          this.doorFx[k] = { open: true, t0: now() + 250 };
+        }
+      }
       this.snapCamera();
       this.onFloorChange(false);
       this.notify();
@@ -375,7 +457,14 @@
       const st = this.state;
       const labels = list.map(f => (f === st.floor ? `${f}  (지금 층)` : `${f}  ${this.world.floors[f].def.title}`));
       labels.push('그만둔다');
-      const i = await this.choose('엘리베이터 — 몇 층으로 갈까?', labels, { cancel: labels.length - 1 });
+      const scene = { type: 'elevator', floor: st.floor, floors: list };
+      this.scene = scene;
+      let i;
+      try {
+        i = await this.choose('엘리베이터 — 몇 층으로 갈까?', labels, { cancel: labels.length - 1 });
+      } finally {
+        if (i == null || i < 0 || i >= list.length || list[i] === st.floor) { if (this.scene === scene) this.scene = null; }
+      }
       if (i < 0 || i >= list.length) return;
       if (list[i] === st.floor) { await this.say('문이 닫혔다가 다시 열린다.'); return; }
       this.sfx('elevator');

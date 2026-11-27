@@ -110,6 +110,30 @@
       return !!(o && o.obj.blocking);
     }
 
+    // 오브젝트를 d 방향으로 바라보며 조사할 수 있는가 (facing이 있으면 앞면 쪽에서만)
+    examineAllowed(floorId, x, y, d) {
+      const o = this.objectAt(floorId, x, y);
+      if (!o) return false;
+      return !o.obj.facing || o.obj.facing === HE.opposite(d);
+    }
+
+    // (x,y)의 오브젝트를 조사할 수 있는 자리 [ax, ay, 바라볼 방향] 목록
+    examineSpots(floorId, x, y) {
+      const fl = this.world.floors[floorId];
+      const o = this.objectAt(floorId, x, y);
+      const spots = [];
+      for (const d of HE.DIRS) {
+        const [dx, dy] = HE.DV[d];
+        const ax = x - dx, ay = y - dy;
+        if (!fl.inBounds(ax, ay) || fl.isSolid(ax, ay)) continue;
+        const ch = fl.edge(ax, ay, d);
+        if (ch === '#' || ch === 'G') continue;
+        if (o && o.obj.facing && o.obj.facing !== HE.opposite(d)) continue;
+        spots.push([ax, ay, d]);
+      }
+      return spots;
+    }
+
     // ---------------------------------------------------------------- 문
     doorDef(fl, ch) { return fl.def.doors && fl.def.doors[ch]; }
 
@@ -118,7 +142,7 @@
     // 이 경계를 지금 d 방향으로 지나갈 수 있는가
     edgePassable(fl, ch, d) {
       if (ch === '.' || ch === 'D') return true;
-      if (ch === '#') return false;
+      if (ch === '#' || ch === 'G') return false;
       const door = this.doorDef(fl, ch);
       if (!door) return false;
       switch (door.type) {
@@ -141,6 +165,7 @@
       const ch = fl.edge(st.x, st.y, d);
       let passText = null;
       if (ch === '#') return { ok: false, reason: 'wall' };
+      if (ch === 'G') return { ok: false, reason: 'glass' };
       if (ch !== '.' && ch !== 'D') {
         const door = this.doorDef(fl, ch);
         if (!door) return { ok: false, reason: 'wall' };
@@ -185,6 +210,12 @@
     zonesAt(floorId, x, y) {
       const zs = this.world.floors[floorId].def.zones || [];
       return zs.filter(z => this.zoneActive(z) && this.inZone(z, x, y));
+    }
+
+    // 이벤트의 scene 값: 문자열이거나 {"if": 조건, "then": 값, "else": 값}
+    sceneValue(v) {
+      if (v && typeof v === 'object' && 'if' in v) return this.cond(v.if) ? v.then : v.else;
+      return v == null ? null : v;
     }
 
     isDark(floorId, x, y) {

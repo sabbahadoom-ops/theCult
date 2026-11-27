@@ -23,6 +23,7 @@ src/
   ── 여기까지 논리 계층 (Node 테스트에서 그대로 사용) ──
   textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키)
   art.js        임시 그림: 몬스터 정면 그림, 빌보드(간호사·표본 병)
+  scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
   automap.js    자동 지도
   audio.js      WebAudio 합성 드론·효과음
@@ -48,12 +49,17 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - 이벤트 스크립트가 쓰는 비동기 훅(`say`, `choose`, `battle*`, `fade`, `ending`, `gameOver`)은 UI가 구현한다. 테스트는 같은 이름의 가짜 UI(`tests/helpers.js`의 MockUI)를 붙인다.
 - 애니메이션 중 새 입력이 오면 이전 보간을 즉시 끝내고 다음 행동을 예약한다(키 반복은 기다림). 대사창이 뜨면 예약은 버린다.
+- 문을 지나갈 때: 문이 열리는 시간(`DOOR_MS`)만큼 기다린 뒤 이동하고, 도착하면 닫는다. 문 상태(`Game.doorFx`)는 화면 연출용이라 저장하지 않는다. 엘리베이터로 도착하면 앞의 문이 열린 채로 기다린다.
+- 이벤트에 `scene`이 있으면 그 이벤트가 도는 동안 `Game.scene`이 설정되고, 렌더러는 레이캐스팅 대신 장면 그림(`scenes.js`)을 그린다. 순간이동하면 지운다.
 
 ## 맵과 경계
 
 - 칸 (x,y) = 문자 (행 2y+1, 열 2x+1). 이웃한 두 칸이 경계 문자 하나를 공유하므로 양방향 판정이 항상 같다.
 - 경계 `#` 벽, `.` 열림, `D` 일반 문, `1`–`9` 특수 문. 칸 `X`는 진입 불가(렌더러는 벽 덩어리로 그림).
+- 경계 `G`는 유리(통과 불가). 맵 바깥에 면한 유리는 광선 각도로 고른 먼 풍경(새벽 하늘·건물 윤곽·가로등)과 유리 틀·반사를 그린다. 안쪽 유리는 지금은 불투명한 간유리로 그린다.
 - 렌더러가 경계를 그리는 방식: `D`는 문짝(옆 칸이 E면 엘리베이터 문, A/B면 비상구 문), locked = 보안 문 + 표시등(빨강 잠김/초록 열림), powered = 수술실 자동문 + 표시등, shutter = 열리면 투명, blocked = 방화 셔터(계단 옆이면 용접된 문), oneway = 아래가 뚫린 셔터.
+- 문 열림: 일반 문·보안 문은 옆으로 미끄러지고, 엘리베이터 문·자동문은 가운데서 갈라진다. 열린 부분은 광선이 지나간다.
+- 오브젝트 `facing`이 있으면 앞면에만 무늬를 그리고 나머지 면은 민판으로 그린다. 앞면이 넓은 쪽이 되도록 상자를 돌린다.
 
 ## 조명
 
@@ -78,7 +84,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 데미지 바닥 | HP 1 아래로는 내려가지 않는다 | `Game.floorDamage` |
 | 게임 오버 | 마지막 기록에서 다시 / 처음 화면으로 | `UI.gameOver` |
 | 간호사 동행 | 엔딩 문장만 바뀜(파티원 아님) | 시나리오 그대로 |
-| 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔 | `src/automap.js` |
+| 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |
 
@@ -88,6 +94,13 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - `intro`: 새 게임을 시작할 때 보여 줄 문구 배열.
 - `monsters.<id>.charge`: `{ every, mult, text, releaseText }` — every턴마다 힘을 모으고 다음 턴에 mult배 공격.
+- `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
+- `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
+
+## 맵 형식에 추가한 것
+
+- 경계 `G`(유리). `validate.py`는 벽처럼 통과 불가로 보고, `render_preview.py`는 파란 선으로 그린다. 앞면이 정해진 오브젝트는 미리보기에 빨간 삼각형으로 표시된다.
+- `validate.py`는 `facing`이 있는 오브젝트를 앞쪽 이웃 칸에서만 조사할 수 있는 것으로 검사한다.
 
 ## 테스트
 
@@ -95,6 +108,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 npm test            # node --test: 맵·문·구역·플래그·세이브·전투 + 봇으로 처음부터 엔딩까지 (시드 30개)
 npm run e2e         # Playwright: 실제 페이지를 키 입력으로 타이틀부터 엔딩 카드까지 (로컬 서버 자동)
 npm run e2e:build   # 같은 테스트를 dist/ 단일 파일 빌드로
+node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 채로 (약 2분)
 npm run validate    # 시나리오 정적 검사·진행 시뮬레이션·갇힘 검사
 ```
 

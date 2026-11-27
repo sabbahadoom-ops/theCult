@@ -63,6 +63,8 @@
       this.hitDark = new Uint8Array(W);
       this.hitFace = new Int32Array(W);
       this.hitLed = new Array(W);
+      this.hitOut = new Uint8Array(W);
+      this.hitAng = new Float32Array(W);
       this.floorId = null;
     }
 
@@ -119,12 +121,17 @@
     // 경계의 그림. null이면 투명 (광선이 지나감). this._led에 표시등 색을 남긴다.
     edgeTex(fl, x, y, d, ch) {
       this._led = null;
+      this._door = false;
+      this._split = false;
+      this._glass = false;
       if (ch === '.') return null;
       if (ch === '#') return this.wallTex(x, y, d);
+      if (ch === 'G') { this._glass = true; return this.T.hospital_glass; }
       const [dx, dy] = HE.DV[d];
       const a = fl.cell(x, y), b = fl.cell(x + dx, y + dy);
       if (ch === 'D') {
-        if (a === 'E' || b === 'E') return this.T.hospital_elevator;
+        this._door = true;
+        if (a === 'E' || b === 'E') { this._split = true; return this.T.hospital_elevator; }
         if (a === 'A' || a === 'B' || b === 'A' || b === 'B') return this.T.hospital_door_exit;
         return this.doorTex.D;
       }
@@ -137,9 +144,12 @@
         case 'oneway': return this.T.hospital_shutter_gap;
         case 'locked':
           this._led = R.doorUnlocked(fl.id, ch) ? LED_GREEN : LED_RED;
+          this._door = true;
           return this.doorTex.locked;
         case 'powered':
           this._led = R.cond(door.requires) ? LED_GREEN : LED_RED;
+          this._door = true;
+          this._split = true;
           return this.T.hospital_autodoor;
         case 'shutter':
           return R.cond(door.requires) ? null : this.doorTex.shutter;
@@ -168,6 +178,13 @@
       this.fogDistN = L.fogDistance;
       this.fogDistD = L.darkZone.fogDistance;
 
+      this.now = t;
+      if (game.scene && HE.Scenes) {
+        this.drawScene(game.scene, R.isDark(fl.id, game.state.x, game.state.y));
+        if (this.dither) this.applyDither();
+        this.ctx.putImageData(this.img, 0, 0);
+        return;
+      }
       this.castAll(fl, cam);
       if (this.mode === 'wire') this.drawWire(fl, cam);
       else {
@@ -180,6 +197,16 @@
       this.ctx.putImageData(this.img, 0, 0);
     }
 
+    drawScene(scene, dark) {
+      const src = HE.Scenes.get(scene);
+      const px = this.px;
+      const k = dark ? 0.4 : 1;
+      const mr = this.mulR * k, mg = this.mulG * k, mb = this.mulB * k;
+      for (let i = 0; i < px.length; i += 4) {
+        px[i] = src[i] * mr; px[i + 1] = src[i + 1] * mg; px[i + 2] = src[i + 2] * mb; px[i + 3] = 255;
+      }
+    }
+
     fog(t, dark) {
       const d = dark ? this.fogDistD : this.fogDistN;
       const f = t / d;
@@ -189,6 +216,7 @@
     castAll(fl, cam) {
       const px = cam.x, py = cam.y;
       const fw = fl.w;
+      const game = this.game;
       for (let sx = 0; sx < W; sx++) {
         const k = (sx + 0.5 - W / 2) / F;
         const rx = cam.fx + cam.rx * k, ry = cam.fy + cam.ry * k;
@@ -198,43 +226,59 @@
         const stepX = rx < 0 ? -1 : 1, stepY = ry < 0 ? -1 : 1;
         let sideX = rx < 0 ? (px - mx) * ddx : (mx + 1 - px) * ddx;
         let sideY = ry < 0 ? (py - my) * ddy : (my + 1 - py) * ddy;
-        let t = 30, tex = this.T.hospital_tile_a, side = 0, face = 0, led = null;
+        let t = 30, tex = this.T.hospital_tile_a, side = 0, face = 0, led = null, u = 0, outdoor = 0;
         let darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : 0;
         for (let it = 0; it < 64; it++) {
-          if (sideX < sideY) {
-            const d = stepX > 0 ? 'E' : 'W';
-            const ch = fl.edge(mx, my, d);
-            const et = this.edgeTex(fl, mx, my, d, ch);
-            darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : darkCell;
-            if (et) { t = sideX; tex = et; side = 0; led = this._led; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
-            const nx = mx + stepX;
-            if (fl.isSolid(nx, my)) { t = sideX; tex = this.wallTex(mx, my, d); side = 0; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
-            mx = nx; sideX += ddx;
-          } else {
-            const d = stepY > 0 ? 'S' : 'N';
-            const ch = fl.edge(mx, my, d);
-            const et = this.edgeTex(fl, mx, my, d, ch);
-            darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : darkCell;
-            if (et) { t = sideY; tex = et; side = 1; led = this._led; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
-            const ny = my + stepY;
-            if (fl.isSolid(mx, ny)) { t = sideY; tex = this.wallTex(mx, my, d); side = 1; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
-            my = ny; sideY += ddy;
+          const xs = sideX < sideY;
+          const d = xs ? (stepX > 0 ? 'E' : 'W') : (stepY > 0 ? 'S' : 'N');
+          const tt = xs ? sideX : sideY;
+          const ch = fl.edge(mx, my, d);
+          const et = this.edgeTex(fl, mx, my, d, ch);
+          if (fl.inBounds(mx, my)) darkCell = this.darkGrid[my * fw + mx];
+          const nx = xs ? mx + stepX : mx, ny = xs ? my : my + stepY;
+          if (et) {
+            let uu = uAt(xs, tt, px, py, rx, ry);
+            let pass = false;
+            if (this._door) {
+              // 문 열림 애니메이션: 미닫이는 옆으로, 엘리베이터·자동문은 가운데서 갈라진다
+              const o = game.doorOpenness(game.doorKey(fl.id, mx, my, d), this.now);
+              if (o > 0) {
+                if (this._split) {
+                  const h = o / 2;
+                  if (uu > 0.5 - h && uu < 0.5 + h) pass = true;
+                  else uu = uu <= 0.5 - h ? uu + h : uu - h;
+                } else if (uu < o) pass = true;
+                else uu -= o;
+              }
+            }
+            if (!pass) {
+              t = tt; tex = et; side = xs ? 0 : 1; led = this._led; u = uu;
+              outdoor = this._glass && !fl.inBounds(nx, ny) ? 1 : 0;
+              face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0;
+              break;
+            }
           }
+          if (fl.isSolid(nx, ny)) {
+            t = tt; tex = this.wallTex(mx, my, d); side = xs ? 0 : 1; u = uAt(xs, tt, px, py, rx, ry);
+            face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0;
+            break;
+          }
+          mx = nx; my = ny;
+          if (xs) sideX += ddx; else sideY += ddy;
         }
         if (t < NEAR) t = NEAR;
-        let u;
-        if (side === 0) { const hy = py + t * ry; u = hy - Math.floor(hy); if (rx < 0) u = 1 - u; }
-        else { const hx = px + t * rx; u = hx - Math.floor(hx); if (ry > 0) u = 1 - u; }
         const half = HW * F / t;
         this.zbuf[sx] = t;
         this.top[sx] = HZ - half;
         this.bot[sx] = HZ + half;
         this.hitTex[sx] = tex;
-        this.hitU[sx] = u;
+        this.hitU[sx] = Math.min(0.9999, Math.max(0, u));
         this.hitShade[sx] = side === 0 ? this.L.wallSideShade : 1;
         this.hitDark[sx] = darkCell;
         this.hitFace[sx] = face;
         this.hitLed[sx] = led;
+        this.hitOut[sx] = outdoor;
+        this.hitAng[sx] = Math.atan2(ry, rx);
       }
     }
 
@@ -254,6 +298,7 @@
         const led = this.hitLed[sx];
         const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(bot));
         const span = bot - top;
+        if (this.hitOut[sx]) { this.drawOutdoor(sx, y0, y1, top, span, t); continue; }
         for (let y = y0; y <= y1; y++) {
           const ty = Math.min(TS - 1, (((y - top) / span) * TS) | 0);
           const ti = (ty * TS + tx) * 4;
@@ -265,6 +310,46 @@
           }
           px[i + 3] = 255;
         }
+      }
+    }
+
+    // 통유리 너머의 바깥: 광선 각도로 고르는 먼 풍경(새벽 하늘, 건물 윤곽) + 유리 틀과 반사
+    drawOutdoor(sx, y0, y1, top, span, t) {
+      const px = this.px;
+      const u = this.hitU[sx];
+      const ang = this.hitAng[sx];
+      const a01 = (ang + Math.PI) / (2 * Math.PI);
+      const seg = Math.floor(a01 * 120), segF = a01 * 120 - seg;
+      const hh = HE.hash3(seg, 5, 9) / 4294967296;
+      const bh = 0.015 + hh * hh * 0.17;
+      const lamp = HE.hash3(seg, 11, 3) % 9 === 0;
+      const tr = this.tint, sh = this.hitShade[sx];
+      const frameK = Math.max(0.25, 1 - t / 6) * sh;
+      for (let y = y0; y <= y1; y++) {
+        const v = (y - top) / span;
+        const i = (y * W + sx) * 4;
+        let r, g, b;
+        if (u < 0.03 || u > 0.97 || v < 0.025 || v > 0.94 || Math.abs(v - 0.68) < 0.012) {
+          r = 54 * frameK; g = 58 * frameK; b = 62 * frameK;          // 유리 틀
+        } else {
+          const hY = (HZ - y) / HZ;
+          if (hY > bh) {
+            const k = Math.min(1, (hY - bh) / 0.32);
+            r = 214 + (30 - 214) * k; g = 156 + (44 - 156) * k; b = 126 + (84 - 126) * k;
+          } else if (hY > 0) {
+            const wy = Math.floor(hY * 90), wx = Math.floor(segF * 5);
+            const lit = HE.hash3(seg * 8 + wx, wy, 7) % 11 === 0 && (hY * 90) % 1 > 0.35 && (segF * 5) % 1 > 0.3;
+            r = lit ? 210 : 26; g = lit ? 176 : 28; b = lit ? 96 : 38;
+          } else {
+            const k = Math.min(1, -hY / 0.25);
+            r = 58 + (20 - 58) * k; g = 60 + (22 - 60) * k; b = 66 + (26 - 66) * k;
+            if (lamp && hY > -0.03) { r = 240; g = 200; b = 120; }
+          }
+          // 유리 반사 줄무늬
+          if (((u * 2.2 + v * 1.4) % 1) < 0.05) { r = r * 0.7 + 70; g = g * 0.7 + 74; b = b * 0.7 + 80; }
+          r *= 0.55 + 0.45 * tr[0]; g *= 0.55 + 0.45 * tr[1]; b *= 0.55 + 0.45 * tr[2];
+        }
+        px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
       }
     }
 
@@ -352,8 +437,12 @@
 
     drawBox(o, cam, wire) {
       const m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
-      const x0 = o.x + 0.5 - m.w / 2, x1 = o.x + 0.5 + m.w / 2;
-      const y0 = o.y + 0.5 - m.d / 2, y1 = o.y + 0.5 + m.d / 2;
+      const facing = o.obj.facing || null;
+      // 앞면이 정해진 오브젝트는 앞면이 넓은 쪽이 되게 돌린다
+      const sideways = facing === 'E' || facing === 'W';
+      const mw = sideways ? m.d : m.w, md = sideways ? m.w : m.d;
+      const x0 = o.x + 0.5 - mw / 2, x1 = o.x + 0.5 + mw / 2;
+      const y0 = o.y + 0.5 - md / 2, y1 = o.y + 0.5 + md / 2;
       const zTop = -HW + m.h * 2 * HW;
       const px = this.px;
       const open = o.state === 'open';
@@ -386,6 +475,8 @@
         let u;
         if (xAxis) u = (cam.y + t1 * ry - y0) / (y1 - y0);
         else u = (cam.x + t1 * rx - x0) / (x1 - x0);
+        const faceDir = xAxis ? (rx > 0 ? 'W' : 'E') : (ry > 0 ? 'N' : 'S');
+        const front = !facing || faceDir === facing;
         const f = this.fog(t1, o.dark), fi = 1 - f;
         const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
         const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
@@ -413,7 +504,7 @@
         const span = yBot1 - yTop1;
         for (let y = a; y <= b; y++) {
           const v = (y - yTop1) / span;
-          const c = faceColor(m, u, v, open);
+          const c = front ? faceColor(m, u, v, open) : backColor(m, u, v);
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;
           px[i + 1] = c[1] * this.mulG * shade + fog[1] * f;
@@ -580,6 +671,12 @@
   const OUT = [0, 0, 0];
 
   // 깜빡임: 대부분은 미세한 떨림, 가끔 깊게 꺼졌다 켜진다
+  // 벽 경계에서 광선이 맞은 위치의 가로 좌표 (보는 쪽에서 왼쪽→오른쪽)
+  function uAt(xs, t, px, py, rx, ry) {
+    if (xs) { const hy = py + t * ry; const u = hy - Math.floor(hy); return rx < 0 ? 1 - u : u; }
+    const hx = px + t * rx; const u = hx - Math.floor(hx); return ry > 0 ? 1 - u : u;
+  }
+
   function flickerNoise(t) {
     const slot = Math.floor(t / 90);
     const h = HE.hash3(slot, 7, 13) / 4294967296;
@@ -644,6 +741,14 @@
       default:
         return s;
     }
+  }
+
+  // 앞면이 아닌 면: 무늬 없는 판 (뒷판 이음새만)
+  function backColor(m, u, v) {
+    const s = m.side;
+    if (u < 0.04 || u > 0.96 || v < 0.03) return dim(s, 0.6);
+    if (Math.abs(v - 0.5) < 0.012) return dim(s, 0.7);
+    return dim(s, 0.82);
   }
 
   function topColor(m, u, v, open) {

@@ -70,6 +70,8 @@ def draw_floor(fid, fdef, start):
                 if cell(x, y) == 'X' and cell(nx, ny) == 'X': continue
                 if ch == '#':
                     d.line(p, fill='#111', width=4)
+                elif ch == 'G':
+                    d.line(p, fill='#5fa8d3', width=6)
                 elif ch == 'D' or ch.isdigit():
                     col = '#8b5a2b' if ch == 'D' else DOOR_COL[fdef['doors'][ch]['type']]
                     (ax, ay), (bx, by) = p
@@ -81,14 +83,24 @@ def draw_floor(fid, fdef, start):
                         d.rectangle([mx - 13, my - 5, mx + 13, my + 5], fill=col)
                     if ch.isdigit():
                         d.text((mx + 7, my - 22), ch, font=F_SMALL, fill=col)
-    # outer border
+    # outer border (G = 바깥에 면한 유리)
+    oc = lambda x, y, dd: ('#5fa8d3', 6) if edge(x, y, dd) == 'G' else ('#111', 4)
     for y in range(h):
         for x in range(w):
             if cell(x, y) == 'X': continue
-            if x == 0: d.line([(ox, oy + y * S), (ox, oy + y * S + S)], fill='#111', width=4)
-            if y == 0: d.line([(ox + x * S, oy), (ox + x * S + S, oy)], fill='#111', width=4)
-            if x == w - 1: d.line([(ox + w * S, oy + y * S), (ox + w * S, oy + y * S + S)], fill='#111', width=4)
-            if y == h - 1: d.line([(ox + x * S, oy + h * S), (ox + x * S + S, oy + h * S)], fill='#111', width=4)
+            if x == 0: d.line([(ox, oy + y * S), (ox, oy + y * S + S)], fill=oc(x, y, 'W')[0], width=oc(x, y, 'W')[1])
+            if y == 0: d.line([(ox + x * S, oy), (ox + x * S + S, oy)], fill=oc(x, y, 'N')[0], width=oc(x, y, 'N')[1])
+            if x == w - 1: d.line([(ox + w * S, oy + y * S), (ox + w * S, oy + y * S + S)], fill=oc(x, y, 'E')[0], width=oc(x, y, 'E')[1])
+            if y == h - 1: d.line([(ox + x * S, oy + h * S), (ox + x * S + S, oy + h * S)], fill=oc(x, y, 'S')[0], width=oc(x, y, 'S')[1])
+            # 앞면이 정해진 오브젝트: 앞쪽에 작은 삼각형
+            ch = cell(x, y)
+            ev = fdef['events'].get(ch) if ch.isalpha() and ch != 'X' else None
+            fc = ev and ev.get('object', {}).get('facing')
+            if fc:
+                cx, cy = ox + x * S + S / 2, oy + y * S + S / 2
+                fx, fy = DIRS[fc]
+                tip = (cx + fx * 19, cy + fy * 19)
+                d.polygon([tip, (cx + fx * 14 - fy * 5, cy + fy * 14 + fx * 5), (cx + fx * 14 + fy * 5, cy + fy * 14 - fx * 5)], fill='#c0392b')
     for y in range(h):
         for x in range(w):
             c = cell(x, y)
@@ -121,7 +133,8 @@ def legend(width):
     items = [('■', '#3a3a3a', '진입 불가'), ('■', '#2e7d4f', '계단 A/B'), ('■', '#2f6fb3', '엘리베이터 E'),
              ('▲', '#e07b00', '시작'), ('━', '#8b5a2b', '문'), ('━', DOOR_COL['locked'], '잠긴 문'),
              ('━', DOOR_COL['blocked'], '막힌 문'), ('━', DOOR_COL['oneway'], '일방통행'),
-             ('━', DOOR_COL['powered'], '전원 문'), ('━', DOOR_COL['shutter'], '셔터'),
+             ('━', DOOR_COL['powered'], '전원 문'), ('━', DOOR_COL['shutter'], '셔터'), ('━', '#5fa8d3', '유리'),
+             ('▼', '#c0392b', '앞면 방향'),
              ('■', KIND_COL['item'], '아이템'), ('■', KIND_COL['lore'], '조사'), ('■', KIND_COL['npc'], 'NPC'),
              ('■', KIND_COL['save'], '세이브'), ('●', KIND_COL['battle'], '전투(밟으면)'),
              ('●', KIND_COL['ending'], '엔딩'), ('■', '#8fa0c8', '정전 구역'), ('■', '#e09080', '데미지 바닥'),

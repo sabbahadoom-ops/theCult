@@ -1,6 +1,7 @@
 // 브라우저 종단 테스트: 실제 페이지(렌더러·UI·입력)를 띄우고, 봇이 키 입력으로 대사·선택지·전투 메뉴를 처리하며
 // 타이틀부터 엔딩 화면까지 간다.  실행: node tests/e2e/playthrough.e2e.js [--build]
 //   --build 를 주면 dist/hospital-escape.html(단일 파일 빌드)을 file://로 연다.
+//   --anim 을 주면 이동·회전·문 애니메이션을 켠다.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -111,8 +112,7 @@ function installBot() {
     log, want,
     async goto(x, y, ...w) { want.push(...w); await walk((a, b) => a === x && b === y, `goto ${x},${y}`); await idle(); },
     async examineAt(x, y, ...w) {
-      const fl = game.rules.floor, spots = [];
-      for (const d of HE.DIRS) { const [dx, dy] = HE.DV[d]; const ax = x - dx, ay = y - dy; if (fl.inBounds(ax, ay) && !fl.isSolid(ax, ay) && fl.edge(ax, ay, d) !== '#') spots.push([ax, ay, d]); }
+      const spots = game.rules.examineSpots(S().floor, x, y);
       await walk((a, b) => spots.some(s => s[0] === a && s[1] === b), `examine ${x},${y}`);
       await face(spots.find(s => s[0] === S().x && s[1] === S().y)[2]);
       want.push(...w);
@@ -133,7 +133,9 @@ async function main() {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { try { localStorage.clear(); localStorage.setItem('he-options-v1', JSON.stringify({ anim: false, sound: false, dither: true })); } catch (e) { /* 무시 */ } });
+  // --anim: 이동·문 애니메이션을 켠 채로 (느리지만 실제 플레이와 같은 흐름)
+  const anim = process.argv.includes('--anim');
+  await page.addInitScript(a => { try { localStorage.clear(); localStorage.setItem('he-options-v1', JSON.stringify({ anim: a, sound: false, dither: true })); } catch (e) { /* 무시 */ } }, anim);
   await page.goto(url);
   await page.waitForFunction(() => window.__he && window.__he.ui.overlayKey);
   await page.evaluate(installBot);

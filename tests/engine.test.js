@@ -30,8 +30,10 @@ test('맞닿은 두 칸은 같은 경계를 본다', () => {
         if (y + 1 < fl.h) assert.equal(fl.edge(x, y, 'S'), fl.edge(x, y + 1, 'N'));
       }
     }
-    // 외곽은 전부 벽
-    for (let x = 0; x < fl.w; x++) { assert.equal(fl.edge(x, 0, 'N'), '#'); assert.equal(fl.edge(x, fl.h - 1, 'S'), '#'); }
+    // 외곽은 전부 통과 불가 (벽 또는 바깥에 면한 유리)
+    const outer = ch => assert.ok(ch === '#' || ch === 'G', `외곽 경계 ${ch}`);
+    for (let x = 0; x < fl.w; x++) { outer(fl.edge(x, 0, 'N')); outer(fl.edge(x, fl.h - 1, 'S')); }
+    for (let y = 0; y < fl.h; y++) { outer(fl.edge(0, y, 'W')); outer(fl.edge(fl.w - 1, y, 'E')); }
   }
 });
 
@@ -222,4 +224,69 @@ test('조사(josa) 도우미', () => {
   assert.equal(HE.josa('조직 경비원', '이/가'), '조직 경비원이');
   assert.equal(HE.josa('보안 카드키 Lv1', '을/를'), '보안 카드키 Lv1을');
   assert.equal(HE.josa('피험체 07 (갓파)', '을/를'), '피험체 07 (갓파)를');
+});
+
+test('유리(G)는 통과할 수 없고, 맵 밖에 면한 1층 정문 유리는 맵 데이터에 있다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '1F'; st.x = 5; st.y = 11; st.dir = 'S';
+  assert.equal(game.rules.floor.edge(5, 11, 'S'), 'G');
+  assert.equal(game.rules.checkMove('S').reason, 'glass');
+  await game.perform('fwd');
+  assert.deepEqual([st.x, st.y], [5, 11]);
+  assert.equal(ui.toasts.at(-1), '두꺼운 유리에 막혔다.');
+});
+
+test('앞면이 정해진 오브젝트는 앞쪽에서만 조사된다', async () => {
+  const { game, ui } = newGame();
+  const R = game.rules;
+  const st = game.state;
+  st.floor = '2F';
+  // 발전기 제어반(0,3)은 동쪽을 향한다: 남쪽(0,4)에서 북쪽을 보면 옆면
+  assert.deepEqual(R.examineSpots('2F', 0, 3), [[1, 3, 'W']]);
+  st.x = 0; st.y = 4; st.dir = 'N';
+  assert.equal(game.frontInfo(), 'side');
+  await game.perform('examine');
+  assert.match(ui.lines.at(-1), /동쪽을 향해/);
+  assert.equal(R.hasFlag('power_on'), false);
+  st.x = 1; st.y = 3; st.dir = 'W';
+  assert.equal(game.frontInfo(), 'object');
+  ui.want.push('올린다');
+  await game.perform('examine');
+  assert.ok(R.hasFlag('power_on'));
+});
+
+test('계단 이벤트가 도는 동안 계단 장면을 보여 주고, 끝나면 지운다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '2F'; st.x = 10; st.y = 5; st.dir = 'E';
+  let seen = null;
+  ui.choose = async (prompt, options, o) => { seen = game.scene && { ...game.scene }; return o.cancel; };
+  await game.perform('fwd');
+  assert.deepEqual(seen, { type: 'stairs', floor: '2F', label: '비상계단 B', up: 'open', down: 'shutter' });
+  assert.equal(game.scene, null);
+  // 셔터를 열면 아래 계단 상태가 바뀐다
+  game.rules.setFlag('shutter_1f_open');
+  await game.perform('examine');
+  assert.equal(seen.down, 'open');
+});
+
+test('엘리베이터 층 선택 중에는 엘리베이터 장면', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '3F'; st.x = 5; st.y = 3; st.dir = 'S';
+  game.rules.setFlag('power_on');
+  game.rules.give('card_lv2');
+  let seen = null;
+  ui.choose = async (prompt, options, o) => { seen = game.scene && game.scene.type; return o.cancel; };
+  await game.perform('fwd');
+  assert.equal(seen, 'elevator');
+  assert.equal(game.scene, null);
+});
+
+test('문 경계 키는 양쪽 칸에서 같다', () => {
+  const { game } = newGame();
+  assert.equal(game.doorKey('4F', 3, 5, 'E'), game.doorKey('4F', 4, 5, 'W'));
+  assert.equal(game.doorKey('4F', 3, 5, 'S'), game.doorKey('4F', 3, 6, 'N'));
+  assert.notEqual(game.doorKey('4F', 3, 5, 'E'), game.doorKey('4F', 3, 5, 'S'));
 });
