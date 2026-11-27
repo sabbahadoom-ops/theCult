@@ -1,0 +1,71 @@
+// 이벤트 명령 해석기. README "엔진 사양"의 명령을 그대로 실행한다.
+// game 쪽에 say/choose/battle/teleport 같은 비동기 훅이 있으면 된다 (브라우저 Game, 테스트용 헤드리스 Game 모두).
+(function (root) {
+  'use strict';
+  const HE = root.HE;
+
+  // 도주·엔딩 등으로 스크립트를 중간에 멈춘다 (오류 아님)
+  class ScriptAbort extends Error {
+    constructor(reason) { super(reason); this.reason = reason; }
+  }
+  class GameOver extends Error {
+    constructor() { super('game over'); }
+  }
+  HE.ScriptAbort = ScriptAbort;
+  HE.GameOver = GameOver;
+
+  async function run(game, cmds, ctx) {
+    for (const c of cmds || []) await step(game, c, ctx);
+  }
+
+  async function step(game, c, ctx) {
+    const R = game.rules;
+    if ('text' in c) {
+      await game.say(c.text);
+    } else if ('if' in c) {
+      await run(game, R.cond(c.if, ctx) ? c.then : c.else, ctx);
+    } else if ('choice' in c) {
+      const opts = c.choice.options;
+      const i = await game.choose(c.choice.prompt, opts.map(o => o.label), { cancel: cancelIndex(opts) });
+      if (opts[i]) await run(game, opts[i].do, ctx);
+    } else if ('give' in c) {
+      const n = c.count || 1;
+      R.give(c.give, n);
+      game.onGive && game.onGive(c.give, n);
+    } else if ('setFlag' in c) {
+      R.setFlag(c.setFlag, ctx.floor);
+      game.onStateChange && game.onStateChange('flag', c.setFlag);
+    } else if ('setSelf' in c) {
+      R.setSelf(ctx.floor, ctx.letter, c.setSelf);
+    } else if ('setObjectState' in c) {
+      R.setObjectState(ctx.floor, ctx.letter, c.setObjectState);
+      game.onStateChange && game.onStateChange('object', c.setObjectState);
+    } else if ('battle' in c) {
+      const r = await game.battle(c.battle.enemies, !!c.battle.boss);
+      if (r === 'lose') throw new GameOver();
+      if (r === 'flee') throw new ScriptAbort('flee');
+    } else if ('heal' in c) {
+      game.healAll();
+    } else if ('save' in c) {
+      await game.save();
+    } else if ('teleport' in c) {
+      const t = c.teleport;
+      await game.teleport(t.floor, t.at, t.dir);
+    } else if ('elevatorMenu' in c) {
+      await game.elevator(c.elevatorMenu);
+    } else if ('ending' in c) {
+      await game.ending(c.ending);
+      throw new ScriptAbort('ending');
+    } else {
+      console.warn('알 수 없는 명령', c);
+    }
+  }
+
+  // "그만둔다"처럼 아무것도 하지 않는 마지막 선택지는 취소 키로 고를 수 있게 한다
+  function cancelIndex(opts) {
+    const last = opts.length - 1;
+    return last >= 0 && opts[last].do && opts[last].do.length === 0 ? last : -1;
+  }
+
+  HE.runScript = run;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,225 @@
+// node --test tests/
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadWorld, MockUI } = require('./helpers');
+
+const world = loadWorld();
+const HE = globalThis.HE;
+
+function newGame(seed = 1) {
+  const ui = new MockUI();
+  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('test-' + Math.random()) });
+  game.newGame(seed);
+  return { game, ui };
+}
+
+test('맵 크기와 이벤트 위치를 읽는다', () => {
+  for (const fl of Object.values(world.floors)) {
+    assert.equal(fl.w, 12);
+    assert.equal(fl.h, 12);
+    for (const L of Object.keys(fl.def.events)) assert.ok(fl.anchors[L], `${fl.id} ${L} 위치`);
+  }
+  assert.deepEqual(world.floors['1F'].anchors.r, [[5, 10], [6, 10]]);
+});
+
+test('맞닿은 두 칸은 같은 경계를 본다', () => {
+  for (const fl of Object.values(world.floors)) {
+    for (let y = 0; y < fl.h; y++) {
+      for (let x = 0; x < fl.w; x++) {
+        if (x + 1 < fl.w) assert.equal(fl.edge(x, y, 'E'), fl.edge(x + 1, y, 'W'));
+        if (y + 1 < fl.h) assert.equal(fl.edge(x, y, 'S'), fl.edge(x, y + 1, 'N'));
+      }
+    }
+    // 외곽은 전부 벽
+    for (let x = 0; x < fl.w; x++) { assert.equal(fl.edge(x, 0, 'N'), '#'); assert.equal(fl.edge(x, fl.h - 1, 'S'), '#'); }
+  }
+});
+
+test('시작 위치: 침대를 조사하면 머리핀을 한 번만 준다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  assert.deepEqual([st.floor, st.x, st.y, st.dir], ['4F', 11, 8, 'W']);
+  await game.perform('right'); // W → N
+  assert.equal(st.dir, 'N');
+  await game.perform('examine');
+  assert.equal(game.rules.count('hairpin'), 1);
+  await game.perform('examine');
+  assert.equal(game.rules.count('hairpin'), 1);
+  assert.equal(ui.lines.at(-1), '땀에 젖은 시트뿐이다.');
+});
+
+test('잠긴 문: 아이템이 없으면 막히고, 있으면 한 번 열린 뒤 계속 열려 있다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.x = 10; st.y = 8; st.dir = 'W';
+  await game.perform('fwd');
+  assert.equal(st.x, 10);
+  assert.equal(ui.lines.at(-1), '문이 밖에서 잠겨 있다. 작은 열쇠 구멍이 보인다.');
+  game.rules.give('hairpin');
+  await game.perform('fwd'); // 열기
+  assert.equal(st.x, 10);
+  assert.equal(ui.lines.at(-1), '머리핀으로 자물쇠를 땄다.');
+  assert.ok(st.doors['4F:1']);
+  await game.perform('fwd');
+  assert.equal(st.x, 9);
+  await game.perform('back');
+  assert.equal(st.x, 10);
+});
+
+test('막는 오브젝트와 진입 불가 칸으로는 들어갈 수 없다', async () => {
+  const { game } = newGame();
+  const st = game.state;
+  st.dir = 'N';
+  await game.perform('fwd'); // 침대 (11,7)
+  assert.deepEqual([st.x, st.y], [11, 8]);
+  assert.equal(game.rules.checkMove('N').reason, 'object');
+});
+
+test('일방통행 셔터는 지정 방향으로만 지나간다', () => {
+  const { game } = newGame();
+  const st = game.state;
+  st.floor = '2F'; st.x = 8; st.y = 2;
+  const w = game.rules.checkMove('W');
+  assert.ok(w.ok);
+  assert.match(w.passText, /셔터/);
+  st.x = 7;
+  const e = game.rules.checkMove('E');
+  assert.equal(e.ok, false);
+  assert.equal(e.text, '셔터가 내려와 있다. 이쪽에서는 들어 올릴 수 없다.');
+});
+
+test('전원 문·정전 구역·인카운트 구역은 power_on 플래그를 따른다', () => {
+  const { game } = newGame();
+  const R = game.rules;
+  const st = game.state;
+  st.floor = '2F'; st.x = 3; st.y = 7;
+  assert.equal(R.checkMove('W').ok, false);
+  assert.ok(R.isDark('2F', 2, 7));
+  assert.equal(R.zonesAt('2F', 2, 7).filter(z => z.type === 'encounter').length, 2);
+  R.setFlag('power_on');
+  assert.ok(R.checkMove('W').ok);
+  assert.equal(R.isDark('2F', 2, 7), false);
+  assert.equal(R.zonesAt('2F', 2, 7).filter(z => z.type === 'encounter').length, 1);
+});
+
+test('맵 범위 플래그는 층 이름이 붙은 키로 저장된다', () => {
+  const { game } = newGame();
+  game.rules.setFlag('warned_leak', '2F');
+  assert.ok(game.state.flags['2F/warned_leak']);
+  assert.ok(game.rules.hasFlag('warned_leak'));
+  game.rules.setFlag('power_on', '2F');
+  assert.ok(game.state.flags.power_on);
+});
+
+test('데미지 바닥: 첫 문구는 한 번만, 피해는 매번', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '2F'; st.x = 7; st.y = 9; st.dir = 'W'; st.encCooldown = 99;
+  const hp = st.hp;
+  await game.perform('fwd'); // (6,9)
+  assert.equal(st.hp, hp - 3);
+  assert.equal(ui.lines.filter(l => l.includes('약품')).length, 1);
+  await game.perform('fwd'); // (5,9)
+  assert.equal(st.hp, hp - 6);
+  assert.equal(ui.lines.filter(l => l.includes('약품')).length, 1);
+});
+
+test('계단: 걸어 들어가면 선택지, 순간이동으로 도착하면 step 이벤트가 발동하지 않는다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.x = 1; st.y = 5; st.dir = 'W';
+  ui.want.push('3층으로');
+  await game.perform('fwd');
+  assert.deepEqual([st.floor, st.x, st.y, st.dir], ['3F', 0, 5, 'E']);
+  assert.equal(ui.lines.filter(l => l.startsWith('? 비상계단')).length, 1);
+  // 3F 계단 칸에서 조사하면 계단을 다시 이용한다
+  await game.perform('examine');
+  assert.equal(ui.lines.filter(l => l.startsWith('? 비상계단 A')).length, 2);
+  assert.equal(st.floor, '3F');
+});
+
+test('엘리베이터: 전원과 카드키가 있어야 층 선택, 도착하면 북쪽을 본다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '3F'; st.x = 5; st.y = 3; st.dir = 'S';
+  await game.perform('fwd');
+  assert.equal(ui.lines.at(-1), '엘리베이터는 전원이 끊겨 있다. 버튼을 눌러도 반응이 없다.');
+  game.rules.setFlag('power_on');
+  game.rules.give('card_lv2');
+  await game.perform('back');
+  ui.want.push('1F');
+  await game.perform('fwd');
+  assert.deepEqual([st.floor, st.x, st.y, st.dir], ['1F', 5, 4, 'N']);
+});
+
+test('세이브 후 불러오면 위치·플래그·소지품·자기 상태가 그대로다', async () => {
+  const { game } = newGame();
+  await game.perform('right');
+  await game.perform('examine');
+  game.rules.setFlag('power_on');
+  await game.save();
+  const snap = JSON.stringify(game.state);
+  game.newGame(5);
+  assert.equal(game.rules.count('hairpin'), 0);
+  assert.ok(game.loadSaved());
+  assert.equal(game.rules.count('hairpin'), 1);
+  assert.ok(game.rules.hasFlag('power_on'));
+  assert.ok(game.rules.hasSelf('4F', 'a', 'found'));
+  assert.equal(JSON.stringify(game.state), snap);
+});
+
+test('조사: 닫힌 특수 문 앞에서는 문 문구, 아무것도 없으면 토스트', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.x = 9; st.y = 5; st.dir = 'N'; // 방화 셔터 3
+  await game.perform('examine');
+  assert.equal(ui.lines.at(-1), '방화 셔터가 내려와 있다. 꿈쩍도 하지 않는다.');
+  st.x = 9; st.y = 7; st.dir = 'W';
+  await game.perform('examine');
+  assert.equal(ui.toasts.at(-1), '특별한 것은 없다.');
+});
+
+test('조사 이벤트 자기 상태와 setObjectState(hidden): 간호사가 동행하면 칸이 비어 통행 가능', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '3F'; st.x = 1; st.y = 8; st.dir = 'W';
+  ui.want.push('같이 나가자');
+  await game.perform('examine');
+  assert.ok(game.rules.hasItem('nurse_key'));
+  assert.ok(game.rules.hasFlag('nurse_joined'));
+  assert.equal(game.rules.objectState('3F', 'f'), 'hidden');
+  assert.ok(game.rules.checkMove('W').ok);
+});
+
+test('전투: 승리하면 경험치, 레벨업 시 능력치 상승', async () => {
+  const { game } = newGame(3);
+  const st = game.state;
+  const r = await game.battle(['guard'], false);
+  assert.equal(r, 'win');
+  assert.equal(st.exp, 10);
+  assert.equal(st.lv, 2);
+  assert.equal(st.atk, HE.PLAYER.baseAtk + HE.PLAYER.atkPerLv);
+});
+
+test('전투: 쓰러질 때 아드레날린이 있으면 자동으로 일어난다', async () => {
+  const { game, ui } = newGame(4);
+  const st = game.state;
+  st.hp = 1;
+  game.rules.give('adrenaline');
+  ui.battleCommand = async () => ({ type: 'defend' });
+  let turns = 0;
+  const orig = ui.battleLog.bind(ui);
+  ui.battleLog = async t => { if (t.includes('아드레날린')) turns++; return orig(t); };
+  // 방어만 하다가 결국 쓰러지지만, 그 전에 한 번 부활해야 한다
+  const r = await game.battle(['baphomet'], true);
+  assert.equal(r, 'lose');
+  assert.equal(turns, 1);
+  assert.equal(game.rules.count('adrenaline'), 0);
+});
+
+test('조사(josa) 도우미', () => {
+  assert.equal(HE.josa('갓파', '이/가'), '갓파가');
+  assert.equal(HE.josa('조직 경비원', '이/가'), '조직 경비원이');
+  assert.equal(HE.josa('보안 카드키 Lv1', '을/를'), '보안 카드키 Lv1을');
+  assert.equal(HE.josa('피험체 07 (갓파)', '을/를'), '피험체 07 (갓파)를');
+});

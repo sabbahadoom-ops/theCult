@@ -1,0 +1,101 @@
+// 실제 엔진(Game + Rules + 전투)을 봇으로 조작해서 README "진행 순서"대로 엔딩까지 간다.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadWorld, MockUI, Bot } = require('./helpers');
+
+const world = loadWorld();
+const HE = globalThis.HE;
+
+async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' } = {}) {
+  const ui = new MockUI();
+  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('pt-' + seed) });
+  game.newGame(seed);
+  const bot = new Bot(game, ui);
+  const st = game.state;
+
+  // 4F 폐쇄 병동
+  await bot.examineAt(11, 7);                       // 침대 → 머리핀
+  assert.ok(game.rules.hasItem('hairpin'));
+  await bot.examineAt(9, 11);                       // 소독실 붕대
+  await bot.examineAt(5, 7);                        // 실험 기록 (실험실을 지나며 첫 전투)
+  assert.ok(game.rules.hasSelf('4F', 'b', 'done'), '실험실 첫 전투');
+  await bot.examineAt(0, 2);                        // 휴게실 진통제
+  await bot.goto(0, 5, '3층으로 내려간다');
+  assert.equal(st.floor, '3F');
+
+  // 3F 입원 병동
+  await bot.examineAt(0, 8, nurse);                 // 간호사 → 간호사실 열쇠
+  await bot.examineAt(3, 8);                        // 사물함 → 카드키 Lv1
+  assert.ok(game.rules.hasItem('card_lv1'));
+  await bot.examineAt(5, 5, '기록한다');             // 세이브
+  assert.ok(game.saveStore.exists());
+  await bot.examineAt(6, 8);                        // 약제실
+  await bot.goto(11, 5, '2층으로 내려간다');
+  assert.equal(st.floor, '2F');
+
+  // 2F 수술·검사 구역
+  await bot.examineAt(9, 0);                        // 의국 메모
+  await bot.examineAt(0, 3, '올린다');               // 발전기
+  assert.ok(game.rules.hasFlag('power_on'));
+  assert.equal(game.rules.isDark('2F', 0, 3), false);
+  await bot.examineAt(5, 8);                        // 카드키 Lv2
+  await bot.examineAt(6, 6);                        // 비밀번호
+  await bot.examineAt(6, 11);                       // 공급실
+  assert.ok(game.rules.hasItem('card_lv2'));
+
+  if (withSafe) {
+    // 선택: 엘리베이터로 4F 금고에 되돌아갔다 오기
+    await bot.goto(5, 4, '4F');
+    assert.equal(st.floor, '4F');
+    await bot.examineAt(2, 0, '0413');
+    assert.ok(game.rules.hasItem('research_log'));
+    await bot.goto(5, 3);
+    await bot.goto(5, 4, '1F');
+  } else {
+    await bot.goto(5, 4, '1F');
+  }
+  assert.equal(st.floor, '1F');
+
+  // 1F 로비
+  await bot.examineAt(0, 2);                        // 약국
+  await bot.examineAt(11, 4);                       // 구급함 → 아드레날린
+  await bot.examineAt(11, 8, '누른다');              // 경비실 제어반 → 셔터
+  assert.ok(game.rules.hasFlag('lobby_shutter_open'));
+  await bot.examineAt(7, 3, '기록한다');             // 공중전화
+  await bot.goto(5, 10);                            // 보스전
+  assert.ok(game.rules.hasFlag('boss_defeated'), '바포메트 격파');
+  await bot.goto(5, 11);                            // 정문
+  return { game, ui };
+}
+
+test('처음부터 엔딩까지 (간호사 동행 + 금고)', async () => {
+  const { game, ui } = await playthrough(20261127);
+  assert.deepEqual(ui.endings, ['escape']);
+  assert.equal(game.state.ended, 'escape');
+  const tail = ui.lines.slice(-4).join('\n');
+  assert.match(tail, /간호사가 당신의 손을 잡는다/);
+  assert.match(tail, /실험 기록 원본/);
+  assert.ok(ui.battles.includes('kappa'));
+  assert.ok(ui.battles.includes('baphomet'));
+});
+
+test('혼자 탈출 (금고 없이)', async () => {
+  const { ui } = await playthrough(7, { withSafe: false, nurse: '여기 숨어' });
+  assert.deepEqual(ui.endings, ['escape']);
+  const tail = ui.lines.slice(-3).join('\n');
+  assert.match(tail, /혼자서 정문을 밀고 나간다/);
+  assert.doesNotMatch(tail, /실험 기록 원본/);
+});
+
+test('여러 시드에서 자동 전투로 끝까지 살아남는다 (밸런스 점검)', async () => {
+  const failures = [];
+  for (let seed = 100; seed < 130; seed++) {
+    try {
+      const { ui } = await playthrough(seed, { withSafe: seed % 2 === 0 });
+      if (ui.endings[0] !== 'escape') failures.push(seed);
+    } catch (e) {
+      failures.push(`${seed}: ${e.message.split('\n')[0]}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+});

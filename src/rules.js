@@ -1,0 +1,214 @@
+// 게임 상태와 규칙: 조건 판정, 플래그 범위, 문, 막는 오브젝트, 구역, 조명.
+// 렌더러·UI와 무관한 순수 로직이라 Node 테스트에서 그대로 쓴다.
+(function (root) {
+  'use strict';
+  const HE = root.HE;
+
+  HE.newState = function (world, seed) {
+    const s = world.sc.start;
+    const P = HE.PLAYER;
+    const st = {
+      v: 1,
+      floor: s.floor, x: s.x, y: s.y, dir: s.dir,
+      lv: 1, exp: 0, maxHp: P.baseHp, hp: P.baseHp, atk: P.baseAtk,
+      items: {},     // id → 개수
+      flags: {},     // 범위가 붙은 키 → true   ('power_on', '2F/warned_leak')
+      selfs: {},     // '층:글자:이름' → true
+      objects: {},   // '층:글자' → 'open' | 'hidden'
+      doors: {},     // '층:문번호' → true  (locked 문을 연 기록)
+      visited: {},   // 층 → { 'x,y': 1 }
+      steps: 0, battles: 0, encCooldown: 0,
+      rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,
+      ended: null,
+    };
+    HE.markVisited(st);
+    return st;
+  };
+
+  HE.markVisited = function (st) {
+    const v = st.visited[st.floor] = st.visited[st.floor] || {};
+    v[`${st.x},${st.y}`] = 1;
+  };
+
+  HE.levelForExp = function (exp) {
+    const t = HE.PLAYER.expTable;
+    let lv = 1;
+    while (lv < t.length && exp >= t[lv]) lv++;
+    return lv;
+  };
+
+  class Rules {
+    constructor(world, state) {
+      this.world = world;
+      this.sc = world.sc;
+      this.state = state;
+    }
+
+    get floor() { return this.world.floors[this.state.floor]; }
+
+    // ---------------------------------------------------------------- 플래그·아이템·자기 상태
+    flagKey(name, floorId) {
+      const def = this.sc.flags && this.sc.flags[name];
+      const scope = def && def.scope;
+      if (scope && scope.startsWith('map:')) return `${scope.slice(4)}/${name}`;
+      if (scope === 'global' || !scope) {
+        // flags에 없는 이름은 전역으로 취급. firstTimeVar처럼 맵 변수로 쓰이면 호출자가 floorId를 넘긴다.
+        return def || floorId == null ? name : `${floorId}/${name}`;
+      }
+      return name;
+    }
+    hasFlag(name, floorId) { return !!this.state.flags[this.flagKey(name, floorId)]; }
+    setFlag(name, floorId) { this.state.flags[this.flagKey(name, floorId)] = true; }
+
+    count(id) { return this.state.items[id] || 0; }
+    hasItem(id) { return this.count(id) > 0; }
+    give(id, n = 1) { this.state.items[id] = this.count(id) + n; }
+    take(id, n = 1) {
+      const c = this.count(id) - n;
+      if (c > 0) this.state.items[id] = c; else delete this.state.items[id];
+    }
+
+    hasSelf(floorId, letter, name) { return !!this.state.selfs[`${floorId}:${letter}:${name}`]; }
+    setSelf(floorId, letter, name) { this.state.selfs[`${floorId}:${letter}:${name}`] = true; }
+
+    objectState(floorId, letter) { return this.state.objects[`${floorId}:${letter}`] || null; }
+    setObjectState(floorId, letter, v) { this.state.objects[`${floorId}:${letter}`] = v; }
+
+    cond(c, ctx = {}) {
+      if (c == null) return true;
+      if ('item' in c) return this.hasItem(c.item);
+      if ('flag' in c) return this.hasFlag(c.flag);
+      if ('self' in c) return this.hasSelf(ctx.floor, ctx.letter, c.self);
+      if ('not' in c) return !this.cond(c.not, ctx);
+      if ('all' in c) return c.all.every(x => this.cond(x, ctx));
+      if ('any' in c) return c.any.some(x => this.cond(x, ctx));
+      throw new Error('알 수 없는 조건 ' + JSON.stringify(c));
+    }
+
+    // ---------------------------------------------------------------- 이벤트·오브젝트
+    eventAt(floorId, x, y) {
+      const fl = this.world.floors[floorId];
+      const L = fl.letter(x, y);
+      if (!L) return null;
+      const ev = fl.def.events[L];
+      return ev ? { letter: L, ev } : null;
+    }
+
+    // 지금 보이는 오브젝트 (hidden이면 null)
+    objectAt(floorId, x, y) {
+      const e = this.eventAt(floorId, x, y);
+      if (!e || !e.ev.object) return null;
+      const st = this.objectState(floorId, e.letter);
+      if (st === 'hidden') return null;
+      return { letter: e.letter, obj: e.ev.object, state: st, ev: e.ev };
+    }
+
+    isBlockingCell(floorId, x, y) {
+      const fl = this.world.floors[floorId];
+      if (fl.isSolid(x, y)) return true;
+      const o = this.objectAt(floorId, x, y);
+      return !!(o && o.obj.blocking);
+    }
+
+    // ---------------------------------------------------------------- 문
+    doorDef(fl, ch) { return fl.def.doors && fl.def.doors[ch]; }
+
+    doorUnlocked(floorId, key) { return !!this.state.doors[`${floorId}:${key}`]; }
+
+    // 이 경계를 지금 d 방향으로 지나갈 수 있는가
+    edgePassable(fl, ch, d) {
+      if (ch === '.' || ch === 'D') return true;
+      if (ch === '#') return false;
+      const door = this.doorDef(fl, ch);
+      if (!door) return false;
+      switch (door.type) {
+        case 'blocked': return false;
+        case 'oneway': return d === door.pass;
+        case 'locked': return this.doorUnlocked(fl.id, ch);
+        case 'powered':
+        case 'shutter': return this.cond(door.requires);
+        default: return false;
+      }
+    }
+
+    // 이동 시도 결과. 실제로 상태를 바꾸지는 않는다.
+    //   { ok:true, nx, ny, edge, passText? }
+    //   { ok:false, reason:'wall'|'solid'|'object'|'door', text?, unlock? }
+    checkMove(d) {
+      const st = this.state, fl = this.floor;
+      const [dx, dy] = HE.DV[d];
+      const nx = st.x + dx, ny = st.y + dy;
+      const ch = fl.edge(st.x, st.y, d);
+      let passText = null;
+      if (ch === '#') return { ok: false, reason: 'wall' };
+      if (ch !== '.' && ch !== 'D') {
+        const door = this.doorDef(fl, ch);
+        if (!door) return { ok: false, reason: 'wall' };
+        switch (door.type) {
+          case 'blocked':
+            return { ok: false, reason: 'door', text: door.text };
+          case 'oneway':
+            if (d !== door.pass) return { ok: false, reason: 'door', text: door.blockedText };
+            passText = door.text || null;
+            break;
+          case 'locked':
+            if (!this.doorUnlocked(fl.id, ch)) {
+              if (this.cond(door.requires)) return { ok: false, reason: 'door', unlock: ch, text: door.openText };
+              return { ok: false, reason: 'door', text: door.lockedText };
+            }
+            break;
+          case 'powered':
+          case 'shutter':
+            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: door.lockedText };
+            break;
+          default:
+            return { ok: false, reason: 'wall' };
+        }
+      }
+      if (!fl.inBounds(nx, ny) || fl.isSolid(nx, ny)) return { ok: false, reason: 'solid' };
+      if (this.isBlockingCell(fl.id, nx, ny)) return { ok: false, reason: 'object' };
+      return { ok: true, nx, ny, edge: ch, passText };
+    }
+
+    // ---------------------------------------------------------------- 구역
+    inZone(z, x, y) {
+      if (z.rect) {
+        const [x0, y0, x1, y1] = z.rect;
+        return x >= x0 && x <= x1 && y >= y0 && y <= y1;
+      }
+      if (z.cells) return z.cells.some(([cx, cy]) => cx === x && cy === y);
+      return false;
+    }
+
+    zoneActive(z) { return !(z.until && this.cond(z.until)); }
+
+    zonesAt(floorId, x, y) {
+      const zs = this.world.floors[floorId].def.zones || [];
+      return zs.filter(z => this.zoneActive(z) && this.inZone(z, x, y));
+    }
+
+    isDark(floorId, x, y) {
+      return this.zonesAt(floorId, x, y).some(z => z.type === 'dark');
+    }
+
+    // ---------------------------------------------------------------- 조명
+    lighting(floorId) {
+      const fdef = this.world.floors[floorId].def;
+      const base = (this.sc.biomes && this.sc.biomes[fdef.biome]) || {};
+      const over = fdef.lighting || {};
+      const pick = k => (over[k] != null ? over[k] : base[k]);
+      return {
+        fogColor: pick('fogColor') || '#000000',
+        fogDistance: pick('fogDistance') || 5,
+        tint: pick('tint') || '#ffffff',
+        wallSideShade: pick('wallSideShade') != null ? pick('wallSideShade') : 0.8,
+        flicker: pick('flicker') || 0,
+        inkColor: pick('inkColor') || '#1c2420',
+        darkZone: Object.assign({ fogDistance: 1.6, fogColor: '#000000' }, base.darkZone || {}, over.darkZone || {}),
+        variantWeights: base.variantWeights || [70, 15, 10, 5],
+      };
+    }
+  }
+
+  HE.Rules = Rules;
+})(typeof window !== 'undefined' ? window : globalThis);

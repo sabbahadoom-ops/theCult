@@ -1,0 +1,660 @@
+// 레이캐스팅 렌더러 (+ 같은 맵·카메라를 쓰는 와이어프레임 모드).
+//  - 세로줄마다 광선 → 격자 DDA로 칸 사이의 얇은 벽/문/진입 불가 칸을 찾는다.
+//  - 광선 = forward + right * k 이므로 교차 t가 곧 수직 깊이 (어안 보정 불필요).
+//  - 바닥·천장은 행 단위 캐스팅, 오브젝트는 칸 안의 상자(stack)·빌보드·바닥 그림.
+//  - 조명: 바이옴 + 층 lighting, 정전 구역은 칸 단위로 darkZone 안개를 쓴다.
+(function (root) {
+  'use strict';
+  const HE = root.HE;
+  const C = HE.CONFIG;
+  const W = C.WIDTH, H = C.HEIGHT, F = C.F, HW = C.HW;
+  const HZ = H / 2;
+  const TS = 64;
+  const NEAR = 0.02;
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+
+  // 상자 오브젝트 모양: w(x폭)·d(y폭)·h(벽 높이 대비) + 색 + 면 무늬
+  const M = (w, d, h, side, top, face) => ({ w, d, h, side, top: top || side.map(c => Math.min(255, c * 1.15)), face: face || 'plain' });
+  HE.MODELS = {
+    bed: M(0.62, 0.9, 0.34, [128, 134, 132], [206, 210, 202], 'frame'),
+    lab_desk: M(0.82, 0.56, 0.42, [112, 100, 84], [168, 158, 138], 'paper'),
+    safe: M(0.5, 0.5, 0.52, [64, 70, 74], null, 'dial'),
+    cabinet: M(0.7, 0.46, 0.76, [148, 158, 152], null, 'drawers'),
+    file_cabinet: M(0.5, 0.5, 0.8, [116, 124, 128], null, 'drawers'),
+    monitor: M(0.62, 0.5, 0.62, [56, 60, 62], null, 'screen'),
+    locker: M(0.52, 0.5, 0.92, [104, 124, 146], null, 'slits'),
+    terminal: M(0.5, 0.46, 0.66, [76, 82, 86], null, 'screen'),
+    vending_machine: M(0.62, 0.56, 0.96, [150, 38, 36], null, 'glow'),
+    instrument_cart: M(0.56, 0.46, 0.5, [168, 174, 178], null, 'drawers'),
+    operating_table: M(0.5, 0.86, 0.42, [132, 138, 142], [166, 176, 180], 'frame'),
+    generator_panel: M(0.72, 0.42, 0.9, [84, 96, 74], null, 'panel'),
+    shelf: M(0.82, 0.42, 0.88, [124, 112, 92], null, 'shelves'),
+    reception_desk: M(0.92, 0.5, 0.46, [134, 112, 84], [160, 140, 110], 'plain'),
+    first_aid_box: M(0.42, 0.42, 0.56, [214, 214, 208], null, 'cross'),
+    control_panel: M(0.76, 0.46, 0.62, [66, 76, 88], null, 'panel'),
+    document_stack: M(0.6, 0.5, 0.3, [196, 190, 172], null, 'paper'),
+    payphone: M(0.36, 0.36, 0.82, [56, 86, 136], null, 'screen'),
+    television: M(0.56, 0.46, 0.56, [46, 46, 48], null, 'screen'),
+    mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
+  };
+  const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
+
+  class Renderer {
+    constructor(canvas, game) {
+      this.canvas = canvas;
+      this.game = game;
+      canvas.width = W;
+      canvas.height = H;
+      this.ctx = canvas.getContext('2d');
+      this.img = this.ctx.createImageData(W, H);
+      this.px = this.img.data;
+      this.T = HE.buildTextures();
+      this.sprites = {};
+      this.mode = 'raycast';
+      this.dither = true;
+      this.enemyFx = [];
+      // 세로줄별 광선 결과
+      this.zbuf = new Float32Array(W);
+      this.top = new Float32Array(W);
+      this.bot = new Float32Array(W);
+      this.hitTex = new Array(W);
+      this.hitU = new Float32Array(W);
+      this.hitShade = new Float32Array(W);
+      this.hitDark = new Uint8Array(W);
+      this.hitFace = new Int32Array(W);
+      this.hitLed = new Array(W);
+      this.floorId = null;
+    }
+
+    sprite(model) {
+      if (!this.sprites[model]) this.sprites[model] = HE.Art ? HE.Art.sprite(model) : null;
+      return this.sprites[model];
+    }
+
+    // ---------------------------------------------------------------- 층 준비
+    prepareFloor(fl) {
+      this.floorId = fl.id;
+      this.floorSalt = HE.strHash(fl.id) & 0xffff;
+      const R = this.game.rules;
+      this.L = R.lighting(fl.id);
+      const biome = this.game.world.sc.biomes[fl.def.biome] || {};
+      const names = biome.wallTextures || ['hospital_tile_a'];
+      this.wallSet = names.map(n => this.T[n] || this.T.hospital_tile_a);
+      const dt = biome.doorTextures || {};
+      this.doorTex = {
+        D: this.T[dt.D] || this.T.hospital_door,
+        locked: this.T[dt.locked] || this.T.hospital_door_security,
+        shutter: this.T[dt.shutter] || this.T.hospital_shutter,
+      };
+      this.floorTexBase = this.T[biome.floorTexture] || this.T.hospital_linoleum;
+      this.ceilTexBase = this.T[biome.ceilingTexture] || this.T.hospital_ceiling_panel;
+      const weights = this.L.variantWeights;
+      const total = weights.reduce((a, b) => a + b, 0);
+      this.cumWeights = [];
+      let acc = 0;
+      for (const w of weights) { acc += w / total * 100; this.cumWeights.push(acc); }
+      // 칸별 바닥 종류 (계단·엘리베이터·데미지 바닥·바닥 그림)
+      this.floorKind = new Array(fl.w * fl.h).fill(null);
+      for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+        const ch = fl.cell(x, y);
+        if (ch === 'A' || ch === 'B') this.floorKind[y * fl.w + x] = this.T.floor_stairs;
+        else if (ch === 'E') this.floorKind[y * fl.w + x] = this.T.floor_elevator;
+      }
+      for (const z of fl.def.zones || []) {
+        if (z.type !== 'damage') continue;
+        for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) if (R.inZone(z, x, y)) this.floorKind[y * fl.w + x] = this.T.floor_puddle;
+      }
+      this.darkGrid = new Uint8Array(fl.w * fl.h);
+      this.fogN = HE.hexToRgb(this.L.fogColor);
+      this.fogD = HE.hexToRgb(this.L.darkZone.fogColor);
+      this.tint = HE.hexToRgb(this.L.tint).map(c => c / 255);
+    }
+
+    wallTex(x, y, d) {
+      const h = HE.hash3(x * 4 + HE.dirIndex(d), y, this.floorSalt) % 100;
+      for (let i = 0; i < this.cumWeights.length; i++) if (h < this.cumWeights[i]) return this.wallSet[i] || this.wallSet[0];
+      return this.wallSet[0];
+    }
+
+    // 경계의 그림. null이면 투명 (광선이 지나감). this._led에 표시등 색을 남긴다.
+    edgeTex(fl, x, y, d, ch) {
+      this._led = null;
+      if (ch === '.') return null;
+      if (ch === '#') return this.wallTex(x, y, d);
+      const [dx, dy] = HE.DV[d];
+      const a = fl.cell(x, y), b = fl.cell(x + dx, y + dy);
+      if (ch === 'D') {
+        if (a === 'E' || b === 'E') return this.T.hospital_elevator;
+        if (a === 'A' || a === 'B' || b === 'A' || b === 'B') return this.T.hospital_door_exit;
+        return this.doorTex.D;
+      }
+      const R = this.game.rules;
+      const door = R.doorDef(fl, ch);
+      if (!door) return this.wallTex(x, y, d);
+      switch (door.type) {
+        case 'blocked':
+          return (a === 'A' || a === 'B' || b === 'A' || b === 'B') ? this.T.hospital_door_welded : this.T.hospital_shutter_fire;
+        case 'oneway': return this.T.hospital_shutter_gap;
+        case 'locked':
+          this._led = R.doorUnlocked(fl.id, ch) ? LED_GREEN : LED_RED;
+          return this.doorTex.locked;
+        case 'powered':
+          this._led = R.cond(door.requires) ? LED_GREEN : LED_RED;
+          return this.T.hospital_autodoor;
+        case 'shutter':
+          return R.cond(door.requires) ? null : this.doorTex.shutter;
+        default: return this.wallTex(x, y, d);
+      }
+    }
+
+    // ---------------------------------------------------------------- 프레임
+    frame(t) {
+      const game = this.game;
+      if (!game.state) return;
+      const fl = game.rules.floor;
+      if (fl.id !== this.floorId) this.prepareFloor(fl);
+      const R = game.rules;
+      for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) this.darkGrid[y * fl.w + x] = R.isDark(fl.id, x, y) ? 1 : 0;
+
+      const cam = game.camera;
+      this.cam = cam;
+      this.fl = fl;
+      const L = this.L;
+      let bright = 1 - L.flicker * flickerNoise(t);
+      if (game.inBattle) bright *= 0.32;
+      this.mulR = this.tint[0] * bright;
+      this.mulG = this.tint[1] * bright;
+      this.mulB = this.tint[2] * bright;
+      this.fogDistN = L.fogDistance;
+      this.fogDistD = L.darkZone.fogDistance;
+
+      this.castAll(fl, cam);
+      if (this.mode === 'wire') this.drawWire(fl, cam);
+      else {
+        this.drawFloorCeil(fl, cam);
+        this.drawWalls();
+        this.drawObjects(fl, cam, t);
+      }
+      if (game.inBattle) this.drawEnemies(game.inBattle, t);
+      if (this.dither) this.applyDither();
+      this.ctx.putImageData(this.img, 0, 0);
+    }
+
+    fog(t, dark) {
+      const d = dark ? this.fogDistD : this.fogDistN;
+      const f = t / d;
+      return f >= 1 ? 1 : Math.pow(f, 1.25);
+    }
+
+    castAll(fl, cam) {
+      const px = cam.x, py = cam.y;
+      const fw = fl.w;
+      for (let sx = 0; sx < W; sx++) {
+        const k = (sx + 0.5 - W / 2) / F;
+        const rx = cam.fx + cam.rx * k, ry = cam.fy + cam.ry * k;
+        let mx = Math.floor(px), my = Math.floor(py);
+        const ddx = rx === 0 ? 1e30 : Math.abs(1 / rx);
+        const ddy = ry === 0 ? 1e30 : Math.abs(1 / ry);
+        const stepX = rx < 0 ? -1 : 1, stepY = ry < 0 ? -1 : 1;
+        let sideX = rx < 0 ? (px - mx) * ddx : (mx + 1 - px) * ddx;
+        let sideY = ry < 0 ? (py - my) * ddy : (my + 1 - py) * ddy;
+        let t = 30, tex = this.T.hospital_tile_a, side = 0, face = 0, led = null;
+        let darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : 0;
+        for (let it = 0; it < 64; it++) {
+          if (sideX < sideY) {
+            const d = stepX > 0 ? 'E' : 'W';
+            const ch = fl.edge(mx, my, d);
+            const et = this.edgeTex(fl, mx, my, d, ch);
+            darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : darkCell;
+            if (et) { t = sideX; tex = et; side = 0; led = this._led; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
+            const nx = mx + stepX;
+            if (fl.isSolid(nx, my)) { t = sideX; tex = this.wallTex(mx, my, d); side = 0; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
+            mx = nx; sideX += ddx;
+          } else {
+            const d = stepY > 0 ? 'S' : 'N';
+            const ch = fl.edge(mx, my, d);
+            const et = this.edgeTex(fl, mx, my, d, ch);
+            darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : darkCell;
+            if (et) { t = sideY; tex = et; side = 1; led = this._led; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
+            const ny = my + stepY;
+            if (fl.isSolid(mx, ny)) { t = sideY; tex = this.wallTex(mx, my, d); side = 1; face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0; break; }
+            my = ny; sideY += ddy;
+          }
+        }
+        if (t < NEAR) t = NEAR;
+        let u;
+        if (side === 0) { const hy = py + t * ry; u = hy - Math.floor(hy); if (rx < 0) u = 1 - u; }
+        else { const hx = px + t * rx; u = hx - Math.floor(hx); if (ry > 0) u = 1 - u; }
+        const half = HW * F / t;
+        this.zbuf[sx] = t;
+        this.top[sx] = HZ - half;
+        this.bot[sx] = HZ + half;
+        this.hitTex[sx] = tex;
+        this.hitU[sx] = u;
+        this.hitShade[sx] = side === 0 ? this.L.wallSideShade : 1;
+        this.hitDark[sx] = darkCell;
+        this.hitFace[sx] = face;
+        this.hitLed[sx] = led;
+      }
+    }
+
+    drawWalls() {
+      const px = this.px;
+      for (let sx = 0; sx < W; sx++) {
+        const t = this.zbuf[sx];
+        const top = this.top[sx], bot = this.bot[sx];
+        const tex = this.hitTex[sx].data;
+        const tx = Math.min(TS - 1, (this.hitU[sx] * TS) | 0);
+        const shade = this.hitShade[sx];
+        const dark = this.hitDark[sx];
+        const f = this.fog(t, dark), fi = 1 - f;
+        const fog = dark ? this.fogD : this.fogN;
+        const mr = this.mulR * shade * fi, mg = this.mulG * shade * fi, mb = this.mulB * shade * fi;
+        const fr = fog[0] * f, fg = fog[1] * f, fb = fog[2] * f;
+        const led = this.hitLed[sx];
+        const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(bot));
+        const span = bot - top;
+        for (let y = y0; y <= y1; y++) {
+          const ty = Math.min(TS - 1, (((y - top) / span) * TS) | 0);
+          const ti = (ty * TS + tx) * 4;
+          const i = (y * W + sx) * 4;
+          if (led && tx >= 47 && tx <= 52 && ty >= 26 && ty <= 31) {
+            px[i] = led[0] * (fi * 0.7 + 0.3) + fr; px[i + 1] = led[1] * (fi * 0.7 + 0.3) + fg; px[i + 2] = led[2] * (fi * 0.7 + 0.3) + fb;
+          } else {
+            px[i] = tex[ti] * mr + fr; px[i + 1] = tex[ti + 1] * mg + fg; px[i + 2] = tex[ti + 2] * mb + fb;
+          }
+          px[i + 3] = 255;
+        }
+      }
+    }
+
+    drawFloorCeil(fl, cam) {
+      const px = this.px;
+      const fw = fl.w;
+      const lx = cam.fx - cam.rx * (W / 2 / F), ly = cam.fy - cam.ry * (W / 2 / F);
+      const stepRX = cam.rx * (W / F) / W, stepRY = cam.ry * (W / F) / W;
+      const floorBase = this.floorTexBase.data, ceilOn = this.ceilTexBase.data, ceilOff = this.T.hospital_ceiling_off.data;
+      for (let y = Math.floor(HZ) + 1; y < H; y++) {
+        const rowDist = HW * F / (y + 0.5 - HZ);
+        const yc = H - 1 - y;
+        const darkF = this.fog(rowDist, 1), normF = this.fog(rowDist, 0);
+        let wx = cam.x + (lx + stepRX * 0.5) * rowDist;
+        let wy = cam.y + (ly + stepRY * 0.5) * rowDist;
+        const sxw = stepRX * rowDist, syw = stepRY * rowDist;
+        for (let sx = 0; sx < W; sx++, wx += sxw, wy += syw) {
+          const drawF = y > this.bot[sx], drawC = yc < this.top[sx];
+          if (!drawF && !drawC) continue;
+          const cx = Math.floor(wx), cy = Math.floor(wy);
+          const inb = cx >= 0 && cy >= 0 && cx < fw && cy < fl.h;
+          const ci = cy * fw + cx;
+          const dark = inb ? this.darkGrid[ci] : 0;
+          const f = dark ? darkF : normF, fi = 1 - f;
+          const fog = dark ? this.fogD : this.fogN;
+          const tu = ((wx - cx) * TS) | 0, tv = ((wy - cy) * TS) | 0;
+          const ti = (tv * TS + tu) * 4;
+          if (drawF) {
+            let tex = floorBase;
+            if (inb) { const k = this.floorKind[ci]; if (k) tex = k.data; }
+            const obj = inb ? this.floorDecal(cx, cy) : null;
+            if (obj) tex = obj.data;
+            const i = (y * W + sx) * 4;
+            const m = 0.82 * fi;
+            px[i] = tex[ti] * this.mulR * m + fog[0] * f;
+            px[i + 1] = tex[ti + 1] * this.mulG * m + fog[1] * f;
+            px[i + 2] = tex[ti + 2] * this.mulB * m + fog[2] * f;
+            px[i + 3] = 255;
+          }
+          if (drawC) {
+            const tex = dark ? ceilOff : ceilOn;
+            const i = (yc * W + sx) * 4;
+            const m = 0.72 * fi;
+            px[i] = tex[ti] * this.mulR * m + fog[0] * f;
+            px[i + 1] = tex[ti + 1] * this.mulG * m + fog[1] * f;
+            px[i + 2] = tex[ti + 2] * this.mulB * m + fog[2] * f;
+            px[i + 3] = 255;
+          }
+        }
+      }
+    }
+
+    floorDecal(cx, cy) {
+      const L = this.fl.letter(cx, cy);
+      if (!L) return null;
+      const o = this.game.rules.objectAt(this.fl.id, cx, cy);
+      if (!o || o.obj.render !== 'floor') return null;
+      return this.T['floor_' + o.obj.model] || this.T.floor_drain;
+    }
+
+    // ---------------------------------------------------------------- 오브젝트
+    collectObjects(fl, cam) {
+      const list = [];
+      const R = this.game.rules;
+      for (const [L, ev] of Object.entries(fl.def.events)) {
+        if (!ev.object || ev.object.render === 'floor') continue;
+        if (R.objectState(fl.id, L) === 'hidden') continue;
+        for (const [x, y] of fl.anchors[L] || []) {
+          const dx = x + 0.5 - cam.x, dy = y + 0.5 - cam.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 144) continue;
+          list.push({ x, y, d2, obj: ev.object, state: R.objectState(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
+        }
+      }
+      list.sort((a, b) => b.d2 - a.d2);
+      return list;
+    }
+
+    drawObjects(fl, cam) {
+      for (const o of this.collectObjects(fl, cam)) {
+        if (o.obj.render === 'billboard') this.drawBillboard(o, cam);
+        else this.drawBox(o, cam);
+      }
+    }
+
+    drawBox(o, cam, wire) {
+      const m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
+      const x0 = o.x + 0.5 - m.w / 2, x1 = o.x + 0.5 + m.w / 2;
+      const y0 = o.y + 0.5 - m.d / 2, y1 = o.y + 0.5 + m.d / 2;
+      const zTop = -HW + m.h * 2 * HW;
+      const px = this.px;
+      const open = o.state === 'open';
+      const fog = o.dark ? this.fogD : this.fogN;
+      // 화면 가로 범위 (네 모서리 투영)
+      let sMin = W, sMax = -1;
+      for (const [cx, cy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+        const dx = cx - cam.x, dy = cy - cam.y;
+        const depth = dx * cam.fx + dy * cam.fy;
+        if (depth < 0.05) { sMin = 0; sMax = W - 1; break; }
+        const s = W / 2 + (dx * cam.rx + dy * cam.ry) / depth * F;
+        sMin = Math.min(sMin, Math.floor(s)); sMax = Math.max(sMax, Math.ceil(s));
+      }
+      sMin = Math.max(0, sMin); sMax = Math.min(W - 1, sMax);
+      for (let sx = sMin; sx <= sMax; sx++) {
+        const k = (sx + 0.5 - W / 2) / F;
+        const rx = cam.fx + cam.rx * k, ry = cam.fy + cam.ry * k;
+        let tx1, tx2, ty1, ty2;
+        if (rx === 0) { if (cam.x < x0 || cam.x > x1) continue; tx1 = -1e9; tx2 = 1e9; }
+        else { tx1 = (x0 - cam.x) / rx; tx2 = (x1 - cam.x) / rx; if (tx1 > tx2) { const s = tx1; tx1 = tx2; tx2 = s; } }
+        if (ry === 0) { if (cam.y < y0 || cam.y > y1) continue; ty1 = -1e9; ty2 = 1e9; }
+        else { ty1 = (y0 - cam.y) / ry; ty2 = (y1 - cam.y) / ry; if (ty1 > ty2) { const s = ty1; ty1 = ty2; ty2 = s; } }
+        const tmin = Math.max(tx1, ty1), tmax = Math.min(tx2, ty2);
+        if (tmax <= Math.max(tmin, NEAR)) continue;
+        const t1 = Math.max(tmin, NEAR);
+        const zb = this.zbuf[sx];
+        if (t1 >= zb) continue;
+        const t2 = Math.min(tmax, zb);
+        const xAxis = tx1 > ty1;
+        let u;
+        if (xAxis) u = (cam.y + t1 * ry - y0) / (y1 - y0);
+        else u = (cam.x + t1 * rx - x0) / (x1 - x0);
+        const f = this.fog(t1, o.dark), fi = 1 - f;
+        const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
+        const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
+        if (wire) {
+          this.plot(sx, yTop1, t1); this.plot(sx, yBot1, t1);
+          if (zTop < 0) this.plot(sx, HZ - zTop * F / t2, t2);
+          continue;
+        }
+        // 윗면 (눈높이보다 낮은 상자만 보인다)
+        if (zTop < 0) {
+          const yTop2 = HZ - zTop * F / t2;
+          const a = Math.max(0, Math.ceil(yTop2)), b = Math.min(H - 1, Math.floor(yTop1));
+          for (let y = a; y <= b; y++) {
+            const tt = -zTop * F / (y + 0.5 - HZ);
+            const wxp = cam.x + rx * tt, wyp = cam.y + ry * tt;
+            const c = topColor(m, (wxp - x0) / (x1 - x0), (wyp - y0) / (y1 - y0), open);
+            const ff = this.fog(tt, o.dark), ffi = (1 - ff) * 1.05;
+            const i = (y * W + sx) * 4;
+            px[i] = c[0] * this.mulR * ffi + fog[0] * ff;
+            px[i + 1] = c[1] * this.mulG * ffi + fog[1] * ff;
+            px[i + 2] = c[2] * this.mulB * ffi + fog[2] * ff;
+          }
+        }
+        const a = Math.max(0, Math.ceil(yTop1)), b = Math.min(H - 1, Math.floor(yBot1));
+        const span = yBot1 - yTop1;
+        for (let y = a; y <= b; y++) {
+          const v = (y - yTop1) / span;
+          const c = faceColor(m, u, v, open);
+          const i = (y * W + sx) * 4;
+          px[i] = c[0] * this.mulR * shade + fog[0] * f;
+          px[i + 1] = c[1] * this.mulG * shade + fog[1] * f;
+          px[i + 2] = c[2] * this.mulB * shade + fog[2] * f;
+        }
+      }
+    }
+
+    drawBillboard(o, cam, wire) {
+      const spr = this.sprite(o.obj.model);
+      if (!spr) return this.drawBox(o, cam, wire);
+      const dx = o.x + 0.5 - cam.x, dy = o.y + 0.5 - cam.y;
+      const depth = dx * cam.fx + dy * cam.fy;
+      if (depth < 0.15) return;
+      const lat = dx * cam.rx + dy * cam.ry;
+      const sc = W / 2 + lat / depth * F;
+      const hScreen = spr.worldH * 2 * HW * F / depth;
+      const wScreen = hScreen * spr.w / spr.h;
+      const bottom = HZ + HW * F / depth, topY = bottom - hScreen;
+      const f = this.fog(depth, o.dark), fi = 1 - f;
+      const fog = o.dark ? this.fogD : this.fogN;
+      const px = this.px;
+      const xa = Math.max(0, Math.floor(sc - wScreen / 2)), xb = Math.min(W - 1, Math.ceil(sc + wScreen / 2));
+      const ya = Math.max(0, Math.ceil(topY)), yb = Math.min(H - 1, Math.floor(bottom));
+      for (let sx = xa; sx <= xb; sx++) {
+        if (depth >= this.zbuf[sx]) continue;
+        const u = (sx + 0.5 - (sc - wScreen / 2)) / wScreen;
+        if (u < 0 || u >= 1) continue;
+        const tx = (u * spr.w) | 0;
+        for (let y = ya; y <= yb; y++) {
+          const ty = Math.min(spr.h - 1, (((y - topY) / hScreen) * spr.h) | 0);
+          const si = (ty * spr.w + tx) * 4;
+          if (spr.data[si + 3] < 128) continue;
+          const i = (y * W + sx) * 4;
+          if (wire) { px[i] = 60; px[i + 1] = 120; px[i + 2] = 80; continue; }
+          px[i] = spr.data[si] * this.mulR * fi + fog[0] * f;
+          px[i + 1] = spr.data[si + 1] * this.mulG * fi + fog[1] * f;
+          px[i + 2] = spr.data[si + 2] * this.mulB * fi + fog[2] * f;
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- 와이어프레임
+    plot(sx, y, t) {
+      const yy = Math.round(y);
+      if (yy < 0 || yy >= H) return;
+      const k = Math.max(0.18, 1 - t / 9);
+      const i = (yy * W + sx) * 4;
+      this.px[i] = WIRE[0] * k; this.px[i + 1] = WIRE[1] * k; this.px[i + 2] = WIRE[2] * k;
+    }
+
+    drawWire(fl, cam) {
+      const px = this.px;
+      for (let i = 0; i < px.length; i += 4) { px[i] = 4; px[i + 1] = 8; px[i + 2] = 6; px[i + 3] = 255; }
+      // 바닥 격자
+      const lx = cam.fx - cam.rx * (W / 2 / F), ly = cam.fy - cam.ry * (W / 2 / F);
+      const sR = cam.rx / F, sRy = cam.ry / F;
+      for (let y = Math.floor(HZ) + 1; y < H; y++) {
+        const rowDist = HW * F / (y + 0.5 - HZ);
+        const thr = 0.012 * rowDist + 0.01;
+        const k = Math.max(0.1, 0.5 - rowDist / 16);
+        for (let sx = 0; sx < W; sx++) {
+          if (y <= this.bot[sx]) continue;
+          const wx = cam.x + (lx + sR * (sx + 0.5)) * rowDist, wy = cam.y + (ly + sRy * (sx + 0.5)) * rowDist;
+          const fx = wx - Math.floor(wx), fy = wy - Math.floor(wy);
+          if (fx < thr || fy < thr) {
+            const i = (y * W + sx) * 4;
+            px[i] = WIRE[0] * k; px[i + 1] = WIRE[1] * k; px[i + 2] = WIRE[2] * k;
+          }
+        }
+      }
+      for (let sx = 0; sx < W; sx++) {
+        const t = this.zbuf[sx];
+        this.plot(sx, this.top[sx], t);
+        this.plot(sx, this.bot[sx], t);
+        const edge = sx === 0 || this.hitFace[sx] !== this.hitFace[sx - 1];
+        if (edge) {
+          const near = sx > 0 && this.zbuf[sx - 1] < t ? sx - 1 : sx;
+          const tt = this.zbuf[near];
+          for (let y = Math.max(0, Math.ceil(this.top[near])); y <= Math.min(H - 1, this.bot[near]); y++) this.plot(near, y, tt);
+        }
+        if (this.hitLed[sx]) {
+          const i = (Math.round(HZ) * W + sx) * 4;
+          const c = this.hitLed[sx];
+          px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2];
+        }
+      }
+      for (const o of this.collectObjects(fl, cam)) {
+        if (o.obj.render === 'billboard') this.drawBillboard(o, cam, true);
+        else this.drawBox(o, cam, true);
+      }
+    }
+
+    // ---------------------------------------------------------------- 전투 화면
+    drawEnemies(battle, t) {
+      const list = battle.enemies;
+      const n = list.length;
+      const px = this.px;
+      list.forEach((e, idx) => {
+        const art = HE.Art ? HE.Art.monster(e.id) : null;
+        if (!art) return;
+        const fx = this.enemyFx[idx] || {};
+        let alpha = 1;
+        if (e.hp <= 0) {
+          const since = fx.killAt ? (t - fx.killAt) / 600 : 1;
+          alpha = Math.max(0, 1 - since);
+          if (alpha <= 0) return;
+        }
+        // 대사창(아래 약 30%)에 가리지 않도록 화면 위쪽 70% 안에 세운다
+        const maxH = battle.boss ? 158 : n > 1 ? 126 : 142;
+        const scale = Math.min(maxH / art.h, (W / n - 10) / art.w);
+        const dw = art.w * scale, dh = art.h * scale;
+        const cxp = W * (idx + 0.5) / n;
+        const hitAge = fx.hitAt ? (t - fx.hitAt) : 9999;
+        const shakeX = hitAge < 260 ? Math.sin(hitAge / 18) * 5 * (1 - hitAge / 260) : 0;
+        const bob = Math.sin(t / 700 + idx * 2) * 2;
+        const left = cxp - dw / 2 + shakeX, top = H * 0.73 - dh + bob;
+        const flash = hitAge < 120;
+        const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + dw));
+        const ya = Math.max(0, Math.floor(top)), yb = Math.min(H - 1, Math.ceil(top + dh));
+        for (let y = ya; y <= yb; y++) {
+          const ty = Math.min(art.h - 1, ((y - top) / scale) | 0);
+          if (ty < 0) continue;
+          for (let x = xa; x <= xb; x++) {
+            const tx = Math.min(art.w - 1, ((x - left) / scale) | 0);
+            if (tx < 0) continue;
+            const si = (ty * art.w + tx) * 4;
+            const a = art.data[si + 3] / 255 * alpha;
+            if (a < BAYER[(y & 3) * 4 + (x & 3)]) continue;
+            const i = (y * W + x) * 4;
+            if (flash) { px[i] = 255; px[i + 1] = 250; px[i + 2] = 240; }
+            else { px[i] = art.data[si]; px[i + 1] = art.data[si + 1]; px[i + 2] = art.data[si + 2]; }
+          }
+        }
+      });
+    }
+
+    enemyEffect(kind, idx, t) {
+      const fx = this.enemyFx[idx] = this.enemyFx[idx] || {};
+      if (kind === 'hit') fx.hitAt = t;
+      if (kind === 'kill') fx.killAt = t;
+    }
+
+    resetEnemyFx() { this.enemyFx = []; }
+
+    applyDither() {
+      const px = this.px;
+      const L = 10;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const b = BAYER[(y & 3) * 4 + (x & 3)];
+          const i = (y * W + x) * 4;
+          px[i] = Math.floor(px[i] / 255 * (L - 1) + b) * 255 / (L - 1);
+          px[i + 1] = Math.floor(px[i + 1] / 255 * (L - 1) + b) * 255 / (L - 1);
+          px[i + 2] = Math.floor(px[i + 2] / 255 * (L - 1) + b) * 255 / (L - 1);
+        }
+      }
+    }
+  }
+
+  const LED_RED = [230, 40, 30];
+  const LED_GREEN = [60, 230, 110];
+  const WIRE = [150, 230, 170];
+  const OUT = [0, 0, 0];
+
+  // 깜빡임: 대부분은 미세한 떨림, 가끔 깊게 꺼졌다 켜진다
+  function flickerNoise(t) {
+    const slot = Math.floor(t / 90);
+    const h = HE.hash3(slot, 7, 13) / 4294967296;
+    const j = HE.hash3(slot, 3, 1) / 4294967296;
+    return Math.min(1, (h < 0.1 ? 0.6 + h * 4 : 0) + j * 0.25);
+  }
+
+  function faceColor(m, u, v, open) {
+    const s = m.side;
+    const edge = u < 0.04 || u > 0.96 || v < 0.03;
+    if (edge) return dim(s, 0.7);
+    switch (m.face) {
+      case 'drawers': {
+        const row = Math.floor(v * 3);
+        const inRow = v * 3 - row;
+        if (open && row === 0 && u > 0.1 && u < 0.9 && inRow > 0.15 && inRow < 0.9) return OUT;
+        if (inRow < 0.06) return dim(s, 0.55);
+        if (u > 0.42 && u < 0.58 && inRow > 0.4 && inRow < 0.5) return [210, 210, 200];
+        return s;
+      }
+      case 'dial':
+        if (open && u > 0.1 && u < 0.9 && v > 0.1 && v < 0.9) return OUT;
+        if (Math.hypot(u - 0.5, v - 0.45) < 0.13) return [190, 186, 160];
+        if (Math.hypot(u - 0.5, v - 0.45) < 0.17) return dim(s, 0.5);
+        return s;
+      case 'screen':
+        if (u > 0.14 && u < 0.86 && v > 0.12 && v < 0.55) return v % 0.08 < 0.03 ? [70, 120, 110] : [110, 170, 150];
+        return s;
+      case 'glow':
+        if (u > 0.12 && u < 0.88 && v > 0.08 && v < 0.6) return (Math.floor(u * 5) + Math.floor(v * 6)) % 2 ? [240, 220, 160] : [200, 170, 110];
+        if (v > 0.7 && v < 0.82 && u > 0.2 && u < 0.8) return OUT;
+        return s;
+      case 'slits':
+        if (open && u > 0.08 && u < 0.92 && v > 0.05) return OUT;
+        if (v < 0.28 && u > 0.2 && u < 0.8 && Math.floor(v * 40) % 2 === 0) return dim(s, 0.4);
+        if (u > 0.49 && u < 0.51) return dim(s, 0.6);
+        return s;
+      case 'shelves': {
+        const row = (v * 4) % 1;
+        if (row < 0.08) return dim(s, 0.55);
+        if (!open && row > 0.35 && ((u * 7) | 0) % 3 !== 2) return ((u * 7) | 0) % 2 ? [190, 180, 150] : [170, 60, 50];
+        return dim(s, 0.75);
+      }
+      case 'panel':
+        if (v < 0.5 && u > 0.12 && u < 0.88) {
+          const g = ((u * 6) | 0) + ((v * 8) | 0);
+          if (Math.hypot(((u * 6) % 1) - 0.5, ((v * 8) % 1) - 0.5) < 0.25) return g % 3 === 0 ? [220, 60, 40] : g % 3 === 1 ? [80, 200, 90] : [220, 200, 120];
+        }
+        if (u > 0.7 && u < 0.78 && v > 0.55 && v < 0.85) return [40, 40, 40];
+        return s;
+      case 'cross':
+        if ((Math.abs(u - 0.5) < 0.08 && v > 0.25 && v < 0.65) || (Math.abs(v - 0.45) < 0.07 && u > 0.3 && u < 0.7)) return open ? [90, 30, 30] : [200, 30, 30];
+        return s;
+      case 'paper':
+        return (v * 12) % 1 < 0.15 ? dim(s, 0.8) : s;
+      case 'frame':
+        if (v > 0.55) return u < 0.12 || u > 0.88 ? dim(s, 0.6) : OUT;
+        return v < 0.3 ? [196, 200, 192] : s;
+      case 'mirror':
+        if (u > 0.08 && u < 0.92 && v > 0.06 && v < 0.8) return ((u + v) * 9) % 1 < 0.08 ? [220, 230, 235] : [120, 132, 140];
+        return [90, 80, 60];
+      default:
+        return s;
+    }
+  }
+
+  function topColor(m, u, v, open) {
+    const t = m.top;
+    if (m.face === 'frame' && v < 0.22 && u > 0.12 && u < 0.88) return [228, 230, 222];  // 베개
+    if (m.face === 'paper' && u > 0.3 && u < 0.7 && v > 0.3 && v < 0.6) return [230, 226, 210];
+    if (open && (m.face === 'dial' || m.face === 'drawers') && u > 0.15 && u < 0.85 && v > 0.15 && v < 0.85) return dim(t, 0.6);
+    return t;
+  }
+
+  function dim(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }
+
+  HE.Renderer = Renderer;
+})(typeof window !== 'undefined' ? window : globalThis);

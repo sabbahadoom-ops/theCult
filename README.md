@@ -1,1 +1,52 @@
-# theCult
+# theCult — 초저주파 DRPG (HTML/JS)
+
+칸 단위 1인칭 오컬트 조사형 던전 RPG의 HTML/JS 엔진과, 첫 테스트 시나리오 **412호 — 병원 탈출**.
+3D 엔진 없이 Canvas 레이캐스팅으로 그리고, `hospital-escape/maps/*.txt`와 `hospital-escape/data/scenario.json`을 그대로 읽어 동작한다.
+
+## 실행
+
+로컬 서버로 연다 (브라우저가 `file://`에서는 시나리오 파일을 읽지 못한다).
+
+```
+python3 -m http.server 8000
+# → http://localhost:8000
+```
+
+서버 없이 파일 하나로 열고 싶으면 빌드한다.
+
+```
+node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
+```
+
+## 조작
+
+| 키 | 동작 |
+|---|---|
+| W / ↑, S / ↓ | 앞으로, 뒤로 |
+| A / ←, D / → | 왼쪽·오른쪽으로 90도 돌기 |
+| Q, E | 옆걸음 |
+| Space / Enter | 조사, 대사 넘기기, 선택 |
+| 숫자 키 | 선택지 고르기 |
+| M | 자동 지도 |
+| Esc | 메뉴 (소지품·상태·설정·기록) |
+
+터치 기기에서는 화면 아래 조작 패드가 나온다.
+
+## 구현된 것
+
+- 얇은 내벽·외벽·진입 불가 칸을 함께 쓰는 맵, 이동·회전 보간(끌 수 있음), 레이캐스팅/와이어프레임 전환, 디더링
+- 문 5종(잠김·전원·셔터·막힘·일방통행), 조사·step 이벤트, 플래그 3종(전역·맵별·이벤트 자기 상태)
+- 이벤트 명령 전부(text, if, choice, give, setFlag, setSelf, setObjectState, battle, heal, save, teleport, elevatorMenu, ending)
+- 계단·엘리베이터 층 이동, 정전 다크존 → 발전기 → 조명 변화, 데미지 바닥, 랜덤 인카운트 구역
+- 턴제 전투(임시 사양), 보스 예고 공격, 세이브/불러오기, 자동 지도, 합성 사운드, 엔딩 분기 문장
+- 오브젝트는 색 상자(쌓기)·임시 그림(빌보드)·바닥 그림으로, 몬스터는 임시 판화풍 그림으로 대신한다
+
+임시로 정한 전투·게임 오버 규칙과 모듈 구조는 [ARCHITECTURE.md](ARCHITECTURE.md), 시나리오 설계는 [hospital-escape/README.md](hospital-escape/README.md).
+
+## 테스트
+
+```
+npm test             # 단위 테스트 + 봇이 엔진을 조작해 처음부터 엔딩까지 (Node 18+)
+npm run validate     # 시나리오 검증기 (Python 3)
+npm run e2e          # 브라우저 종단 테스트 (Playwright와 Chromium 필요)
+```
