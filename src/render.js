@@ -38,6 +38,9 @@
     mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
   };
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
+  const STEP_MODEL = { side: [122, 122, 116], top: [158, 158, 150], face: 'step' };
+  const RAIL_MODEL = { side: [44, 46, 48], top: [70, 72, 74], face: 'rail' };
+  const HAZARD_Y = [200, 160, 40], HAZARD_K = [26, 26, 26];
 
   class Renderer {
     constructor(canvas, game) {
@@ -99,9 +102,9 @@
       this.floorKind = new Array(fl.w * fl.h).fill(null);
       for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
         const ch = fl.cell(x, y);
-        if (ch === 'A' || ch === 'B') this.floorKind[y * fl.w + x] = this.T.floor_stairs;
-        else if (ch === 'E') this.floorKind[y * fl.w + x] = this.T.floor_elevator;
+        if (ch === 'E') this.floorKind[y * fl.w + x] = this.T.floor_elevator;
       }
+      this.buildStairs(fl);
       for (const z of fl.def.zones || []) {
         if (z.type !== 'damage') continue;
         for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) if (R.inZone(z, x, y)) this.floorKind[y * fl.w + x] = this.T.floor_puddle;
@@ -110,6 +113,72 @@
       this.fogN = HE.hexToRgb(this.L.fogColor);
       this.fogD = HE.hexToRgb(this.L.darkZone.fogColor);
       this.tint = HE.hexToRgb(this.L.tint).map(c => c / 255);
+    }
+
+    // 계단 칸: 들어온 쪽의 반대편 절반에 올라가는 단(상자)과 내려가는 구멍을 놓는다.
+    // 위·아래가 둘 다 있으면 왼쪽 반은 올라가는 계단, 오른쪽 반은 내려가는 구멍.
+    buildStairs(fl) {
+      this.decor = [];
+      this.stairAt = new Array(fl.w * fl.h).fill(null);
+      const A0 = 0.06, A1 = 0.5, N = 4;
+      for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+        const L = fl.letter(x, y);
+        const ev = L && fl.def.events[L];
+        const sc = ev && ev.scene;
+        if (!(sc && sc.type === 'stairs') && !(L === 'A' || L === 'B')) continue;
+        const up = sc ? sc.up != null : true, down = sc ? sc.down != null : true;
+        const ent = HE.DIRS.find(d => {
+          const ch = fl.edge(x, y, d); const [dx, dy] = HE.DV[d];
+          return (ch === '.' || ch === 'D') && !fl.isSolid(x + dx, y + dy);
+        }) || 'S';
+        const fwd = HE.opposite(ent);
+        const Fv = HE.DV[fwd], Rv = HE.DV[HE.turnDir(fwd, 1)];
+        const cx = x + 0.5, cy = y + 0.5;
+        // 칸 안의 지역 좌표 (a: 안쪽 방향, b: 오른쪽 방향) 사각형 → 월드 AABB
+        const box = (a0, a1, b0, b1) => {
+          const xs = [], ys = [];
+          for (const a of [a0, a1]) for (const b of [b0, b1]) { xs.push(cx + Fv[0] * a + Rv[0] * b); ys.push(cy + Fv[1] * a + Rv[1] * b); }
+          return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cx: x, cy: y };
+        };
+        const upB = up && down ? [-0.5, 0] : [-0.5, 0.5];
+        const downB = up && down ? [0, 0.5] : [-0.5, 0.5];
+        const info = { cx, cy, Fv, Rv, a0: A0, a1: A1, hole: down ? downB : null, opening: up ? upB : null };
+        this.stairAt[y * fl.w + x] = info;
+        if (up) {
+          const d = (A1 - A0) / N;
+          for (let i = 0; i < N; i++) {
+            this.decor.push(Object.assign(box(A0 + i * d, A0 + (i + 1) * d, upB[0], upB[1]), { h: (i + 1) * 0.14, m: STEP_MODEL, facing: ent }));
+          }
+        }
+        if (up && down) {
+          this.decor.push(Object.assign(box(A0, A1, 0, 0.035), { h: 0.44, m: RAIL_MODEL, facing: null }));
+          this.decor.push(Object.assign(box(A0, A0 + 0.035, 0, 0.5), { h: 0.44, m: RAIL_MODEL, facing: null }));
+        }
+      }
+    }
+
+    // 계단 칸의 바닥: 내려가는 구멍 (안쪽으로 갈수록 어두워지는 단). null이면 보통 바닥.
+    stairFloor(si, wx, wy) {
+      if (!si.hole) return null;
+      const rx = wx - si.cx, ry = wy - si.cy;
+      const a = rx * si.Fv[0] + ry * si.Fv[1], b = rx * si.Rv[0] + ry * si.Rv[1];
+      if (b < si.hole[0] || b > si.hole[1]) return null;
+      if (a >= si.a0 && a <= si.a1) {
+        const t = (a - si.a0) / (si.a1 - si.a0);
+        const st = t * 5, fr = st - Math.floor(st);
+        const k = Math.pow(1 - t, 1.8) * 0.55;
+        return fr < 0.14 ? [200 * k + 20 * k, 170 * k, 70 * k] : [120 * k, 120 * k, 114 * k];
+      }
+      if (a > si.a0 - 0.04 && a < si.a0) return ((Math.floor((b + 2) * 14)) & 1) ? HAZARD_Y : HAZARD_K;
+      return null;
+    }
+
+    // 올라가는 계단 위 천장은 뚫려 있다
+    stairCeilingOpen(si, wx, wy) {
+      if (!si.opening) return false;
+      const rx = wx - si.cx, ry = wy - si.cy;
+      const a = rx * si.Fv[0] + ry * si.Fv[1], b = rx * si.Rv[0] + ry * si.Rv[1];
+      return a >= si.a0 && a <= si.a1 + 0.01 && b >= si.opening[0] && b <= si.opening[1];
     }
 
     wallTex(x, y, d) {
@@ -377,6 +446,19 @@
           const fog = dark ? this.fogD : this.fogN;
           const tu = ((wx - cx) * TS) | 0, tv = ((wy - cy) * TS) | 0;
           const ti = (tv * TS + tu) * 4;
+          const si = inb ? this.stairAt[ci] : null;
+          if (drawF && si) {
+            const c = this.stairFloor(si, wx, wy);
+            if (c) {
+              const i = (y * W + sx) * 4;
+              px[i] = c[0] * this.mulR * fi + fog[0] * f; px[i + 1] = c[1] * this.mulG * fi + fog[1] * f; px[i + 2] = c[2] * this.mulB * fi + fog[2] * f;
+              px[i + 3] = 255;
+              if (!drawC) continue;
+              if (!this.stairCeilingOpen(si, wx, wy)) { this.ceilPixel(yc, sx, dark ? ceilOff : ceilOn, ti, fi, f, fog); }
+              else { const j = (yc * W + sx) * 4; px[j] = 6; px[j + 1] = 6; px[j + 2] = 7; px[j + 3] = 255; }
+              continue;
+            }
+          }
           if (drawF) {
             let tex = floorBase;
             if (inb) { const k = this.floorKind[ci]; if (k) tex = k.data; }
@@ -390,16 +472,22 @@
             px[i + 3] = 255;
           }
           if (drawC) {
-            const tex = dark ? ceilOff : ceilOn;
-            const i = (yc * W + sx) * 4;
-            const m = 0.72 * fi;
-            px[i] = tex[ti] * this.mulR * m + fog[0] * f;
-            px[i + 1] = tex[ti + 1] * this.mulG * m + fog[1] * f;
-            px[i + 2] = tex[ti + 2] * this.mulB * m + fog[2] * f;
-            px[i + 3] = 255;
+            if (si && this.stairCeilingOpen(si, wx, wy)) {
+              const j = (yc * W + sx) * 4; px[j] = 6; px[j + 1] = 6; px[j + 2] = 7; px[j + 3] = 255;
+            } else this.ceilPixel(yc, sx, dark ? ceilOff : ceilOn, ti, fi, f, fog);
           }
         }
       }
+    }
+
+    ceilPixel(yc, sx, tex, ti, fi, f, fog) {
+      const px = this.px;
+      const i = (yc * W + sx) * 4;
+      const m = 0.72 * fi;
+      px[i] = tex[ti] * this.mulR * m + fog[0] * f;
+      px[i + 1] = tex[ti + 1] * this.mulG * m + fog[1] * f;
+      px[i + 2] = tex[ti + 2] * this.mulB * m + fog[2] * f;
+      px[i + 3] = 255;
     }
 
     floorDecal(cx, cy) {
@@ -424,29 +512,46 @@
           list.push({ x, y, d2, obj: ev.object, state: R.objectState(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
         }
       }
+      for (const b of this.decor) {
+        const dx = (b.x0 + b.x1) / 2 - cam.x, dy = (b.y0 + b.y1) / 2 - cam.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 144) continue;
+        b.dark = this.darkGrid[b.cy * fl.w + b.cx];
+        list.push({ d2, box: b });
+      }
       list.sort((a, b) => b.d2 - a.d2);
       return list;
     }
 
     drawObjects(fl, cam) {
       for (const o of this.collectObjects(fl, cam)) {
-        if (o.obj.render === 'billboard') this.drawBillboard(o, cam);
+        if (o.box) this.drawAABB(o.box, cam);
+        else if (o.obj.render === 'billboard') this.drawBillboard(o, cam);
         else this.drawBox(o, cam);
       }
     }
 
+    // 오브젝트 상자: 모델 크기와 앞면 방향으로 상자를 만든다
     drawBox(o, cam, wire) {
       const m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
       const facing = o.obj.facing || null;
       // 앞면이 정해진 오브젝트는 앞면이 넓은 쪽이 되게 돌린다
       const sideways = facing === 'E' || facing === 'W';
       const mw = sideways ? m.d : m.w, md = sideways ? m.w : m.d;
-      const x0 = o.x + 0.5 - mw / 2, x1 = o.x + 0.5 + mw / 2;
-      const y0 = o.y + 0.5 - md / 2, y1 = o.y + 0.5 + md / 2;
-      const zTop = -HW + m.h * 2 * HW;
+      this.drawAABB({
+        x0: o.x + 0.5 - mw / 2, x1: o.x + 0.5 + mw / 2,
+        y0: o.y + 0.5 - md / 2, y1: o.y + 0.5 + md / 2,
+        h: m.h, m, facing, open: o.state === 'open', dark: o.dark,
+      }, cam, wire);
+    }
+
+    // 바닥에 놓인 축 정렬 상자 (오브젝트, 계단 단, 난간). 면 색이 null이면 그 픽셀은 투명.
+    drawAABB(b, cam, wire) {
+      const { x0, x1, y0, y1, m, facing, open } = b;
+      if (cam.x > x0 && cam.x < x1 && cam.y > y0 && cam.y < y1) return; // 카메라가 안에 있으면 그리지 않는다
+      const zTop = -HW + b.h * 2 * HW;
       const px = this.px;
-      const open = o.state === 'open';
-      const fog = o.dark ? this.fogD : this.fogN;
+      const fog = b.dark ? this.fogD : this.fogN;
       // 화면 가로 범위 (네 모서리 투영)
       let sMin = W, sMax = -1;
       for (const [cx, cy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
@@ -477,7 +582,7 @@
         else u = (cam.x + t1 * rx - x0) / (x1 - x0);
         const faceDir = xAxis ? (rx > 0 ? 'W' : 'E') : (ry > 0 ? 'N' : 'S');
         const front = !facing || faceDir === facing;
-        const f = this.fog(t1, o.dark), fi = 1 - f;
+        const f = this.fog(t1, b.dark), fi = 1 - f;
         const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
         const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
         if (wire) {
@@ -488,23 +593,24 @@
         // 윗면 (눈높이보다 낮은 상자만 보인다)
         if (zTop < 0) {
           const yTop2 = HZ - zTop * F / t2;
-          const a = Math.max(0, Math.ceil(yTop2)), b = Math.min(H - 1, Math.floor(yTop1));
-          for (let y = a; y <= b; y++) {
+          const ya = Math.max(0, Math.ceil(yTop2)), yb = Math.min(H - 1, Math.floor(yTop1));
+          for (let y = ya; y <= yb; y++) {
             const tt = -zTop * F / (y + 0.5 - HZ);
             const wxp = cam.x + rx * tt, wyp = cam.y + ry * tt;
-            const c = topColor(m, (wxp - x0) / (x1 - x0), (wyp - y0) / (y1 - y0), open);
-            const ff = this.fog(tt, o.dark), ffi = (1 - ff) * 1.05;
+            const c = topColor(m, (wxp - x0) / (x1 - x0), (wyp - y0) / (y1 - y0), open, facing);
+            const ff = this.fog(tt, b.dark), ffi = (1 - ff) * 1.05;
             const i = (y * W + sx) * 4;
             px[i] = c[0] * this.mulR * ffi + fog[0] * ff;
             px[i + 1] = c[1] * this.mulG * ffi + fog[1] * ff;
             px[i + 2] = c[2] * this.mulB * ffi + fog[2] * ff;
           }
         }
-        const a = Math.max(0, Math.ceil(yTop1)), b = Math.min(H - 1, Math.floor(yBot1));
+        const ya = Math.max(0, Math.ceil(yTop1)), yb = Math.min(H - 1, Math.floor(yBot1));
         const span = yBot1 - yTop1;
-        for (let y = a; y <= b; y++) {
+        for (let y = ya; y <= yb; y++) {
           const v = (y - yTop1) / span;
           const c = front ? faceColor(m, u, v, open) : backColor(m, u, v);
+          if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;
           px[i + 1] = c[1] * this.mulG * shade + fog[1] * f;
@@ -593,7 +699,8 @@
         }
       }
       for (const o of this.collectObjects(fl, cam)) {
-        if (o.obj.render === 'billboard') this.drawBillboard(o, cam, true);
+        if (o.box) this.drawAABB(o.box, cam, true);
+        else if (o.obj.render === 'billboard') this.drawBillboard(o, cam, true);
         else this.drawBox(o, cam, true);
       }
     }
@@ -687,8 +794,15 @@
   function faceColor(m, u, v, open) {
     const s = m.side;
     const edge = u < 0.04 || u > 0.96 || v < 0.03;
-    if (edge) return dim(s, 0.7);
+    if (edge && m.face !== 'rail' && m.face !== 'step') return dim(s, 0.7);
     switch (m.face) {
+      case 'step':
+        return v < 0.14 ? [196, 168, 66] : s;
+      case 'rail': {
+        // 위 손잡이와 기둥만 보이고 사이는 비어 있다
+        if (v < 0.1) return s;
+        return (u * 6) % 1 < 0.14 ? dim(s, 0.9) : null;
+      }
       case 'drawers': {
         const row = Math.floor(v * 3);
         const inRow = v * 3 - row;
@@ -746,13 +860,19 @@
   // 앞면이 아닌 면: 무늬 없는 판 (뒷판 이음새만)
   function backColor(m, u, v) {
     const s = m.side;
+    if (m.face === 'rail') return faceColor(m, u, v, false);
     if (u < 0.04 || u > 0.96 || v < 0.03) return dim(s, 0.6);
     if (Math.abs(v - 0.5) < 0.012) return dim(s, 0.7);
     return dim(s, 0.82);
   }
 
-  function topColor(m, u, v, open) {
+  function topColor(m, u, v, open, facing) {
     const t = m.top;
+    if (m.face === 'step') {
+      // 디딤판 앞쪽 가장자리의 미끄럼 방지 띠
+      const e = facing === 'N' ? v : facing === 'S' ? 1 - v : facing === 'W' ? u : 1 - u;
+      return e < 0.12 ? [196, 168, 66] : t;
+    }
     if (m.face === 'frame' && v < 0.22 && u > 0.12 && u < 0.88) return [228, 230, 222];  // 베개
     if (m.face === 'paper' && u > 0.3 && u < 0.7 && v > 0.3 && v < 0.6) return [230, 226, 210];
     if (open && (m.face === 'dial' || m.face === 'drawers') && u > 0.15 && u < 0.85 && v > 0.15 && v < 0.85) return dim(t, 0.6);

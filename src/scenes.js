@@ -5,7 +5,8 @@
 (function (root) {
   'use strict';
   const HE = root.HE;
-  const W = HE.CONFIG.WIDTH, H = HE.CONFIG.HEIGHT, F = HE.CONFIG.F, HZ = H / 2;
+  const W = HE.CONFIG.WIDTH, H = HE.CONFIG.HEIGHT, HZ = H / 2;
+  const F = 112;                    // 왼쪽 그림 칸이 좁으므로 1인칭 화면보다 넓은 화각
   const FY = -HE.CONFIG.HW;         // 층참 바닥 높이 (눈높이 0 기준)
   const CY = HE.CONFIG.HW;          // 천장
   const N = 9, RISE = 0.085, RUN = 0.2, ZN = 0.16;
@@ -13,7 +14,9 @@
   let hz = HZ, Z0 = 0.62, ZEND = Z0 + N * RUN;
   const cache = {};
 
-  const P = (x, y, z) => [W / 2 + x * F / z, hz - y * F / z];
+  // 그림은 화면 왼쪽 SW 폭에만 그리고, 오른쪽은 선택지 패널 자리로 비워 둔다
+  const SW = 204;
+  const P = (x, y, z) => [SW / 2 + x * F / z, hz - y * F / z];
   const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
   const fogK = z => Math.max(0.08, 1 - (z - 0.3) / 2.6);
   const FONT = '"Nanum Gothic Coding", ui-monospace, monospace';
@@ -201,6 +204,8 @@
   }
 
   function drawElevator(g, s) {
+    // 원래 320 폭으로 그린 구도를 왼쪽 그림 칸 폭으로 줄인다 (버튼과 글자는 줄이지 않고 따로)
+    g.setTransform(SW / W, 0, 0, 1, 0, 0);
     g.fillStyle = 'rgb(18, 19, 20)'; g.fillRect(0, 0, W, H);
     // 바닥과 천장
     const fl = g.createLinearGradient(0, 160, 0, H);
@@ -225,23 +230,22 @@
     g.fillStyle = 'rgb(150, 154, 158)'; g.fillRect(96, 46, 128, 122);
     g.fillStyle = 'rgb(46, 48, 50)'; g.fillRect(159, 46, 2, 122);
     g.strokeStyle = 'rgb(56, 58, 60)'; g.lineWidth = 2; g.strokeRect(95, 45, 130, 124);
-    // 층 표시기
-    g.fillStyle = 'rgb(12, 10, 10)'; g.fillRect(138, 30, 44, 13);
-    g.fillStyle = 'rgb(240, 70, 40)'; g.font = `bold 11px ${FONT}`; g.textBaseline = 'top';
-    g.fillText(s.floor, 150, 31);
-    // 조작반
-    g.fillStyle = 'rgb(70, 74, 78)'; g.fillRect(238, 60, 28, 90);
-    g.strokeStyle = 'rgb(40, 42, 44)'; g.lineWidth = 1; g.strokeRect(238.5, 60.5, 27, 89);
+    g.fillStyle = 'rgb(12, 10, 10)'; g.fillRect(138, 30, 44, 13);       // 층 표시기 틀
+    g.fillStyle = 'rgb(70, 74, 78)'; g.fillRect(232, 60, 40, 90);       // 조작반
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const X = x => x * SW / W;
+    g.fillStyle = 'rgb(240, 70, 40)'; g.font = `bold 11px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'center';
+    g.fillText(s.floor, X(160), 31);
     const floors = s.floors || [];
     floors.forEach((f, i) => {
       const cy = 72 + i * 16;
       const lit = f === s.floor;
-      g.beginPath(); g.arc(252, cy, 5.5, 0, Math.PI * 2);
+      g.beginPath(); g.arc(X(252), cy, 5, 0, Math.PI * 2);
       g.fillStyle = lit ? 'rgb(250, 190, 80)' : 'rgb(170, 172, 168)'; g.fill();
       g.fillStyle = 'rgb(20, 20, 20)'; g.font = `8px ${FONT}`; g.textBaseline = 'middle';
-      g.fillText(f.replace(/F$/, ''), 249.5, cy + 0.5);
+      g.fillText(f.replace(/F$/, ''), X(252), cy + 0.5);
     });
-    g.fillStyle = 'rgb(20, 20, 20)'; g.fillRect(244, 136, 16, 6);
+    g.textAlign = 'left';
   }
 
   HE.Scenes = {
@@ -252,8 +256,14 @@
       c.width = W; c.height = H;
       const g = c.getContext('2d');
       g.lineCap = 'round'; g.lineJoin = 'round';
+      g.save();
+      g.beginPath(); g.rect(0, 0, SW, H); g.clip();
       if (s.type === 'elevator') drawElevator(g, s);
       else drawStairs(g, s);
+      g.restore();
+      // 오른쪽 선택지 패널 자리
+      g.fillStyle = 'rgb(12, 15, 13)'; g.fillRect(SW, 0, W - SW, H);
+      g.fillStyle = 'rgb(54, 62, 58)'; g.fillRect(SW, 0, 1, H);
       cache[key] = g.getImageData(0, 0, W, H).data;
       return cache[key];
     },

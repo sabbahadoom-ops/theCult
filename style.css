@@ -148,6 +148,19 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   overflow-y: auto;
   cursor: pointer;
 }
+/* 장면(계단·엘리베이터)용: 화면 오른쪽 36%의 세로 패널 */
+.dialog.scene {
+  left: auto; right: 0; top: 0; bottom: 0; width: 36.25%;
+  max-height: none; border-radius: 0;
+  font-size: clamp(11px, 2.15cqw, 17px);
+  padding: 0.55em 0.6em;
+  display: flex; flex-direction: column;
+  box-shadow: none;
+}
+.dialog.scene .dialog-no { display: none; }
+.dialog.scene .choices { margin-top: auto; padding-top: 0.5em; }
+.dialog.scene .choices li { padding: 0.25em 0.35em; gap: 0.4em; }
+.dialog.scene .choices li .n { min-width: 0.9em; }
 .dialog-head {
   display: flex; justify-content: space-between;
   font-family: var(--font-mono); font-size: 0.68em; letter-spacing: 0.12em;

@@ -51,6 +51,8 @@
       const d = this.el.dialog;
       d.hidden = false;
       d.classList.toggle('battle', !!battle);
+      // 계단·엘리베이터 장면이 떠 있으면 그림을 가리지 않게 오른쪽 패널로
+      d.classList.toggle('scene', !!(this.game && this.game.scene));
       this.el.head.textContent = head;
       this.el.hint.hidden = true;
     }
