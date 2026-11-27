@@ -6,7 +6,7 @@
   'use strict';
   const HE = root.HE;
   const W = HE.CONFIG.WIDTH, H = HE.CONFIG.HEIGHT, HZ = H / 2;
-  const F = 112;                    // 왼쪽 그림 칸이 좁으므로 1인칭 화면보다 넓은 화각
+  const F = 140;                    // 층참에서 두 계단이 다 들어오도록 1인칭 화면보다 조금 넓은 화각
   const FY = -HE.CONFIG.HW;         // 층참 바닥 높이 (눈높이 0 기준)
   const CY = HE.CONFIG.HW;          // 천장
   const N = 9, RISE = 0.085, RUN = 0.2, ZN = 0.16;
@@ -14,8 +14,7 @@
   let hz = HZ, Z0 = 0.62, ZEND = Z0 + N * RUN;
   const cache = {};
 
-  // 그림은 화면 왼쪽 SW 폭에만 그리고, 오른쪽은 선택지 패널 자리로 비워 둔다
-  const SW = 204;
+  const SW = W;                     // 그림 폭 (메시지 칸은 화면 밖 아래에 있다)
   const P = (x, y, z) => [SW / 2 + x * F / z, hz - y * F / z];
   const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
   const fogK = z => Math.max(0.08, 1 - (z - 0.3) / 2.6);
@@ -204,8 +203,6 @@
   }
 
   function drawElevator(g, s) {
-    // 원래 320 폭으로 그린 구도를 왼쪽 그림 칸 폭으로 줄인다 (버튼과 글자는 줄이지 않고 따로)
-    g.setTransform(SW / W, 0, 0, 1, 0, 0);
     g.fillStyle = 'rgb(18, 19, 20)'; g.fillRect(0, 0, W, H);
     // 바닥과 천장
     const fl = g.createLinearGradient(0, 160, 0, H);
@@ -232,8 +229,7 @@
     g.strokeStyle = 'rgb(56, 58, 60)'; g.lineWidth = 2; g.strokeRect(95, 45, 130, 124);
     g.fillStyle = 'rgb(12, 10, 10)'; g.fillRect(138, 30, 44, 13);       // 층 표시기 틀
     g.fillStyle = 'rgb(70, 74, 78)'; g.fillRect(232, 60, 40, 90);       // 조작반
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    const X = x => x * SW / W;
+    const X = x => x;
     g.fillStyle = 'rgb(240, 70, 40)'; g.font = `bold 11px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'center';
     g.fillText(s.floor, X(160), 31);
     const floors = s.floors || [];
@@ -256,14 +252,8 @@
       c.width = W; c.height = H;
       const g = c.getContext('2d');
       g.lineCap = 'round'; g.lineJoin = 'round';
-      g.save();
-      g.beginPath(); g.rect(0, 0, SW, H); g.clip();
       if (s.type === 'elevator') drawElevator(g, s);
       else drawStairs(g, s);
-      g.restore();
-      // 오른쪽 선택지 패널 자리
-      g.fillStyle = 'rgb(12, 15, 13)'; g.fillRect(SW, 0, W - SW, H);
-      g.fillStyle = 'rgb(54, 62, 58)'; g.fillRect(SW, 0, 1, H);
       cache[key] = g.getImageData(0, 0, W, H).data;
       return cache[key];
     },

@@ -720,15 +720,14 @@
           alpha = Math.max(0, 1 - since);
           if (alpha <= 0) return;
         }
-        // 대사창(아래 약 30%)에 가리지 않도록 화면 위쪽 70% 안에 세운다
-        const maxH = battle.boss ? 158 : n > 1 ? 126 : 142;
+        const maxH = battle.boss ? 192 : n > 1 ? 146 : 166;
         const scale = Math.min(maxH / art.h, (W / n - 10) / art.w);
         const dw = art.w * scale, dh = art.h * scale;
         const cxp = W * (idx + 0.5) / n;
         const hitAge = fx.hitAt ? (t - fx.hitAt) : 9999;
         const shakeX = hitAge < 260 ? Math.sin(hitAge / 18) * 5 * (1 - hitAge / 260) : 0;
         const bob = Math.sin(t / 700 + idx * 2) * 2;
-        const left = cxp - dw / 2 + shakeX, top = H * 0.73 - dh + bob;
+        const left = cxp - dw / 2 + shakeX, top = H - dh - 4 + bob;
         const flash = hitAge < 120;
         const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + dw));
         const ya = Math.max(0, Math.floor(top)), yb = Math.min(H - 1, Math.ceil(top + dh));

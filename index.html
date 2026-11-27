@@ -26,17 +26,19 @@
     <canvas id="map" width="640" height="440" hidden aria-label="자동 지도"></canvas>
     <div class="enemies" id="enemies" hidden></div>
     <p class="banner" id="banner" hidden></p>
-    <p class="hint" id="hint" hidden></p>
     <div class="toasts" id="toasts" aria-live="polite"></div>
     <div class="flash" id="flash"></div>
     <div class="fade" id="fade"></div>
-    <div class="dialog" id="dialog" hidden role="dialog" aria-live="assertive">
+    <div class="overlay" id="overlay" hidden></div>
+  </section>
+
+  <section class="msg" aria-label="메시지">
+    <div class="dialog idle" id="dialog" role="log" aria-live="assertive">
       <div class="dialog-head"><span id="dialog-head">기록</span><span class="dialog-no">No.412</span></div>
       <p class="dialog-text" id="dialog-text"></p>
       <ol class="choices" id="choices" hidden></ol>
-      <span class="more" id="more" aria-hidden="true">▼</span>
+      <span class="more" id="more" hidden aria-hidden="true">▼</span>
     </div>
-    <div class="overlay" id="overlay" hidden></div>
   </section>
 
   <section class="status" aria-label="상태">

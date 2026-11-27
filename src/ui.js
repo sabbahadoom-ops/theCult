@@ -17,7 +17,7 @@
       const $ = id => doc.getElementById(id);
       this.el = {
         stage: $('stage'), dialog: $('dialog'), head: $('dialog-head'), text: $('dialog-text'), choices: $('choices'), more: $('more'),
-        overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), hint: $('hint'), flash: $('flash'), fade: $('fade'),
+        overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), flash: $('flash'), fade: $('fade'),
         enemies: $('enemies'), map: $('map'), floorId: $('floor-id'), floorTitle: $('floor-title'), compass: $('compass'),
         hpBar: $('hp-bar'), hpMeter: $('hp-meter'), hpNum: $('hp-num'), lv: $('lv'), exp: $('exp'), keyitems: $('keyitems'),
         menu: $('menu'), menuBody: $('menu-body'), menuTabs: $('menu-tabs'), menuClose: $('menu-close'),
@@ -46,20 +46,30 @@
     modalActive() { return !!(this.modal || this.overlayKey || !this.el.menu.hidden); }
 
     // ---------------------------------------------------------------- 대사창
+    // 메시지 칸은 화면 아래에 늘 있다. 대사가 뜨면 기록지(종이색)로, 평소에는 어두운 칸에 힌트만.
     showDialog(head, battle) {
       clearTimeout(this.hideTimer);
       const d = this.el.dialog;
-      d.hidden = false;
+      d.classList.remove('idle');
       d.classList.toggle('battle', !!battle);
-      // 계단·엘리베이터 장면이 떠 있으면 그림을 가리지 않게 오른쪽 패널로
-      d.classList.toggle('scene', !!(this.game && this.game.scene));
       this.el.head.textContent = head;
-      this.el.hint.hidden = true;
+    }
+
+    setIdle() {
+      clearTimeout(this.hideTimer);
+      const d = this.el.dialog;
+      d.classList.add('idle');
+      d.classList.remove('battle');
+      this.el.head.textContent = '기록';
+      this.el.choices.hidden = true;
+      this.el.more.hidden = true;
+      this.setText('');
+      this.refreshHint();
     }
 
     hideDialogSoon() {
       clearTimeout(this.hideTimer);
-      this.hideTimer = setTimeout(() => { if (!this.modal) this.el.dialog.hidden = true; this.refreshHint(); }, 60);
+      this.hideTimer = setTimeout(() => { if (!this.modal) this.setIdle(); }, 60);
     }
 
     setText(text, kind) {
@@ -191,7 +201,6 @@
       this.battle = b;
       this.renderer && this.renderer.resetEnemyFx();
       this.el.enemies.hidden = false;
-      this.el.hint.hidden = true;
       this.closeMap();
       this.renderEnemies();
       this.audio && this.audio.play('battle');
@@ -238,7 +247,7 @@
       this.battle = null;
       this.el.enemies.hidden = true;
       this.el.enemies.innerHTML = '';
-      this.el.dialog.hidden = true;
+      this.setIdle();
     }
 
     // ---------------------------------------------------------------- 연출
@@ -312,12 +321,13 @@
       if (!this.el.menu.hidden && this.menuTab === 'status') this.renderMenu();
     }
 
+    // 빈 메시지 칸에 정면의 힌트를 띄운다
     refreshHint() {
       const g = this.game;
-      if (!g || !g.state || this.modal || g.inBattle || g.scene || g.busy && g.anim) { if (this.modal || (g && (g.inBattle || g.scene))) this.el.hint.hidden = true; return; }
-      const f = this.el.map.hidden ? g.frontInfo() : null;
-      this.el.hint.hidden = !f;
-      if (f) this.el.hint.textContent = { door: '문 ▸ 조사', side: '앞면은 다른 쪽이다', object: '무언가 있다 ▸ 조사' }[f];
+      if (this.modal || !this.el.dialog.classList.contains('idle')) return;
+      if (g && g.busy && g.anim) return;
+      const f = g && g.state && !g.inBattle && !g.scene && !g.state.ended && this.el.map.hidden ? g.frontInfo() : null;
+      this.setText(f ? { door: '문이 있다 ▸ 조사', side: '앞면은 다른 쪽이다', object: '무언가 있다 ▸ 조사' }[f] : '', 'hint');
     }
 
     // ---------------------------------------------------------------- 자동 지도
@@ -333,7 +343,7 @@
         const o = this.el.overlay;
         o.hidden = false;
         this.el.banner.hidden = true;
-        this.el.dialog.hidden = true;
+        this.setIdle();
         o.innerHTML = `<div class="card">${html}<div class="actions"></div></div>`;
         const act = o.querySelector('.actions');
         const btns = buttons.map((b, i) => {
@@ -385,7 +395,7 @@
     }
 
     gameOver(hasSave) {
-      this.el.dialog.hidden = true;
+      this.setIdle();
       return this.card(
         `<p class="eyebrow">기록 중단</p><h2>당신은 쓰러졌다</h2><p>412번의 기록은 여기서 끊겼다.</p>`,
         [{ label: '마지막 기록에서', value: 'load', disabled: !hasSave }, { label: '처음 화면으로', value: 'title' }],
