@@ -50,6 +50,7 @@
       const counts = {};
       enemyIds.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
       const seen = {};
+      this.introLines = [];
       this.enemies = enemyIds.map(id => {
         const def = mons[id];
         if (!def) throw new Error(`몬스터 ${id} 정의가 없다`);
@@ -57,6 +58,11 @@
         const suffix = counts[id] > 1 ? ' ' + 'ABCDEFG'[seen[id] - 1] : '';
         return { id, def, name: def.name + suffix, hp: def.hp, maxHp: def.hp, acts: 0, charging: false };
       });
+      // 고유 규칙이 있는 몬스터 (scenario.json monsters.<id>.behavior)
+      for (const e of this.enemies) {
+        const b = e.def.behavior;
+        if (b && HE.Behaviors[b.type]) { e.beh = HE.Behaviors[b.type]; e.beh.init(this, e, b); }
+      }
       this.turn = 0;
       this.defending = false;
       this.result = null;
@@ -65,8 +71,28 @@
     alive() { return this.enemies.filter(e => e.hp > 0); }
     canFlee() { return !this.boss; }
 
+    // 이번 턴에 고를 수 있는 명령. 고유 규칙이 명령을 더할 수 있다 (의례, 봉인 등).
+    commands() {
+      const list = [{ type: 'attack', label: '공격' }, { type: 'defend', label: '방어' }, { type: 'observe', label: '관찰' }];
+      for (const e of this.alive()) if (e.beh && e.beh.commands) list.push(...e.beh.commands(this, e));
+      list.push({ type: 'item', label: '아이템' });
+      list.push({ type: 'flee', label: '도주', disabled: !this.canFlee() });
+      return list;
+    }
+
+    // 적 이름 옆에 붙일 상태 표시 (알아낸 경우에만)
+    stateLabel(e) { return e.beh && e.beh.label ? e.beh.label(this, e) : null; }
+
     log(text, kind) { return this.game.ui.battleLog(text, kind); }
     fx(kind, target) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target); }
+
+    async hurtPlayer(e, base, text) {
+      let dmg = Math.max(1, Math.round(base));
+      if (this.defending) dmg = Math.ceil(dmg / 2);
+      this.state.hp = Math.max(0, this.state.hp - dmg);
+      this.fx('hurt');
+      await this.log(`${text || `${e.name}의 공격!`} ${dmg}의 피해${this.defending ? ' (방어)' : ''}.`, 'bad');
+    }
 
     async run() {
       const ui = this.game.ui;
@@ -74,6 +100,7 @@
       await ui.battleStart(this);
       const names = this.enemies.map(e => e.name).join(', ');
       await this.log(this.boss ? `${HE.josa(names, '이/가')} 앞을 가로막는다!` : `${HE.josa(names, '이/가')} 나타났다!`);
+      for (const t of this.introLines) await this.log(t, 'warn');
       for (;;) {
         this.turn++;
         this.defending = false;
@@ -108,9 +135,16 @@
         let dmg = Math.max(1, st.atk + this.rng.int(-2, 2));
         const crit = this.rng() < 0.1;
         if (crit) dmg = Math.round(dmg * 1.5);
+        const hit = e.beh && e.beh.onHit ? e.beh.onHit(this, e, dmg) : { dmg };
+        if (hit.absorbed) {
+          this.fx('hit', this.enemies.indexOf(e));
+          await this.log(hit.text, 'warn');
+          return null;
+        }
+        dmg = hit.dmg;
         e.hp = Math.max(0, e.hp - dmg);
         this.fx('hit', this.enemies.indexOf(e));
-        await this.log(`${crit ? '급소를 노렸다! ' : ''}${e.name}에게 ${dmg}의 피해.`);
+        await this.log(`${crit ? '급소를 노렸다! ' : ''}${hit.text ? hit.text + ' ' : ''}${e.name}에게 ${dmg}의 피해.`);
         if (e.hp <= 0) {
           this.fx('kill', this.enemies.indexOf(e));
           await this.log(`${HE.josa(e.name, '을/를')} 쓰러뜨렸다.`);
@@ -118,6 +152,12 @@
       } else if (cmd.type === 'defend') {
         this.defending = true;
         await this.log('몸을 웅크리고 방어 자세를 취했다.');
+      } else if (cmd.type === 'observe') {
+        // 한 턴을 써서 상대를 살핀다. 고유 규칙이 있으면 그 규칙에 대한 정보를 준다.
+        const e = this.alive().find(x => x.beh) || this.alive()[0];
+        if (!e) return null;
+        const text = e.beh && e.beh.observe ? e.beh.observe(this, e) : genericObserve(e);
+        await this.log(text);
       } else if (cmd.type === 'item') {
         const r = HE.useHealItem(this.rules, cmd.id);
         if (r.ok) this.fx('heal');
@@ -131,12 +171,16 @@
         } else {
           await this.log('도망치지 못했다!');
         }
+      } else {
+        // 고유 규칙이 더한 명령 (의례, 봉인 …)
+        const e = this.alive().find(x => x.beh && x.beh.actions && x.beh.actions[cmd.type]);
+        if (e) return e.beh.actions[cmd.type](this, e);
       }
       return null;
     }
 
     async enemyAct(e) {
-      const st = this.state;
+      if (e.beh && e.beh.act) return e.beh.act(this, e);
       const ch = e.def.charge;
       let mult = 1;
       if (e.charging) {
@@ -154,11 +198,7 @@
         return;
       }
       e.acts++;
-      let dmg = Math.max(1, Math.round((e.def.atk + this.rng.int(-1, 2)) * mult));
-      if (this.defending) dmg = Math.ceil(dmg / 2);
-      st.hp = Math.max(0, st.hp - dmg);
-      this.fx('hurt');
-      await this.log(`${e.name}의 공격! ${dmg}의 피해${this.defending ? ' (방어)' : ''}.`, 'bad');
+      await this.hurtPlayer(e, (e.def.atk + this.rng.int(-1, 2)) * mult);
     }
 
     async tryRevive() {
@@ -179,18 +219,134 @@
     }
   }
 
+  function genericObserve(e) {
+    const r = e.hp / e.maxHp;
+    const state = r > 0.7 ? '아직 멀쩡해 보인다.' : r > 0.35 ? '상처가 깊어 보인다.' : '곧 쓰러질 것 같다.';
+    return `${e.def.observe ? e.def.observe + ' ' : ''}${HE.josa(e.name, '은/는')} ${state}`;
+  }
+
   HE.Battle = Battle;
 
-  // 자동 전투 (테스트·헤드리스용): 위험하면 회복, 강공격 예고엔 방어, 나머지는 약한 적부터 공격
-  HE.autoBattleCommand = function (battle) {
+  // ------------------------------------------------------------------ 고유 규칙
+  // 몬스터 데이터의 behavior.type 이름으로 고른다. 수치와 문구는 전부 데이터에 있다.
+  HE.Behaviors = {};
+
+  // SOLVE / COAGULA: 녹아 흐르는 상태와 돌처럼 굳는 상태를 번갈아 오간다.
+  //   SOLVE   — 공격이 먹힌다. 둘째 턴에 힘을 모으고 셋째 턴에 강공격.
+  //   COAGULA — 공격을 빨아들여 회복하고 다음 강공격이 세진다. 이때 의례를 쓰면 형체가 찢어진다(불균형).
+  //   불균형   — 공격하지 못하고 받는 피해가 커진다. 조건을 갖추면 봉인할 수 있다.
+  HE.Behaviors.solveCoagula = {
+    init(b, e, p) {
+      e.bs = { phase: 'solve', t: 0, boost: 0, observed: false, seen: {} };
+      for (const m of p.mods || []) {
+        if (!b.rules.cond(m.if)) continue;
+        if (m.hp) { e.hp = e.maxHp = m.hp; }
+        if (m.text) b.introLines.push(m.text);
+      }
+    },
+    p(e) { return e.def.behavior; },
+    phase(e) { return this.p(e)[e.bs.phase]; },
+    left(e) { return this.phase(e).turns - e.bs.t; },
+    known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || !!(k && b.rules.cond(k)); },
+    label(b, e) {
+      if (!this.known(b, e)) return null;
+      return `${this.phase(e).label} · ${this.left(e)}턴`;
+    },
+    commands(b, e) {
+      const p = this.p(e), out = [];
+      if (p.ritual && b.rules.cond(p.ritual.requires)) out.push({ type: 'ritual', label: p.ritual.label || '의례' });
+      if (p.seal && e.bs.phase === 'imbalance' && b.rules.cond(p.seal.requires)) out.push({ type: 'seal', label: p.seal.label || '봉인' });
+      return out;
+    },
+    observe(b, e) {
+      e.bs.observed = true;
+      const ph = this.phase(e);
+      e.bs.seen[e.bs.phase] = ph.observe;
+      const lines = Object.keys(e.bs.seen).map(k => `${this.p(e)[k].label}: ${e.bs.seen[k]}`);
+      b.rules.addJournal({ id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: lines.join('\n') }, b.state.floor);
+      return `${ph.observe} (${this.left(e)}턴 뒤 바뀔 것 같다)`;
+    },
+    onHit(b, e, dmg) {
+      const p = this.p(e);
+      if (e.bs.phase === 'coagula') {
+        e.hp = Math.min(e.maxHp, e.hp + (p.coagula.absorbHeal || 0));
+        e.bs.boost += p.coagula.absorbBoost || 0;
+        return { absorbed: true, text: p.coagula.absorbText };
+      }
+      if (e.bs.phase === 'imbalance') return { dmg: Math.round(dmg * (p.imbalance.damageMult || 2)), text: p.imbalance.hitText };
+      return { dmg };
+    },
+    actions: {
+      async ritual(b, e) {
+        const self = HE.Behaviors.solveCoagula, r = self.p(e).ritual;
+        b.state.hp = Math.max(1, b.state.hp - (r.hpCost || 0));
+        b.fx('hurt');
+        await b.log(r.text);
+        if (e.bs.phase === 'coagula') {
+          e.bs.phase = 'imbalance'; e.bs.t = 0; e.charging = false;
+          await b.log(r.successText, 'good');
+        } else {
+          await b.log(e.bs.phase === 'imbalance' ? r.againText : r.failText, 'warn');
+        }
+        return null;
+      },
+      async seal(b, e) {
+        const s = HE.Behaviors.solveCoagula.p(e).seal;
+        await b.log(s.text, 'good');
+        if (s.flag) b.rules.setFlag(s.flag);
+        e.hp = 0;
+        b.fx('kill', b.enemies.indexOf(e));
+        return null;
+      },
+    },
+    async act(b, e) {
+      const p = this.p(e), s = e.bs;
+      const atk = e.def.atk + b.rng.int(-1, 2);
+      if (s.phase === 'solve') {
+        if (s.t === 1) {
+          e.charging = true;
+          await b.log(p.solve.chargeText, 'warn');
+        } else if (s.t === 2) {
+          e.charging = false;
+          const mult = (p.solve.chargeMult || 2) * (1 + s.boost);
+          s.boost = 0;
+          await b.hurtPlayer(e, atk * mult, p.solve.releaseText);
+        } else {
+          await b.hurtPlayer(e, atk);
+        }
+      } else if (s.phase === 'coagula') {
+        if (s.t === 0) await b.log(p.coagula.idleText || p.coagula.desc);
+        else await b.hurtPlayer(e, atk * (p.coagula.atkMult || 0.5), p.coagula.attackText);
+      } else {
+        await b.log(p.imbalance.idleText);
+      }
+      s.t++;
+      if (s.t >= this.phase(e).turns) {
+        s.phase = s.phase === 'solve' ? 'coagula' : 'solve';
+        s.t = 0;
+        await b.log(this.phase(e).desc, 'warn');   // 바뀌는 모습은 단서가 없어도 보인다
+      }
+    },
+  };
+
+  // 자동 전투 (테스트·헤드리스용). blind면 고유 규칙을 모르는 사람처럼 공격만 한다.
+  HE.autoBattleCommand = function (battle, opts = {}) {
     const st = battle.state;
-    const heals = HE.healItems(battle.rules).filter(id => !battle.rules.sc.items[id].revive);
-    if (st.hp < st.maxHp * 0.4 && heals.length) {
-      heals.sort((a, b) => battle.rules.sc.items[b].heal - battle.rules.sc.items[a].heal);
-      return { type: 'item', id: heals[0] };
-    }
-    if (battle.alive().some(e => e.charging)) return { type: 'defend' };
+    const items = battle.rules.sc.items;
+    const cmds = battle.commands();
+    const has = t => cmds.some(c => c.type === t && !c.disabled);
+    const heals = HE.healItems(battle.rules).filter(id => !items[id].revive)
+      .sort((a, b) => items[b].heal - items[a].heal);
     const alive = battle.alive();
+    const boss = alive.find(e => e.beh);
+    if (!opts.blind && has('seal')) return { type: 'seal' };
+    if (st.hp < st.maxHp * 0.4 && heals.length) return { type: 'item', id: heals[0] };
+    if (alive.some(e => e.charging)) return { type: 'defend' };
+    if (boss && boss.bs && !opts.blind && boss.bs.phase === 'coagula') {
+      if (has('ritual') && st.hp > 15) return { type: 'ritual' };
+      if (st.hp < st.maxHp - 25 && heals.length) return { type: 'item', id: heals[heals.length - 1] };
+      return boss.bs.observed ? { type: 'defend' } : { type: 'observe' };
+    }
     alive.sort((a, b) => a.hp - b.hp);
     return { type: 'attack', target: battle.enemies.indexOf(alive[0]) };
   };

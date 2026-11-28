@@ -6,7 +6,7 @@
 
   function loadOptions() {
     const reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const def = { anim: !reduced, dither: true, wire: false, sound: true };
+    const def = { anim: !reduced, dither: true, wire: false, sound: true, encounters: true };
     try { return Object.assign(def, JSON.parse(root.localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { return def; }
   }
   function saveOptions(o) {
@@ -32,6 +32,7 @@
     const game = new HE.Game(world, ui, {
       audio,
       animate: options.anim,
+      encounters: options.encounters,
       saveStore: HE.makeSaveStore('he-save-v1:' + base),
       onTitle: () => title(),
     });
@@ -42,9 +43,14 @@
     HE.bindInput(ui, game, doc);
     root.__he = { game, renderer, ui, audio, world };
 
+    let lastFrame = -1e9;
     const loop = t => {
       game.update(t);
-      renderer.frame(t);
+      // 카메라가 움직이거나 전투 중이면 매 프레임, 가만히 있으면 30fps (깜빡임·문 애니메이션에는 충분)
+      if (game.anim || game.inBattle || t - lastFrame >= 33) {
+        renderer.frame(t);
+        lastFrame = t;
+      }
       root.requestAnimationFrame(loop);
     };
 

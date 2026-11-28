@@ -52,26 +52,30 @@ hospital-escape/
 4. **1F** 정문 셔터는 경비실에서만 열림 → 경비실 제어반으로 셔터 개방 (계단 B 지름길도 같이 열림) → 공중전화에서 세이브 → 정문 현관에서 보스전 → 탈출
 5. **선택**: 카드키 Lv2를 얻은 뒤 엘리베이터로 4F에 돌아가 금고(0413)를 연다. 되돌아가기 동선 테스트용
 
-`validate.py`의 진행 시뮬레이션 결과:
+`validate.py`의 진행 탐색 결과 (선택지는 갈래마다 따로, 명령은 순서대로 실행해서 찾은 실제 플레이 순서 하나):
 
 ```
   ✓ 시작부터 엔딩까지 도달 가능
-  단계 1: 4F a → 아이템 hairpin
-  단계 2: 4F d → 아이템 bandage
-  단계 2: 4F g → 아이템 painkiller
-  단계 3: 3F f → 아이템 nurse_key
-  단계 3: 3F f → 플래그 nurse_joined
-  단계 3: 3F f → 플래그 nurse_met
-  단계 4: 3F g → 아이템 card_lv1
-  단계 6: 2F l → 플래그 power_on
-  단계 7: 2F m → 아이템 card_lv2
-  단계 7: 2F n → 플래그 code_known
-  단계 8: 4F e → 아이템 adrenaline
-  단계 8: 4F e → 아이템 research_log
-  단계 8: 1F e → 플래그 lobby_shutter_open
-  단계 8: 1F e → 플래그 shutter_1f_open
-  단계 9: 1F r → 플래그 boss_defeated
+   1. 4F a → 아이템 hairpin
+   2. 4F c → 플래그 know_solve_coagula
+   3. 4F d → 아이템 bandage
+   4. 4F g → 아이템 painkiller
+   5. 3F f → 아이템 nurse_key
+   5. 3F f → 플래그 know_absorb
+   5. 3F f → 플래그 nurse_joined
+   5. 3F f → 플래그 nurse_met
+   6. 3F g → 아이템 card_lv1
+   7. 2F l → 플래그 power_on
+   8. 2F m → 아이템 card_lv2
+   9. 2F n → 플래그 code_known
+   9. 2F n → 플래그 know_ritual
+  10. 1F d → 아이템 adrenaline
+  11. 1F e → 플래그 lobby_circle_off
+  11. 1F e → 플래그 lobby_shutter_open
+  11. 1F e → 플래그 shutter_1f_open
+  12. 1F r → 플래그 boss_defeated
   도달 가능한 칸: 4F 108/121, 3F 112/121, 2F 107/115, 1F 102/111
+  탐색한 상태 23가지
 ```
 
 ### 층마다 새로 시험하는 것
@@ -314,13 +318,18 @@ hospital-escape/
 
 | 종류 | 이름 | 얻는/켜는 곳 | 쓰는/확인하는 곳 |
 |---|---|---|---|
+| 플래그 | `baphomet_sealed` | 몬스터 baphomet | 1F r, 1F s |
 | 플래그 | `boss_defeated` | 1F r | 1F r, 1F s |
 | 플래그 | `code_known` | 2F n | 4F e |
+| 플래그 | `know_absorb` | 3F f | - |
+| 플래그 | `know_ritual` | 2F n | 몬스터 baphomet |
+| 플래그 | `know_solve_coagula` | 4F c | 몬스터 baphomet |
+| 플래그 | `lobby_circle_off` | 1F e | 1F e, 1F r, 몬스터 baphomet |
 | 플래그 | `lobby_shutter_open` | 1F e | 1F e, 1F 문1 |
 | 플래그 | `nurse_joined` | 3F f | 1F s |
 | 플래그 | `nurse_met` | 3F f | - |
 | 플래그 | `power_on` | 2F l | 1F E, 2F E, 2F l, 2F 구역(dark), 2F 구역(encounter), 2F 문2, 3F E, 4F E |
-| 플래그 | `shutter_1f_open` | 1F e | 1F B, 2F B |
+| 플래그 | `shutter_1f_open` | 1F e | 1F B, 1F B 장면, 2F B, 2F B 장면 |
 | 아이템 | `adrenaline` | 1F d, 4F e | - |
 | 아이템 | `bandage` | 1F a, 1F g, 2F j, 2F o, 2F r, 3F j, 3F n, 4F d, 4F j | - |
 | 아이템 | `card_lv1` | 3F g | 3F 문1, 3F 문2 |
@@ -328,13 +337,37 @@ hospital-escape/
 | 아이템 | `hairpin` | 4F a | 4F 문1 |
 | 아이템 | `nurse_key` | 3F f | 3F 문3 |
 | 아이템 | `painkiller` | 1F a, 2F k, 2F p, 2F r, 3F i, 3F p, 4F g | - |
-| 아이템 | `research_log` | 4F e | 1F s |
+| 아이템 | `research_log` | 4F e | 1F s, 몬스터 baphomet |
 
-`nurse_met`은 지금은 쓰는 곳이 없다. 나중에 간호사 대사 분기에 쓰려고 남겨둔 것이다.
+`nurse_met`, `know_absorb`는 지금은 확인하는 곳이 없다. 나중에 대사 분기에 쓰려고 남겨둔 것이다.
 
 ## 몬스터
 
 메가텐식으로 복도에는 보이지 않고, 전투가 시작되면 화면 중앙에 정면 그림 한 장으로 나온다. 경비원을 빼면 모두 퍼블릭 도메인 옛 판화에서 가져올 수 있다. 능력치는 진행 테스트용 임시값이다.
+
+### 바포메트 — SOLVE / COAGULA (`monsters.baphomet.behavior`)
+
+엘리파스 레비의 바포메트 도상에서 착안한 게임용 설정. 녹아 흐르는 상태와 돌처럼 굳는 상태를 번갈아 오간다.
+
+| 상태 | 턴 | 행동 | 대응 |
+|---|---|---|---|
+| SOLVE (풀림) | 3 | 공격 → 힘 모으기(예고) → 강공격 ×2.5 | 공격이 먹힌다. 예고에는 방어 |
+| COAGULA (굳음) | 2 | 거의 움직이지 않음 → 약한 공격 | 공격하면 빨아들여 HP +5, 다음 강공격이 세진다. 관찰·회복·방어, 또는 **의례** |
+| 불균형 | 2 | 찢어져 움직이지 못함 | 받는 피해 ×2. 실험 기록 원본이 있으면 **봉인** |
+
+상태가 바뀌는 순간은 문구로 보이고, 굳었을 때 공격하면 "그것이 조금 더 커졌다"가 뜬다. 단서는 이 규칙을 미리 알려 주거나 새 수단을 연다.
+
+| 단서 | 위치 | 효과 |
+|---|---|---|
+| 실험 기록 07의 메모 | 4F 실험실 책상 `c` | 플래그 `know_solve_coagula` → 전투에서 적 이름 옆에 상태와 남은 턴 표시 |
+| 간호사의 증언 | 3F 간호사 `f` (필수) | "굳어 있을 때 때리면 더 커졌다" |
+| 수술실 바닥의 원 | 2F 수술대 `n` | 플래그 `know_ritual` → 전투 명령 **의례** (굳었을 때 쓰면 불균형, HP 6 소모) |
+| 실험 기록 원본 | 4F 금고 `e` (선택) | 아이템 `research_log` → 불균형일 때 **봉인 (412)**, 결말 문장이 바뀜 |
+| 경비실의 붉은 스위치 | 1F 제어반 `e` | 플래그 `lobby_circle_off` → 보스 HP 120 → 90 |
+
+전투 명령 **관찰**은 모든 전투에서 쓸 수 있다. 한 턴을 쓰고, 바포메트에게 쓰면 상태 표시가 켜지고 관찰한 내용이 단서 기록에 남는다.
+
+자동 전투로 300번씩 돌린 결과 (Lv3, 회복약은 진행 중 모이는 정도): 아무것도 모르고 공격만 하면 승률 10%, 굳었을 때만 공격을 멈춰도 100%(회복약 약 5개), 의례를 알면 회복약 2개, 봉인까지 하면 회복약 없이 끝난다.
 
 | id | 이름 | 그림 출처 |
 |---|---|---|
@@ -413,6 +446,9 @@ hospital-escape/
 | `{"teleport": {"floor": "3F", "at": "A", "dir": "E"}}` | 다른 층의 해당 글자 칸으로, 지정 방향을 보고 도착 |
 | `{"elevatorMenu": ["4F", …]}` | 엘리베이터 층 선택 (각 층 `E` 칸으로 도착, 북쪽을 봄) |
 | `{"ending": "escape"}` | 엔딩 |
+| `{"take": id, "count": n}` | 아이템 빼앗기·소비 |
+| `{"clearFlag": name}` | 플래그 끄기 (되돌릴 수 있는 상태 변화) |
+| `{"journal": {"id": "…", "title": "…", "text": "…"}}` | 단서 기록에 남기기. 메뉴의 "단서" 탭에서 다시 읽을 수 있다. 같은 id면 내용만 고친다 |
 
 ### 문 (`doors`)
 | type | 동작 |

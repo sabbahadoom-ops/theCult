@@ -59,7 +59,7 @@ async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' }
   // 1F 로비
   await bot.examineAt(0, 2);                        // 약국
   await bot.examineAt(11, 4);                       // 구급함 → 아드레날린
-  await bot.examineAt(11, 8, '누른다');              // 경비실 제어반 → 셔터
+  await bot.examineAt(11, 8, '누른다', '내린다');     // 경비실 제어반 → 셔터, 소환진 조명
   assert.ok(game.rules.hasFlag('lobby_shutter_open'));
   await bot.examineAt(7, 3, '기록한다');             // 공중전화
   await bot.goto(5, 10);                            // 보스전
@@ -73,15 +73,20 @@ test('처음부터 엔딩까지 (간호사 동행 + 금고)', async () => {
   assert.deepEqual(ui.endings, ['escape']);
   assert.equal(game.state.ended, 'escape');
   const tail = ui.lines.slice(-4).join('\n');
-  assert.match(tail, /간호사가 당신의 손을 잡는다/);
-  assert.match(tail, /실험 기록 원본/);
+  assert.match(ui.lines.slice(-8).join('\n'), /간호사가 당신의 손을 잡는다/);
+  assert.match(ui.lines.slice(-8).join('\n'), /실험 기록 원본/);
+  // 의례(수술실 원)와 기록 원본을 다 모았으면 봉인으로 끝낸다
+  assert.ok(game.rules.hasFlag('baphomet_sealed'), '봉인 결말');
+  assert.match(ui.lines.slice(-8).join('\n'), /412라는 숫자가 지워져/);
+  assert.ok(game.rules.hasJournal('ritual_words') && game.rules.hasJournal('seal_method'));
   assert.ok(ui.battles.includes('kappa'));
   assert.ok(ui.battles.includes('baphomet'));
 });
 
 test('혼자 탈출 (금고 없이)', async () => {
-  const { ui } = await playthrough(7, { withSafe: false, nurse: '여기 숨어' });
+  const { game, ui } = await playthrough(7, { withSafe: false, nurse: '여기 숨어' });
   assert.deepEqual(ui.endings, ['escape']);
+  assert.equal(game.rules.hasFlag('baphomet_sealed'), false);
   const tail = ui.lines.slice(-3).join('\n');
   assert.match(tail, /혼자서 정문을 밀고 나간다/);
   assert.doesNotMatch(tail, /실험 기록 원본/);

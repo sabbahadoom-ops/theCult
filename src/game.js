@@ -6,16 +6,18 @@
   const C = HE.CONFIG;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+  // 세이브 한 칸. localStorage가 막혀 있으면 메모리에 문자열로 보관한다.
+  // 읽을 때마다 새 객체를 돌려주므로 불러온 뒤 상태를 바꿔도 저장본은 그대로다.
   HE.makeSaveStore = function (key) {
     let mem = null;
     return {
       read() {
         try { const s = root.localStorage && root.localStorage.getItem(key); if (s) return JSON.parse(s); } catch (e) { /* 저장소 막힘 */ }
-        return mem;
+        return mem ? JSON.parse(mem) : null;
       },
       write(obj) {
-        mem = obj;
-        try { root.localStorage && root.localStorage.setItem(key, JSON.stringify(obj)); } catch (e) { /* 메모리에만 */ }
+        mem = JSON.stringify(obj);
+        try { root.localStorage && root.localStorage.setItem(key, mem); } catch (e) { /* 메모리에만 */ }
       },
       exists() { return !!this.read(); },
       clear() {
@@ -32,6 +34,7 @@
       this.opts = opts;
       this.audio = opts.audio || null;
       this.animate = opts.animate !== false;
+      this.encounters = opts.encounters !== false;  // 랜덤 인카운트 켬/끔 (설정)
       this.saveStore = opts.saveStore || HE.makeSaveStore('he-save-v1');
       this.state = null;
       this.rules = null;
@@ -49,6 +52,7 @@
     newGame(seed) { this.setState(HE.newState(this.world, seed)); }
 
     setState(st) {
+      st.journal = st.journal || [];  // 예전 세이브 호환
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
       this.rng = HE.makeRng(st.rng);
@@ -285,7 +289,7 @@
       const zones = this.rules.zonesAt(st.floor, st.x, st.y);
       for (const z of zones) if (z.type === 'damage') await this.floorDamage(z);
       if (st.encCooldown > 0) { st.encCooldown--; return; }
-      if (hadStep) return;
+      if (hadStep || !this.encounters) return;
       for (const z of zones) {
         if (z.type !== 'encounter' || this.rng() >= z.rate) continue;
         const table = this.world.sc.encounterTables[z.table];
@@ -328,7 +332,7 @@
         const o = this.rules.eventAt(st.floor, nx, ny);
         if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
           if (!this.rules.examineAllowed(st.floor, nx, ny, d)) {
-            const obj = o.ev.object;
+            const obj = o.ev.object || {};
             return this.say(obj.wrongSideText || `이쪽에서는 쓸 수 없다. 앞면이 ${HE.DIR_KO[obj.facing]}쪽을 향해 있다.`);
           }
           this.sfx('examine');
@@ -389,6 +393,12 @@
       const def = this.world.sc.items[id];
       this.sfx('item');
       this.toast(`${def ? def.name : id} ×${n}`, 'item');
+      this.notify();
+    }
+
+    onJournal(entry, added) {
+      this.sfx('item');
+      this.toast(`${added ? '단서 기록' : '단서 갱신'}: ${entry.title || entry.id}`, 'note');
       this.notify();
     }
 

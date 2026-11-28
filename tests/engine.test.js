@@ -290,3 +290,143 @@ test('문 경계 키는 양쪽 칸에서 같다', () => {
   assert.equal(game.doorKey('4F', 3, 5, 'S'), game.doorKey('4F', 3, 6, 'N'));
   assert.notEqual(game.doorKey('4F', 3, 5, 'E'), game.doorKey('4F', 3, 5, 'S'));
 });
+
+// ------------------------------------------------------------ 코드 리뷰에서 나온 버그
+test('세이브 지점은 회복한 뒤에 저장한다 (불러와도 HP가 가득)', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.floor = '3F'; st.x = 5; st.y = 6; st.dir = 'N'; st.hp = 10;
+  ui.want.push('기록한다');
+  await game.perform('examine');
+  st.hp = 3;
+  assert.ok(game.loadSaved());
+  assert.equal(game.state.hp, game.state.maxHp);
+});
+
+test('메모리 세이브: 불러온 뒤 상태를 바꿔도 저장본은 그대로', async () => {
+  const store = HE.makeSaveStore('mem-only-' + Math.random());
+  const ui = new MockUI();
+  const game = new HE.Game(world, ui, { animate: false, saveStore: store });
+  game.newGame(1);
+  await game.save();
+  assert.ok(game.loadSaved());
+  game.state.hp = 1;
+  game.rules.give('card_lv2');
+  const again = store.read();
+  assert.equal(again.hp, HE.PLAYER.baseHp);
+  assert.equal(again.items.card_lv2, undefined);
+});
+
+test('오브젝트 정의가 없는 조사 이벤트도 오류 없이 실행된다', async () => {
+  const sc = JSON.parse(JSON.stringify(world.sc));
+  sc.floors['4F'].events.c = { trigger: 'examine', do: [{ text: '책상 위에 무언가 적혀 있다.' }] };
+  const { readScenario } = require('./helpers');
+  const w2 = HE.buildWorld(sc, readScenario().maps);
+  const ui = new MockUI();
+  const game = new HE.Game(w2, ui, { animate: false, saveStore: HE.makeSaveStore('x' + Math.random()) });
+  game.newGame(1);
+  const st = game.state;
+  st.x = 4; st.y = 7; st.dir = 'E';
+  await game.perform('examine');
+  assert.equal(ui.lines.at(-1), '책상 위에 무언가 적혀 있다.');
+});
+
+test('랜덤 인카운트를 끄면 인카운트 구역에서도 전투가 없다', async () => {
+  const { game, ui } = newGame(9);
+  game.encounters = false;
+  const st = game.state;
+  st.floor = '2F'; st.x = 2; st.y = 4; st.dir = 'S';
+  for (let i = 0; i < 40; i++) await game.perform(i % 2 ? 'back' : 'fwd');
+  assert.equal(ui.battles.length, 0);
+});
+
+// ------------------------------------------------------------ 단서 기록·새 명령
+test('journal / take / clearFlag 명령', async () => {
+  const { game } = newGame();
+  const R = game.rules;
+  await HE.runScript(game, [
+    { give: 'bandage', count: 3 }, { take: 'bandage' },
+    { setFlag: 'power_on' }, { clearFlag: 'power_on' },
+    { journal: { id: 'x', title: '제목', text: '처음' } },
+    { journal: { id: 'x', title: '제목', text: '고친 내용' } },
+  ], { floor: '4F', letter: 'a' });
+  assert.equal(R.count('bandage'), 2);
+  assert.equal(R.hasFlag('power_on'), false);
+  assert.deepEqual(game.state.journal, [{ id: 'x', title: '제목', text: '고친 내용', floor: '4F' }]);
+});
+
+test('실험실 책상을 조사하면 단서가 기록되고 상태를 알게 된다', async () => {
+  const { game } = newGame();
+  const st = game.state;
+  st.x = 4; st.y = 7; st.dir = 'E';
+  await game.perform('examine');
+  assert.ok(game.rules.hasJournal('solve_coagula'));
+  assert.ok(game.rules.hasFlag('know_solve_coagula'));
+});
+
+// ------------------------------------------------------------ 바포메트: SOLVE / COAGULA
+function bossBattle(game, script) {
+  // script: 턴마다 고를 명령 목록. 다 쓰면 방어.
+  let i = 0;
+  game.ui.battleCommand = async b => (script[i] ? script[i++](b) : { type: 'defend' });
+  return game.battle(['baphomet'], true);
+}
+
+test('굳었을 때(COAGULA) 공격하면 피해 대신 빨아들여 회복한다', async () => {
+  const { game, ui } = newGame(2);
+  game.state.maxHp = game.state.hp = 999;
+  let boss;
+  const atk = b => { boss = b.enemies[0]; return { type: 'attack', target: 0 }; };
+  let hpAtCoagula = null;
+  const watch = b => { boss = b.enemies[0]; if (boss.bs.phase === 'coagula' && hpAtCoagula == null) hpAtCoagula = boss.hp; return { type: 'attack', target: 0 }; };
+  await bossBattle(game, [atk, atk, atk, watch, watch]).catch(() => {});
+  assert.ok(ui.lines.some(l => l.includes('빨려 들어간다')));
+  assert.ok(boss.hp > hpAtCoagula - 1, `굳었을 때 HP가 줄면 안 됨 (${hpAtCoagula} → ${boss.hp})`);
+});
+
+test('의례는 단서(know_ritual)가 있어야 보이고, 굳었을 때 쓰면 불균형이 된다', async () => {
+  const { game } = newGame(3);
+  game.state.maxHp = game.state.hp = 999;
+  const seen = [];
+  let phaseAfter = null;
+  const look = b => { seen.push(b.commands().map(c => c.type).join(',')); return { type: 'defend' }; };
+  await bossBattle(game, [look]).catch(() => {});
+  assert.ok(!seen[0].includes('ritual'));
+  const g2 = newGame(3).game;
+  g2.state.maxHp = g2.state.hp = 999;
+  g2.rules.setFlag('know_ritual');
+  const d = () => ({ type: 'defend' });
+  const ritual = b => ({ type: 'ritual' });
+  const check = b => { phaseAfter = b.enemies[0].bs.phase; return { type: 'defend' }; };
+  // 1~3턴 SOLVE, 4턴째에 COAGULA → 의례
+  await bossBattle(g2, [d, d, d, ritual, check]).catch(() => {});
+  assert.equal(phaseAfter, 'imbalance');
+});
+
+test('봉인은 불균형 상태에서 실험 기록 원본이 있을 때만, 쓰면 baphomet_sealed', async () => {
+  const { game } = newGame(4);
+  game.state.maxHp = game.state.hp = 999;
+  game.rules.setFlag('know_ritual');
+  game.rules.give('research_log');
+  const d = () => ({ type: 'defend' });
+  let canSeal = null;
+  const seal = b => { canSeal = b.commands().some(c => c.type === 'seal'); return { type: 'seal' }; };
+  const r = await bossBattle(game, [d, d, d, () => ({ type: 'ritual' }), seal]);
+  assert.equal(canSeal, true);
+  assert.equal(r, 'win');
+  assert.ok(game.rules.hasFlag('baphomet_sealed'));
+});
+
+test('경비실에서 소환진 조명을 끄면 바포메트 HP가 줄고, 상태 표시는 단서나 관찰이 있어야 보인다', async () => {
+  const { game } = newGame(5);
+  game.state.maxHp = game.state.hp = 999;
+  game.rules.setFlag('lobby_circle_off');
+  let maxHp, labelBefore, labelAfter;
+  const first = b => { maxHp = b.enemies[0].maxHp; labelBefore = b.stateLabel(b.enemies[0]); return { type: 'observe' }; };
+  const second = b => { labelAfter = b.stateLabel(b.enemies[0]); return { type: 'defend' }; };
+  await bossBattle(game, [first, second]).catch(() => {});
+  assert.equal(maxHp, 90);
+  assert.equal(labelBefore, null);
+  assert.match(labelAfter, /SOLVE/);
+  assert.ok(game.rules.hasJournal('observe_baphomet'));
+});

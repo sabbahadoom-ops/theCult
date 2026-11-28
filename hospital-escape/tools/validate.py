@@ -6,8 +6,12 @@
 
 검사 항목
   1. 정적 검사: 맵의 특수 문 번호·이벤트 글자가 scenario.json에 정의돼 있는지, 그 반대도.
-  2. 진행 시뮬레이션: 시작 위치부터 이벤트를 따라가며 엔딩까지 도달 가능한지.
-     (전투는 이긴다고 가정, 선택지는 모든 경우를 탐색)
+  2. 진행 탐색: 시작 위치부터 실제로 가능한 플레이 순서를 따라 엔딩까지 갈 수 있는지.
+     - 선택지는 갈래마다 따로 탐색한다 (서로 배타적인 선택의 결과를 합치지 않는다).
+     - 스크립트는 명령 순서대로 실행하므로, 앞 명령의 결과가 뒤의 if에 반영된다.
+     - 플레이어의 현재 위치를 따라간다. 갔다가 돌아올 수 있는 범위의 단순한 이벤트는 바로 적용하고,
+       일방통행 너머나 선택지·순간이동은 갈래로 나눈다.
+     - 전투는 이긴다고 가정한다.
   3. 갇힘 검사: 진행 도중 어느 칸에 있더라도 거기서부터 엔딩까지 갈 수 있는지.
      (일방통행 문 때문에 되돌아갈 수 없는 상황을 잡아낸다)
 """
@@ -16,6 +20,7 @@ from collections import deque
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 DIRS = {'N': (0, -1), 'E': (1, 0), 'S': (0, 1), 'W': (-1, 0)}
+ITEM_CAP = 9
 
 
 class Floor:
@@ -42,30 +47,34 @@ class Floor:
 
 
 class State:
-    def __init__(self):
-        self.items, self.flags, self.selfs, self.hidden = set(), set(), set(), set()
+    """아이템(개수), 플래그, 이벤트 자기 상태, 숨겨진 오브젝트. 바꿀 때는 copy() 뒤에."""
+    __slots__ = ('items', 'flags', 'selfs', 'hidden')
+
+    def __init__(self, items=None, flags=None, selfs=None, hidden=None):
+        self.items = dict(items or {})
+        self.flags, self.selfs, self.hidden = set(flags or ()), set(selfs or ()), set(hidden or ())
 
     def copy(self):
-        s = State()
-        s.items, s.flags, s.selfs, s.hidden = set(self.items), set(self.flags), set(self.selfs), set(self.hidden)
-        return s
+        return State(self.items, self.flags, self.selfs, self.hidden)
 
     def key(self):
-        return (frozenset(self.items), frozenset(self.flags), frozenset(self.selfs), frozenset(self.hidden))
+        return (tuple(sorted(self.items.items())), frozenset(self.flags), frozenset(self.selfs), frozenset(self.hidden))
 
 
 class Game:
     def __init__(self, root):
-        self.sc = json.load(open(os.path.join(root, 'data', 'scenario.json'), encoding='utf-8'))
+        with open(os.path.join(root, 'data', 'scenario.json'), encoding='utf-8') as f:
+            self.sc = json.load(f)
         self.floors = {}
         for fid, fdef in self.sc['floors'].items():
-            lines = open(os.path.join(root, fdef['map']), encoding='utf-8').read().splitlines()
+            with open(os.path.join(root, fdef['map']), encoding='utf-8') as f:
+                lines = f.read().splitlines()
             self.floors[fid] = Floor(fid, lines, fdef)
         self.errors = []
 
     # ---------------------------------------------------------------- conditions / commands
     def cond(self, c, st, fid, letter):
-        if 'item' in c: return c['item'] in st.items
+        if 'item' in c: return st.items.get(c['item'], 0) > 0
         if 'flag' in c: return c['flag'] in st.flags
         if 'self' in c: return (fid, letter, c['self']) in st.selfs
         if 'not' in c: return not self.cond(c['not'], st, fid, letter)
@@ -73,23 +82,54 @@ class Game:
         if 'any' in c: return any(self.cond(x, st, fid, letter) for x in c['any'])
         raise ValueError(f'알 수 없는 조건 {c}')
 
-    def run(self, cmds, st, fid, letter, eff):
+    def outcomes(self, cmds, st, fid, L, tp=None):
+        """명령들을 순서대로 실행한 결과 목록 [(상태, 순간이동 목적지 또는 None, 엔딩 여부)].
+        선택지가 있으면 갈래마다 결과가 하나씩 생긴다."""
+        outs = [(st, tp, False)]
         for c in cmds:
-            if 'if' in c:
-                self.run(c['then'] if self.cond(c['if'], st, fid, letter) else c.get('else', []), st, fid, letter, eff)
-            elif 'choice' in c:
-                for opt in c['choice']['options']:
-                    self.run(opt['do'], st, fid, letter, eff)
-            elif 'give' in c: eff['items'].add(c['give'])
-            elif 'setFlag' in c: eff['flags'].add(c['setFlag'])
-            elif 'setSelf' in c: eff['selfs'].add((fid, letter, c['setSelf']))
-            elif 'setObjectState' in c:
-                if c['setObjectState'] == 'hidden': eff['hidden'].add((fid, letter))
-            elif 'teleport' in c:
-                t = c['teleport']; eff['tp'].append((t['floor'], t['at']))
-            elif 'elevatorMenu' in c:
-                for f in c['elevatorMenu']: eff['tp'].append((f, 'E'))
-            elif 'ending' in c: eff['ending'] = True
+            nxt = []
+            for s, t, end in outs:
+                if end:
+                    nxt.append((s, t, end))
+                else:
+                    nxt.extend(self.command(c, s, fid, L, t))
+            outs = nxt
+        return outs
+
+    def command(self, c, s, fid, L, t):
+        if 'if' in c:
+            return self.outcomes(c['then'] if self.cond(c['if'], s, fid, L) else c.get('else', []), s, fid, L, t)
+        if 'choice' in c:
+            res = []
+            for opt in c['choice']['options']:
+                res.extend(self.outcomes(opt['do'], s, fid, L, t))
+            return res
+        if 'elevatorMenu' in c:
+            return [(s, t, False)] + [(s, (f, 'E'), False) for f in c['elevatorMenu']]
+        if 'teleport' in c:
+            return [(s, (c['teleport']['floor'], c['teleport']['at']), False)]
+        if 'ending' in c:
+            return [(s, t, True)]
+        s2 = s.copy()
+        if 'give' in c:
+            # 개수는 상한까지만 센다. 같은 이벤트를 반복할 때 상태가 끝없이 늘어나지 않게.
+            s2.items[c['give']] = min(ITEM_CAP, s2.items.get(c['give'], 0) + c.get('count', 1))
+        elif 'take' in c:
+            n = s2.items.get(c['take'], 0) - c.get('count', 1)
+            if n > 0: s2.items[c['take']] = n
+            else: s2.items.pop(c['take'], None)
+        elif 'setFlag' in c:
+            s2.flags.add(c['setFlag'])
+        elif 'clearFlag' in c:
+            s2.flags.discard(c['clearFlag'])
+        elif 'setSelf' in c:
+            s2.selfs.add((fid, L, c['setSelf']))
+        elif 'setObjectState' in c:
+            if c['setObjectState'] == 'hidden': s2.hidden.add((fid, L))
+            else: s2.hidden.discard((fid, L))
+        else:
+            return [(s, t, False)]   # text, battle(승리 가정), heal, save, journal 등은 진행에 영향 없음
+        return [(s2, t, False)]
 
     # ---------------------------------------------------------------- movement
     def blocking(self, fl, x, y, st):
@@ -121,47 +161,88 @@ class Game:
                     seen.add((fid, nx, ny)); q.append((fid, nx, ny))
         return seen
 
-    def event_reachable(self, fl, L, ev, reach, st):
+    def bfs_back(self, start, st):
+        """start로 걸어서 돌아올 수 있는 칸들 (거꾸로 탐색)."""
+        seen, q = {start}, deque([start])
+        while q:
+            fid, x, y = q.popleft(); fl = self.floors[fid]
+            for d, (dx, dy) in DIRS.items():
+                px, py = x - dx, y - dy
+                if not (0 <= px < fl.w and 0 <= py < fl.h): continue
+                if fl.cell(px, py) == 'X' or self.blocking(fl, px, py, st): continue
+                if not self.edge_ok(fl, px, py, d, st): continue
+                if (fid, px, py) not in seen:
+                    seen.add((fid, px, py)); q.append((fid, px, py))
+        return seen
+
+    def event_spots(self, fl, L, ev, st):
+        """이 이벤트를 일으키려고 서 있어야 하는 칸들."""
+        spots = []
         facing = (ev.get('object') or {}).get('facing')   # 앞면이 정해진 오브젝트는 그쪽 이웃 칸에서만 조사
         for (x, y) in fl.anchors.get(L, []):
             if ev.get('trigger') == 'step' or not ev.get('object') or not ev['object'].get('blocking'):
-                if (fl.id, x, y) in reach: return True
-            else:
-                for d, (dx, dy) in DIRS.items():
-                    if facing and d != facing: continue
-                    nx, ny = x + dx, y + dy
-                    if (fl.id, nx, ny) in reach and fl.edge(x, y, d) not in '#G':
-                        back = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}[d]
-                        if self.edge_ok(fl, nx, ny, back, st) or fl.edge(x, y, d) in '.D':
-                            return True
-        return False
+                spots.append((fl.id, x, y))
+                continue
+            if (fl.id, L) in st.hidden: continue
+            for d, (dx, dy) in DIRS.items():
+                if facing and d != facing: continue
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < fl.w and 0 <= ny < fl.h) or fl.cell(nx, ny) == 'X': continue
+                ch = fl.edge(x, y, d)
+                if ch in '#G': continue
+                back = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}[d]
+                if ch in '.D' or self.edge_ok(fl, nx, ny, back, st):
+                    spots.append((fl.id, nx, ny))
+        return spots
 
     # ---------------------------------------------------------------- progression
-    def progress(self, starts, st, log=None):
-        starts = set(starts); stages = []
-        while True:
-            reach = self.bfs(starts, st)
-            stages.append((st.copy(), reach))
-            changed, ended = False, False
+    def closure(self, st, pos, path):
+        """갔다가 돌아올 수 있는 범위(현재 위치와 서로 오갈 수 있는 칸)의, 갈래가 없는 이벤트를 차례로 적용."""
+        changed = True
+        while changed:
+            changed = False
+            mutual = self.bfs([pos], st) & self.bfs_back(pos, st)
             for fid, fl in self.floors.items():
                 for L, ev in fl.d['events'].items():
-                    if not self.event_reachable(fl, L, ev, reach, st): continue
-                    eff = {'items': set(), 'flags': set(), 'selfs': set(), 'hidden': set(), 'tp': [], 'ending': False}
-                    self.run(ev['do'], st, fid, L, eff)
-                    new_i, new_f = eff['items'] - st.items, eff['flags'] - st.flags
-                    if log is not None:
-                        for i in sorted(new_i): log.append((len(stages), fid, L, 'item', i))
-                        for f in sorted(new_f): log.append((len(stages), fid, L, 'flag', f))
-                    for k in ('items', 'flags', 'selfs', 'hidden'):
-                        before = len(getattr(st, k)); getattr(st, k).update(eff[k])
-                        changed |= len(getattr(st, k)) != before
-                    for (tf, ta) in eff['tp']:
-                        for (x, y) in self.floors[tf].anchors.get(ta, []):
-                            if (tf, x, y) not in starts:
-                                starts.add((tf, x, y)); changed = True
-                    ended |= eff['ending']
-            if ended: return True, stages
-            if not changed: return False, stages
+                    if not any(c in mutual for c in self.event_spots(fl, L, ev, st)): continue
+                    outs = self.outcomes(ev['do'], st, fid, L)
+                    if len(outs) != 1: continue
+                    s2, tp, ended = outs[0]
+                    if tp or ended or s2.key() == st.key(): continue
+                    path = path + [(fid, L, st, s2)]
+                    st, changed = s2, True
+                    break
+                if changed: break
+        return st, path
+
+    def search(self, pos, st, limit=50000):
+        """(위치, 상태)에서 출발해 엔딩까지 가는 실제 플레이 순서를 찾는다.
+        반환: (성공 여부, 이벤트 경로, 방문한 [(상태, 도달 칸)])"""
+        frontier = deque([(st, pos, [])])
+        seen, nodes = set(), []
+        while frontier and len(seen) < limit:
+            s, p, path = frontier.popleft()
+            s, path = self.closure(s, p, path)
+            reach = self.bfs([p], s)
+            mutual = reach & self.bfs_back(p, s)
+            key = (s.key(), min(mutual))
+            if key in seen: continue
+            seen.add(key)
+            nodes.append((s, reach))
+            for fid, fl in self.floors.items():
+                for L, ev in fl.d['events'].items():
+                    spots = [c for c in self.event_spots(fl, L, ev, s) if c in reach]
+                    if not spots: continue
+                    for s2, tp, ended in self.outcomes(ev['do'], s, fid, L):
+                        step = path + [(fid, L, s, s2)]
+                        if ended: return True, step, nodes
+                        if tp:
+                            anchors = self.floors[tp[0]].anchors.get(tp[1], [])
+                            if not anchors: continue
+                            frontier.append((s2, (tp[0],) + tuple(anchors[0]), step))
+                        elif s2.key() != s.key() or spots[0] not in mutual:
+                            frontier.append((s2, spots[0], step))
+        return False, None, nodes
 
     # ---------------------------------------------------------------- static checks
     def static_checks(self):
@@ -203,10 +284,26 @@ class Game:
                     for o in c['choice']['options']: walk(o['do'], where)
                 elif 'give' in c: sets.setdefault(('item', c['give']), set()).add(where)
                 elif 'setFlag' in c: sets.setdefault(('flag', c['setFlag']), set()).add(where)
+                elif 'take' in c: reads.setdefault(('item', c['take']), set()).add(where)
+                elif 'clearFlag' in c: reads.setdefault(('flag', c['clearFlag']), set()).add(where)
 
+        def walk_any(v, where):
+            # 몬스터 행동·장면 데이터 안의 조건 ({"requires": ...}, {"if": ...}, {"flag": ...} 등)
+            if isinstance(v, dict):
+                for k in ('requires', 'if', 'knowStates'):
+                    if k in v: walk_cond(v[k], where)
+                if 'flag' in v and isinstance(v['flag'], str) and len(v) > 1:
+                    sets.setdefault(('flag', v['flag']), set()).add(where)
+                for x in v.values(): walk_any(x, where)
+            elif isinstance(v, list):
+                for x in v: walk_any(x, where)
+
+        for mid, m in self.sc.get('monsters', {}).items():
+            if isinstance(m, dict) and 'behavior' in m: walk_any(m['behavior'], f'몬스터 {mid}')
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
                 walk(ev['do'], f'{fid} {L}')
+                if 'scene' in ev: walk_any(ev['scene'], f'{fid} {L} 장면')
             for k, door in fl.d['doors'].items():
                 if 'requires' in door: walk_cond(door['requires'], f'{fid} 문{k}')
             for z in fl.d.get('zones', []):
@@ -223,31 +320,39 @@ def main():
     g = Game(ROOT)
     g.static_checks()
     s = g.sc['start']
-    log = []
-    ok, stages = g.progress([(s['floor'], s['x'], s['y'])], State(), log)
+    start = (s['floor'], s['x'], s['y'])
+    ok, path, nodes = g.search(start, State())
     print('== 정적 검사')
     print('  문제 없음' if not g.errors else '\n'.join('  ✗ ' + e for e in g.errors))
-    print('== 진행 시뮬레이션')
+    print('== 진행 탐색')
     print('  ✓ 시작부터 엔딩까지 도달 가능' if ok else '  ✗ 엔딩에 도달할 수 없음')
-    for stage, fid, L, kind, name in log:
-        print(f'  단계 {stage}: {fid} {L} → {"아이템" if kind == "item" else "플래그"} {name}')
-    final_reach = stages[-1][1]
+    n = 0
+    for fid, L, before, after in path or []:
+        new_i = sorted(set(after.items) - set(before.items))
+        new_f = sorted(after.flags - before.flags)
+        if not new_i and not new_f: continue
+        n += 1
+        for i in new_i: print(f'  {n:2d}. {fid} {L} → 아이템 {i}')
+        for f in new_f: print(f'  {n:2d}. {fid} {L} → 플래그 {f}')
+    reach_all = set()
+    for _, r in nodes: reach_all |= r
     per_floor = {}
-    for (fid, x, y) in final_reach: per_floor[fid] = per_floor.get(fid, 0) + 1
+    for (fid, x, y) in reach_all: per_floor[fid] = per_floor.get(fid, 0) + 1
     total = {fid: sum(1 for y in range(fl.h) for x in range(fl.w) if fl.cell(x, y) != 'X')
              for fid, fl in g.floors.items()}
     print('  도달 가능한 칸: ' + ', '.join(f'{f} {per_floor.get(f, 0)}/{total[f]}' for f in g.floors))
+    print(f'  탐색한 상태 {len(nodes)}가지')
     print('== 갇힘 검사')
-    bad, cache = [], {}
-    for st, reach in stages:
+    bad, cache = set(), {}
+    for st, reach in nodes:
         for cell in reach:
-            r = frozenset(g.bfs([cell], st))
-            key = (st.key(), r)
+            mutual = frozenset(g.bfs([cell], st) & g.bfs_back(cell, st))
+            key = (st.key(), min(mutual))
             if key not in cache:
-                cache[key] = g.progress([cell], st.copy())[0]
-            if not cache[key]: bad.append(cell)
+                cache[key] = g.search(cell, st)[0]
+            if not cache[key]: bad.add(cell)
     if bad:
-        print(f'  ✗ 엔딩까지 갈 수 없게 되는 칸 {len(set(bad))}곳: ' + ', '.join(f'{f}({x},{y})' for f, x, y in sorted(set(bad))[:20]))
+        print(f'  ✗ 엔딩까지 갈 수 없게 되는 칸 {len(bad)}곳: ' + ', '.join(f'{f}({x},{y})' for f, x, y in sorted(bad)[:20]))
     else:
         print(f'  ✓ 진행 중 어느 칸에 있어도 엔딩까지 갈 수 있음 (검사한 경우 {len(cache)}가지)')
     if '--xref' in sys.argv:

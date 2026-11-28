@@ -118,6 +118,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .toast.item { color: var(--amber); }
 .toast.bad { color: var(--alarm); }
 .toast.good { color: var(--exit); }
+.toast.note { color: var(--bone); border-left: 2px solid var(--amber); }
 @keyframes toast { 0% { opacity: 0; transform: translateX(8px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 .enemies { position: absolute; top: 2.5%; left: 3%; right: 3%; display: flex; gap: 3%; justify-content: center; pointer-events: none; }
@@ -293,6 +294,11 @@ kbd {
 .menu-body p { margin: 0.3em 0; }
 .menu-body .muted { color: #6d6656; font-size: 13px; }
 .menu-body .empty { color: #6d6656; font-style: italic; }
+.menu-body ul.journal { gap: 0; }
+.menu-body ul.journal li { padding: 8px 0; border-bottom: 1px dashed #c4bba4; }
+.menu-body ul.journal .jt { font-weight: 700; }
+.menu-body ul.journal .jf { margin-left: 8px; font-family: var(--font-mono); font-size: 12px; color: #6d6656; }
+.menu-body ul.journal p { margin: 2px 0 0; font-size: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
   .banner, .toast, .more, .bar.low i, .stage.shake { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

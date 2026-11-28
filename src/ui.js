@@ -172,27 +172,26 @@
       const st = b.state;
       for (;;) {
         this.renderEnemies();
-        const labels = ['공격', '방어', '아이템', '도주'];
-        const disabled = b.canFlee() ? [] : [3];
+        const cmds = b.commands();
+        const disabled = cmds.map((c, i) => (c.disabled ? i : -1)).filter(i => i >= 0);
         const charging = b.alive().some(e => e.charging);
         const prompt = `HP ${st.hp}/${st.maxHp}${charging ? ' — 큰 공격이 온다' : ''} · 어떻게 할까?`;
-        const i = await this.choose(prompt, labels, { head: `전투 · ${b.turn}턴`, disabled, row: true });
-        if (i === 0) {
+        const i = await this.choose(prompt, cmds.map(c => c.label), { head: `전투 · ${b.turn}턴`, disabled, row: true });
+        const type = cmds[i] && cmds[i].type;
+        if (type === 'attack') {
           const alive = b.alive();
           if (alive.length <= 1) return { type: 'attack', target: alive.length ? b.enemies.indexOf(alive[0]) : -1 };
           const t = await this.choose('누구를 공격할까?', alive.map(e => `${e.name}  (HP ${e.hp})`).concat(['뒤로']), { head: '전투', cancel: alive.length });
           if (t < alive.length) return { type: 'attack', target: b.enemies.indexOf(alive[t]) };
-        } else if (i === 1) {
-          return { type: 'defend' };
-        } else if (i === 2) {
+        } else if (type === 'item') {
           const ids = HE.healItems(b.rules);
           if (!ids.length) { await this.battleLog('쓸 수 있는 회복 아이템이 없다.'); continue; }
           const items = b.rules.sc.items;
           const lab = ids.map(id => `${items[id].name} ×${b.rules.count(id)}  (${items[id].heal === 'full' ? '전부' : '+' + items[id].heal})`);
           const k = await this.choose('무엇을 쓸까?', lab.concat(['뒤로']), { head: '전투', cancel: ids.length });
           if (k < ids.length) return { type: 'item', id: ids[k] };
-        } else if (i === 3) {
-          return { type: 'flee' };
+        } else if (type) {
+          return { type };
         }
       }
     }
@@ -223,7 +222,8 @@
       }
       b.enemies.forEach((e, i) => {
         const d = box.children[i];
-        d.querySelector('.name').textContent = e.name + (e.charging ? ' — 힘을 모으는 중' : '');
+        const label = b.stateLabel(e);
+        d.querySelector('.name').textContent = e.name + (label ? ` · ${label}` : '') + (e.charging ? ' — 힘을 모으는 중' : '');
         d.querySelector('i').style.width = `${Math.max(0, e.hp / e.maxHp * 100)}%`;
         d.classList.toggle('dead', e.hp <= 0);
         d.classList.toggle('charging', !!e.charging);
@@ -455,6 +455,11 @@
         h += `<h3>회복</h3>${heal.length ? `<ul>${heal.map(id => row(id, true)).join('')}</ul>` : '<p class="empty">없음</p>'}`;
         h += `<h3>열쇠 · 기록</h3>${keys.length ? `<ul>${keys.map(id => row(id, false)).join('')}</ul>` : '<p class="empty">없음</p>'}`;
         h += `<p class="muted">HP ${st.hp}/${st.maxHp}</p>`;
+      } else if (this.menuTab === 'journal') {
+        const list = (st.journal || []).slice().reverse();
+        h += list.length
+          ? `<ul class="journal">${list.map(j => `<li><span class="jt">${esc(j.title)}</span>${j.floor ? `<span class="jf">${esc(j.floor)}</span>` : ''}<p>${esc(j.text)}</p></li>`).join('')}</ul>`
+          : '<p class="empty">아직 기록한 단서가 없다. 문서와 흔적을 조사하면 여기에 남는다.</p>';
       } else if (this.menuTab === 'status') {
         const next = HE.PLAYER.expTable[st.lv];
         const fl = g.world.floors[st.floor];
@@ -475,6 +480,8 @@
           <label class="opt"><input type="checkbox" id="opt-dither" ${o.dither ? 'checked' : ''}> 디더링 (판화 느낌)</label>
           <label class="opt">화면 방식
             <select id="opt-wire"><option value="0" ${o.wire ? '' : 'selected'}>레이캐스팅</option><option value="1" ${o.wire ? 'selected' : ''}>와이어프레임</option></select></label>
+          <h3>게임</h3>
+          <label class="opt"><input type="checkbox" id="opt-enc" ${o.encounters !== false ? 'checked' : ''}> 랜덤 인카운트 (끄면 고정 전투만)</label>
           <h3>소리</h3>
           <label class="opt"><input type="checkbox" id="opt-sound" ${o.sound ? 'checked' : ''}> 드론과 효과음</label>
           <h3>조작</h3>
@@ -501,6 +508,7 @@
       bind('opt-dither', e => this.setOption('dither', e.target.checked));
       bind('opt-wire', e => this.setOption('wire', e.target.value === '1'));
       bind('opt-sound', e => this.setOption('sound', e.target.checked));
+      bind('opt-enc', e => this.setOption('encounters', e.target.checked));
       const load = body.querySelector('#m-load');
       if (load) load.addEventListener('click', () => { if (g.busy) return; this.closeMenu(); if (g.loadSaved()) this.toast('마지막 기록을 불러왔다.'); });
       const ttl = body.querySelector('#m-title');
@@ -518,6 +526,7 @@
       if (k === 'dither') this.renderer.dither = v;
       if (k === 'wire') this.renderer.mode = v ? 'wire' : 'raycast';
       if (k === 'sound') this.audio.setEnabled(v);
+      if (k === 'encounters') this.game.encounters = v;
     }
 
     // ---------------------------------------------------------------- 키 처리 (소비했으면 true)

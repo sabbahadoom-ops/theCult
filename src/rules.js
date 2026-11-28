@@ -16,6 +16,7 @@
       selfs: {},     // '층:글자:이름' → true
       objects: {},   // '층:글자' → 'open' | 'hidden'
       doors: {},     // '층:문번호' → true  (locked 문을 연 기록)
+      journal: [],   // 단서 기록 [{ id, title, text, floor }]
       visited: {},   // 층 → { 'x,y': 1 }
       steps: 0, battles: 0, encCooldown: 0,
       rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,
@@ -59,6 +60,17 @@
     }
     hasFlag(name, floorId) { return !!this.state.flags[this.flagKey(name, floorId)]; }
     setFlag(name, floorId) { this.state.flags[this.flagKey(name, floorId)] = true; }
+    clearFlag(name, floorId) { delete this.state.flags[this.flagKey(name, floorId)]; }
+
+    // 단서 기록에 넣는다. 새로 넣었으면 true, 같은 id가 있어 내용만 고쳤으면 false.
+    addJournal(entry, floorId) {
+      const list = this.state.journal = this.state.journal || [];
+      const old = list.find(j => j.id === entry.id);
+      if (old) { old.title = entry.title || old.title; old.text = entry.text; return false; }
+      list.push({ id: entry.id, title: entry.title || entry.id, text: entry.text || '', floor: floorId || null });
+      return true;
+    }
+    hasJournal(id) { return !!(this.state.journal || []).find(j => j.id === id); }
 
     count(id) { return this.state.items[id] || 0; }
     hasItem(id) { return this.count(id) > 0; }
@@ -113,7 +125,7 @@
     // 오브젝트를 d 방향으로 바라보며 조사할 수 있는가 (facing이 있으면 앞면 쪽에서만)
     examineAllowed(floorId, x, y, d) {
       const o = this.objectAt(floorId, x, y);
-      if (!o) return false;
+      if (!o) return true; // 오브젝트 없는 조사 이벤트는 어느 쪽에서나
       return !o.obj.facing || o.obj.facing === HE.opposite(d);
     }
 

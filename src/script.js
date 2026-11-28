@@ -32,9 +32,19 @@
       const n = c.count || 1;
       R.give(c.give, n);
       game.onGive && game.onGive(c.give, n);
+    } else if ('take' in c) {
+      R.take(c.take, c.count || 1);
+      game.onStateChange && game.onStateChange('item', c.take);
     } else if ('setFlag' in c) {
       R.setFlag(c.setFlag, ctx.floor);
       game.onStateChange && game.onStateChange('flag', c.setFlag);
+    } else if ('clearFlag' in c) {
+      R.clearFlag(c.clearFlag, ctx.floor);
+      game.onStateChange && game.onStateChange('flag', c.clearFlag);
+    } else if ('journal' in c) {
+      // 단서 기록: { id, title, text }. 같은 id면 내용만 고친다.
+      const added = R.addJournal(c.journal, ctx.floor);
+      game.onJournal && game.onJournal(c.journal, added);
     } else if ('setSelf' in c) {
       R.setSelf(ctx.floor, ctx.letter, c.setSelf);
     } else if ('setObjectState' in c) {

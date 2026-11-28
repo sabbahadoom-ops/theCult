@@ -39,7 +39,8 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 - 이벤트 명령 전부(text, if, choice, give, setFlag, setSelf, setObjectState, battle, heal, save, teleport, elevatorMenu, ending)
 - 계단·엘리베이터 층 이동(계단 장면·엘리베이터 장면), 정전 다크존 → 발전기 → 조명 변화, 데미지 바닥, 랜덤 인카운트 구역
 - 문 열림 애니메이션(미닫이·가운데 갈라짐), 정문 통유리와 바깥 풍경, 앞면에서만 조사되는 오브젝트
-- 턴제 전투(임시 사양), 보스 예고 공격, 세이브/불러오기, 자동 지도, 합성 사운드, 엔딩 분기 문장
+- 턴제 전투(임시 사양)와 관찰 명령, 조사 결과에 따라 공략이 달라지는 보스(바포메트 SOLVE/COAGULA: 의례·봉인)
+- 단서 기록(메뉴 "단서" 탭), 세이브/불러오기, 자동 지도, 합성 사운드, 엔딩 분기 문장, 랜덤 인카운트 켬/끔 설정
 - 오브젝트는 색 상자(쌓기)·임시 그림(빌보드)·바닥 그림으로, 몬스터는 임시 판화풍 그림으로 대신한다
 
 임시로 정한 전투·게임 오버 규칙과 모듈 구조는 [ARCHITECTURE.md](ARCHITECTURE.md), 시나리오 설계는 [hospital-escape/README.md](hospital-escape/README.md).
@@ -48,6 +49,6 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 
 ```
 npm test             # 단위 테스트 + 봇이 엔진을 조작해 처음부터 엔딩까지 (Node 18+)
-npm run validate     # 시나리오 검증기 (Python 3)
-npm run e2e          # 브라우저 종단 테스트 (Playwright와 Chromium 필요)
+npm run validate     # 시나리오 검증기와 검증기 자체 테스트 (Python 3)
+npm run e2e          # 브라우저 종단 테스트, 실제 키 입력 (Playwright와 Chromium 필요). --touch로 휴대폰 터치
 ```

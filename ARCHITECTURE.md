@@ -18,7 +18,7 @@ src/
   map.js        텍스트 맵 해석(Floor), 시나리오 읽기(buildWorld / loadWorld)
   rules.js      상태(newState), 조건·플래그 범위·문·막는 오브젝트·구역·조명 (Rules)
   script.js     이벤트 명령 해석기 (runScript), ScriptAbort / GameOver
-  combat.js     턴제 전투 (Battle), 회복 아이템, 경험치, 자동 전투(테스트용)
+  combat.js     턴제 전투 (Battle), 보스 고유 규칙 (HE.Behaviors), 회복 아이템, 경험치, 자동 전투(테스트용)
   game.js       진행 컨트롤러 (Game): 입력 → 이동·회전·조사 → step 이벤트 → 구역 → 인카운트, 카메라 보간
   ── 여기까지 논리 계층 (Node 테스트에서 그대로 사용) ──
   textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키)
@@ -76,9 +76,11 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 |---|---|---|
 | 파티 | 주인공 1명 | `HE.PLAYER` |
 | 능력치 | HP 50, 공격 7. 레벨업마다 HP +8, 공격 +2. 경험치 표 `expTable` | `src/core.js` |
-| 전투 명령 | 공격 / 방어(피해 절반) / 아이템 / 도주(60%, 보스전 불가) | `src/combat.js` |
+| 전투 명령 | 공격 / 방어(피해 절반) / 관찰(한 턴 써서 상대를 살핌) / 아이템 / 도주(60%, 보스전 불가). 보스 규칙이 의례·봉인 같은 명령을 더함 | `src/combat.js` |
 | 피해 공식 | 플레이어: 공격력 ±2, 10% 급소 1.5배. 적: atk −1~+2, 8% 빗나감 | `src/combat.js` |
-| 보스 전술 | `monsters.*.charge`가 있으면 N턴마다 힘을 모았다가 강공격. 예고가 뜨면 방어로 대응 | `scenario.json` 바포메트 |
+| 보스 전술 | 바포메트는 SOLVE/COAGULA 규칙 (`behavior.type: "solveCoagula"`). 단서 5곳이 규칙을 알려 주거나 의례·봉인을 연다. 일반 몬스터의 `charge`(N턴마다 강공격)도 그대로 쓸 수 있다 | `scenario.json`, `HE.Behaviors` |
+| 랜덤 인카운트 | 설정에서 끌 수 있다 (고전 DRPG형과 조사형 비교용) | `Game.encounters` |
+| 단서 기록 | `journal` 명령으로 남기고 메뉴 "단서" 탭에서 다시 읽는다. 메뉴의 세이브 관리는 "세이브" 탭 | `src/ui.js` |
 | 아드레날린 `revive` | 쓰러지는 순간 자동으로 사용해서 HP 전부 회복 | `Battle.tryRevive` |
 | 도주 | 고정 전투에서 도망치면 그 이벤트는 끝나지 않은 상태로 남는다(다시 밟으면 재전투) | `script.js` |
 | 랜덤 인카운트 | 전투 직후 4걸음은 인카운트 없음. step 이벤트 칸에서는 굴리지 않음. 겹친 구역은 순서대로 굴려 첫 번째로 걸린 것 | `Game.arrive` |
@@ -95,6 +97,9 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - `intro`: 새 게임을 시작할 때 보여 줄 문구 배열.
 - `monsters.<id>.charge`: `{ every, mult, text, releaseText }` — every턴마다 힘을 모으고 다음 턴에 mult배 공격.
+- `monsters.<id>.behavior`: 보스 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `solveCoagula` 하나 (시나리오 README의 "바포메트" 절).
+- `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
+- 이벤트 명령 `take`, `clearFlag`, `journal`.
 - `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
 - `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
 
@@ -103,14 +108,25 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 경계 `G`(유리). `validate.py`는 벽처럼 통과 불가로 보고, `render_preview.py`는 파란 선으로 그린다. 앞면이 정해진 오브젝트는 미리보기에 빨간 삼각형으로 표시된다.
 - `validate.py`는 `facing`이 있는 오브젝트를 앞쪽 이웃 칸에서만 조사할 수 있는 것으로 검사한다.
 
+## 검증기 (`validate.py`)
+
+- 선택지는 갈래마다 따로 탐색한다. 서로 배타적인 선택의 결과를 하나로 합치지 않는다.
+- 스크립트는 명령 순서대로 실행한다. 앞 명령이 켠 플래그를 뒤의 `if`가 본다. `take`·`clearFlag`도 반영한다.
+- 플레이어의 현재 위치를 따라간다. 갔다가 돌아올 수 있는 범위(현재 위치와 서로 오갈 수 있는 칸)의 갈래 없는 이벤트는 바로 적용하고, 일방통행 너머·선택지·순간이동은 갈래로 나눈다.
+- 전투는 이긴다고 가정한다. 아이템 개수는 9개까지만 센다 (반복 이벤트로 상태가 끝없이 늘어나지 않게).
+- 찾은 경로는 실제로 가능한 플레이 순서다. 반대로 "도달 불가"는 탐색 순서 탓에 드물게 틀릴 수 있다 (안전한 쪽으로 틀린다).
+- `tools/test_validate.py`: 작은 가짜 시나리오로 검증기 자체를 검사한다 (배타적 선택, 순차 실행, take).
+- 검증기와 봇은 "클리어할 수 있는가"만 확인한다. "처음 하는 사람이 클리어할 수 있는가"는 사람이 해 봐야 안다.
+
 ## 테스트
 
 ```
-npm test            # node --test: 맵·문·구역·플래그·세이브·전투 + 봇으로 처음부터 엔딩까지 (시드 30개)
-npm run e2e         # Playwright: 실제 페이지를 키 입력으로 타이틀부터 엔딩 카드까지 (로컬 서버 자동)
+npm test            # node --test: 맵·문·구역·플래그·세이브·전투·보스 규칙 + 봇으로 처음부터 엔딩까지 (시드 30개)
+npm run e2e         # Playwright: 실제 페이지를 keydown 이벤트로만 조작해 타이틀부터 엔딩 카드까지 (로컬 서버 자동)
+node tests/e2e/playthrough.e2e.js --touch  # 휴대폰 화면에서 조작 패드와 선택지 터치로만
 npm run e2e:build   # 같은 테스트를 dist/ 단일 파일 빌드로
 node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 채로 (약 2분)
-npm run validate    # 시나리오 정적 검사·진행 시뮬레이션·갇힘 검사
+npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 + 검증기 자체 테스트
 ```
 
 ## 새 시나리오 추가
