@@ -5,6 +5,7 @@
   const HE = root.HE;
   const C = HE.CONFIG;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const APPROACH_MS = 260;   // 조사한 NPC가 다가오고 물러나는 시간
 
   // 세이브 한 칸. localStorage가 막혀 있으면 메모리에 문자열로 보관한다.
   // 읽을 때마다 새 객체를 돌려주므로 불러온 뒤 상태를 바꿔도 저장본은 그대로다.
@@ -48,6 +49,7 @@
       this.inBattle = null;
       this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만)
       this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
+      this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt } (화면 연출용)
     }
 
     // ---------------------------------------------------------------- 상태
@@ -60,6 +62,7 @@
       this.rng = HE.makeRng(st.rng);
       this.queued = null;
       this.scene = null;
+      this.approach = null;
       this.doorFx = {};
       this.snapCamera();
       this.onFloorChange(true);
@@ -344,13 +347,35 @@
           }
           this.sfx('examine');
           this.pt('examine', st.floor);
-          return this.runEvent(st.floor, o.letter);
+          if (!(o.ev.object || {}).approach) return this.runEvent(st.floor, o.letter);
+          // 대화에 응하는 NPC: 이벤트가 도는 동안 앞으로 다가왔다가 끝나면 물러난다
+          const a = this.approach = { floor: st.floor, letter: o.letter, t0: now(), endAt: 0 };
+          try { return await this.runEvent(st.floor, o.letter); } finally { if (this.approach === a) a.endAt = now(); }
         }
       }
       // 서 있는 칸이 계단·엘리베이터면 다시 이용
       const here = this.rules.eventAt(st.floor, st.x, st.y);
       if (here && here.ev.trigger === 'step' && 'ABE'.includes(here.letter)) return this.runEvent(st.floor, here.letter);
       this.toast('특별한 것은 없다.');
+    }
+
+    // 다가오는 NPC 연출의 진행도 0(제자리)~1(앞쪽 경계). 렌더러가 매 프레임 묻는다.
+    approachAmount(fid, letter, t) {
+      const a = this.approach;
+      if (!a || a.floor !== fid || a.letter !== letter) return 0;
+      const ms = this.animate ? APPROACH_MS : 0;
+      const ease = k => 1 - (1 - k) * (1 - k);
+      const k0 = ms ? ease(Math.min(1, Math.max(0, (a.endAt || t) - a.t0) / ms)) : 1;   // 다가간 정도 (물러나기 시작할 때까지)
+      if (!a.endAt) return k0;
+      const back = ms ? Math.min(1, Math.max(0, t - a.endAt) / ms) : 1;
+      if (back >= 1) { this.approach = null; return 0; }
+      return k0 * (1 - ease(back));
+    }
+
+    // 연출이 움직이는 중인가 (main.js가 이때는 매 프레임 그린다)
+    approachMoving(t) {
+      const a = this.approach;
+      return !!a && this.animate && (t - a.t0 < APPROACH_MS || (a.endAt > 0 && t - a.endAt < APPROACH_MS));
     }
 
     // UI 힌트용: 정면에 무엇이 있는가

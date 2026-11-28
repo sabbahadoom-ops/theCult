@@ -108,6 +108,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 이벤트 명령 `take`, `clearFlag`, `journal`.
 - `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
 - `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
+- `object.approach`: 대화에 응하는 NPC 빌보드. 조사 이벤트가 도는 동안 `Game.approach`가 켜지고, 렌더러는 빌보드를 칸 가운데서 보는 쪽으로 0.47칸(앞쪽 경계 바로 안) 당겨 그린다. 다가오고 물러나는 데 260ms (애니메이션을 끄면 바로). 화면 연출이라 저장하지 않는다.
 
 ## 몬스터 고유 규칙 (`HE.Behaviors`)
 

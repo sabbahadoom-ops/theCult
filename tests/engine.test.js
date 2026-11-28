@@ -569,3 +569,21 @@ test('그림 상태(artState)는 고유 규칙의 상태를 따르고, 바뀌는
   assert.deepEqual(ks.slice(0, 2), ['full', 'dry']);
   assert.ok(g2.world.sc.monsters.kappa.images.dry);
 });
+
+test('대화에 응하는 NPC(approach)는 조사하는 동안 앞으로 다가오고, 끝나면 제자리', async () => {
+  const { game, ui } = newGame();
+  game.animate = false;
+  const st = game.state;
+  st.floor = '3F'; st.x = 1; st.y = 8; st.dir = 'W';
+  assert.equal(game.approachAmount('3F', 'f', 0), 0);
+  const during = [];
+  const say = ui.say.bind(ui);
+  ui.say = async text => { during.push(game.approachAmount('3F', 'f', 0)); return say(text); };
+  await game.perform('examine');
+  assert.ok(during.length > 0 && during.every(k => k === 1), '대화 중에는 앞쪽 경계');
+  assert.equal(game.approachAmount('3F', 'f', 1e9), 0, '끝나면 제자리');
+  assert.equal(game.approach, null);
+  // approach가 없는 오브젝트(표본 병 등)는 움직이지 않는다
+  const jars = Object.values(game.world.floors).flatMap(f => Object.values(f.def.events)).filter(ev => ev.object && ev.object.model === 'specimen_jar');
+  assert.ok(jars.length && jars.every(ev => !ev.object.approach));
+});

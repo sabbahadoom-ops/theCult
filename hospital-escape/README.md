@@ -449,7 +449,7 @@ hospital-escape/
 ### 오브젝트 (`object`)
 `{ "render": "stack" | "billboard" | "floor", "model": "이름", "blocking": true }`
 - `stack`: 앞뒤로 쌓은 스프라이트 (남북·동서 두 벌)
-- `billboard`: 빌보드 (간호사, 표본 병)
+- `billboard`: 빌보드 (간호사, 표본 병). 평소에는 칸 가운데에 선다. `approach: true`인 NPC(간호사)는 조사해서 대화가 도는 동안 칸의 앞쪽 경계까지 다가와 크게 보이고, 대화가 끝나면 제자리로 물러난다
 - `floor`: 바닥 그림 (배수구)
 - 처음 버전은 모델 없이 색 상자로 대신 그려도 된다
 - `setObjectState: "open"`이면 열린 모델로, `"hidden"`이면 사라지고 통행 가능

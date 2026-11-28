@@ -13,6 +13,7 @@
   const NEAR = 0.02;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
+  const BILLBOARD_INSET = 0.47;   // 다가온 NPC를 칸 가운데서 보는 쪽으로 당기는 거리 (경계 0.5보다 살짝 안쪽: 문틀과 겹치지 않게)
 
   // 상자 오브젝트 모양: w(x폭)·d(y폭)·h(벽 높이 대비) + 색 + 면 무늬
   const M = (w, d, h, side, top, face) => ({ w, d, h, side, top: top || side.map(c => Math.min(255, c * 1.15)), face: face || 'plain' });
@@ -509,7 +510,7 @@
           const dx = x + 0.5 - cam.x, dy = y + 0.5 - cam.y;
           const d2 = dx * dx + dy * dy;
           if (d2 > 144) continue;
-          list.push({ x, y, d2, obj: ev.object, state: R.objectState(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
+          list.push({ x, y, d2, L, obj: ev.object, state: R.objectState(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
         }
       }
       for (const b of this.decor) {
@@ -623,7 +624,10 @@
       const spr = this.sprite(o.obj.model);
       if (!spr) return this.drawBox(o, cam, wire);
       const dx = o.x + 0.5 - cam.x, dy = o.y + 0.5 - cam.y;
-      const depth = dx * cam.fx + dy * cam.fy;
+      // 평소에는 칸 가운데. object.approach인 NPC는 조사(대화)하는 동안 칸의 앞쪽 경계까지
+      // 다가와 발끝이 그 선에 온다 (가까워지는 만큼 커진다). 끝나면 제자리로.
+      const inset = o.obj.approach ? this.game.approachAmount(this.floorId, o.L, this.now) * BILLBOARD_INSET : 0;
+      const depth = dx * cam.fx + dy * cam.fy - inset;
       if (depth < 0.15) return;
       const lat = dx * cam.rx + dy * cam.ry;
       const sc = W / 2 + lat / depth * F;

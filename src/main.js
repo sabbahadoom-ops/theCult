@@ -67,8 +67,8 @@
     let lastFrame = -1e9;
     const loop = t => {
       game.update(t);
-      // 카메라가 움직이거나 전투 중이면 매 프레임, 가만히 있으면 30fps (깜빡임·문 애니메이션에는 충분)
-      if (game.anim || game.inBattle || t - lastFrame >= 33) {
+      // 카메라·NPC가 움직이거나 전투 중이면 매 프레임, 가만히 있으면 30fps (깜빡임·문 애니메이션에는 충분)
+      if (game.anim || game.inBattle || game.approachMoving(t) || t - lastFrame >= 33) {
         renderer.frame(t);
         lastFrame = t;
       }

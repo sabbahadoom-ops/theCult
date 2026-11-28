@@ -979,7 +979,8 @@
           "object": {
             "render": "billboard",
             "model": "nurse",
-            "blocking": true
+            "blocking": true,
+            "approach": true
           },
           "do": [
             {
