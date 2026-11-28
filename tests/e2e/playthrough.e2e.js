@@ -184,6 +184,10 @@ async function main() {
   const card = await page.$eval('#overlay .card', el => el.innerText.replace(/\s+/g, ' '));
   const sealed = await page.evaluate(() => window.__he.game.rules.hasFlag('baphomet_sealed'));
   console.log('보스 결말:', sealed ? '봉인' : '격퇴');
+  // 플레이 테스트 기록이 엔딩 화면에 보이고, 4개 층 모두 기록됐는지
+  const pt = await page.evaluate(() => { const s = window.__he.game.playtest.snapshot(); return { floors: Object.keys(s.floors), battles: s.totals.battles, bow: s.commands.bow || 0, clues: s.clues.length, ending: s.ending && s.ending.id }; });
+  console.log('플레이 기록:', JSON.stringify(pt));
+  if (!/플레이 시간/.test(card) || pt.floors.length !== 4 || pt.ending !== 'escape') { console.error('플레이 기록이 비었다'); process.exit(1); }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

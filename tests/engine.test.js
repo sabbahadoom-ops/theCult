@@ -333,7 +333,7 @@ test('오브젝트 정의가 없는 조사 이벤트도 오류 없이 실행된�
 
 test('랜덤 인카운트를 끄면 인카운트 구역에서도 전투가 없다', async () => {
   const { game, ui } = newGame(9);
-  game.encounters = false;
+  game.encounterRate = 0;
   const st = game.state;
   st.floor = '2F'; st.x = 2; st.y = 4; st.dir = 'S';
   for (let i = 0; i < 40; i++) await game.perform(i % 2 ? 'back' : 'fwd');
@@ -429,4 +429,121 @@ test('경비실에서 소환진 조명을 끄면 바포메트 HP가 줄고, 상�
   assert.equal(labelBefore, null);
   assert.match(labelAfter, /SOLVE/);
   assert.ok(game.rules.hasJournal('observe_baphomet'));
+});
+
+// ------------------------------------------------------------ 플레이 테스트 환경
+test('랜덤 인카운트 배율: 같은 난수에서 배율 1이면 전투, 0.5면 없음', async () => {
+  for (const [rate, expect] of [[1, 1], [0.5, 0]]) {
+    const { game, ui } = newGame();
+    game.encounterRate = rate;
+    game.rng = Object.assign(() => 0.1, { pick: a => a[0], int: (a) => a });  // 2층 전체 구역 확률 0.05 → 0.1은 안 걸림, 정전 구역 0.12 → 걸림
+    const st = game.state;
+    st.floor = '2F'; st.x = 2; st.y = 4; st.dir = 'S';
+    ui.battleCommand = async () => ({ type: 'flee' });
+    await game.perform('fwd').catch(() => {});
+    assert.equal(ui.battles.length, expect, `배율 ${rate}`);
+  }
+});
+
+test('전투 메시지 속도', () => {
+  const t = '바포메트의 공격! 12의 피해.';
+  assert.equal(HE.logDelay(t, 'manual'), null);
+  assert.ok(HE.logDelay(t, 'fast') < HE.logDelay(t, 'normal'));
+  assert.ok(HE.logDelay(t, 'normal') < HE.logDelay(t, 'slow'));
+});
+
+// ------------------------------------------------------------ 4층: 갓파, 단서, 세이브
+test('4층 기록 단말기는 회복 없이 저장한다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.hp = 30; st.dir = 'S';   // 시작 칸(11,8) 남쪽이 단말기(11,9)
+  ui.want.push('기록한다');
+  await game.perform('examine');
+  assert.equal(st.hp, 30);
+  st.hp = 5;
+  assert.ok(game.loadSaved());
+  assert.equal(game.state.hp, 30);
+});
+
+test('실험실 앞 물웅덩이는 한 번만 문구가 나온다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  st.x = 9; st.y = 7; st.dir = 'N';
+  await game.perform('fwd');
+  await game.perform('back');
+  await game.perform('fwd');
+  assert.equal(ui.lines.filter(l => l.includes('물웅덩이')).length, 1);
+});
+
+test('소독실 관리 수칙을 읽으면 갓파 규칙을 알게 된다', async () => {
+  const { game } = newGame();
+  const st = game.state;
+  st.x = 9; st.y = 10; st.dir = 'S';
+  await game.perform('examine');
+  assert.ok(game.rules.hasFlag('know_kappa_plate'));
+  assert.ok(game.rules.hasJournal('kappa_rules'));
+});
+
+function kappaBattle(game, script, enemies = ['kappa']) {
+  let i = 0;
+  game.ui.battleCommand = async b => (script[i] ? script[i++](b) : { type: 'attack', target: 0 });
+  return game.battle(enemies, false);
+}
+
+test('갓파: 접시에 물이 있으면 자기 차례마다 상처가 아문다', async () => {
+  const { game, ui } = newGame(11);
+  game.state.atk = 6;
+  let hpAfterHit, hpNextTurn;
+  const hit = b => ({ type: 'attack', target: 0 });
+  const look = b => { hpNextTurn = b.enemies[0].hp; return { type: 'defend' }; };
+  ui.battleLog = async t => { if (t.includes('의 피해.') && hpAfterHit == null && game.inBattle) hpAfterHit = game.inBattle.enemies[0].hp; };
+  await kappaBattle(game, [hit, look]);
+  assert.ok(hpNextTurn > hpAfterHit, `재생 (${hpAfterHit} → ${hpNextTurn})`);
+});
+
+test('갓파: 인사는 단서가 있으면 처음부터, 없으면 관찰한 뒤에 열린다', async () => {
+  const { game } = newGame(12);
+  const seen = [];
+  const look = b => { seen.push(b.commands().some(c => c.type === 'bow')); return { type: 'observe' }; };
+  const look2 = b => { seen.push(b.commands().some(c => c.type === 'bow')); return { type: 'attack', target: 0 }; };
+  await kappaBattle(game, [look, look2]);
+  assert.deepEqual(seen, [false, true]);
+  const g2 = newGame(12).game;
+  g2.rules.setFlag('know_kappa_plate');
+  let first;
+  await kappaBattle(g2, [b => { first = b.commands().some(c => c.type === 'bow'); return { type: 'attack', target: 0 }; }]);
+  assert.equal(first, true);
+});
+
+test('갓파: 인사하면 같은 전투의 갓파 전부가 물을 쏟고, 그 턴은 공격하지 않는다', async () => {
+  const { game, ui } = newGame(13);
+  game.rules.setFlag('know_kappa_plate');
+  const hp0 = game.state.hp;
+  let dry, hpAfterBow;
+  const bow = () => ({ type: 'bow' });
+  const check = b => { dry = b.enemies.map(e => e.bs.dry); hpAfterBow = game.state.hp; return { type: 'attack', target: 0 }; };
+  await kappaBattle(game, [bow, check], ['kappa', 'kappa']);
+  assert.deepEqual(dry, [true, true]);
+  assert.equal(hpAfterBow, hp0);
+  assert.ok(ui.lines.filter(l => l.includes('물이 바닥으로 쏟아졌다')).length === 2);
+});
+
+test('플레이 기록: 봇이 끝까지 가면 층별 시간·걸음·전투·명령·단서·엔딩이 남는다', async () => {
+  const { Bot } = require('./helpers');
+  const ui = new MockUI();
+  const pt = new HE.Playtest('pt-test');
+  pt.start({ scenario: 'hospital-escape' });
+  const game = new HE.Game(world, ui, { animate: false, playtest: pt, saveStore: HE.makeSaveStore('pt' + Math.random()) });
+  game.newGame(20261128);
+  const bot = new Bot(game, ui);
+  await bot.examineAt(11, 7); await bot.examineAt(9, 11); await bot.examineAt(5, 7); await bot.goto(0, 5, '3층으로');
+  const s = pt.snapshot();
+  assert.ok(s.floors['4F'].steps > 10 && s.floors['3F']);
+  assert.ok(s.totals.examines >= 3);
+  assert.equal(s.totals.battles, game.state.battles);
+  assert.ok(s.battles[0].enemies.includes('kappa'));
+  assert.ok(s.commands.bow >= 1, '단서를 읽었으니 인사를 썼어야 함');
+  assert.ok(s.clues.some(c => c.id === 'kappa_rules'));
+  assert.ok(pt.summary().length >= 8);
+  assert.doesNotThrow(() => JSON.stringify(s));
 });

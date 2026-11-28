@@ -6,8 +6,12 @@
 
   function loadOptions() {
     const reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const def = { anim: !reduced, dither: true, wire: false, sound: true, encounters: true };
-    try { return Object.assign(def, JSON.parse(root.localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { return def; }
+    const def = { anim: !reduced, dither: true, wire: false, sound: true, encRate: 1, msgSpeed: 'normal' };
+    let o = def;
+    try { o = Object.assign(def, JSON.parse(root.localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { /* 기본값 */ }
+    if (o.encounters === false && o.encRate === 1) o.encRate = 0;   // 예전 켬/끔 설정 호환
+    delete o.encounters;
+    return o;
   }
   function saveOptions(o) {
     try { root.localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch (e) { /* 저장 못 해도 진행 */ }
@@ -26,20 +30,35 @@
       return;
     }
     const options = loadOptions();
+    // 테스트 링크용: ?enc=0 / 0.5 / 1 / 2 가 설정보다 우선한다 (저장하지 않음).
+    // claude.ai 링크에는 주소의 ?값이 전달되지 않으므로 #enc-0 / #enc-half / #enc-1 / #enc-2 도 받는다.
+    const hashEnc = (root.location.hash.match(/^#enc-(0|half|1|2)$/) || [])[1];
+    const encParam = params.get('enc') != null ? params.get('enc') : hashEnc === 'half' ? '0.5' : hashEnc;
+    const encOverride = encParam != null && encParam !== '' && isFinite(Number(encParam)) ? Math.max(0, Math.min(4, Number(encParam))) : null;
+    const playtest = new HE.Playtest('he-playtest-v1:' + base);
+    const ptMeta = () => ({
+      scenario: base, encounterRate: encOverride != null ? encOverride : options.encRate, encFromUrl: encOverride != null,
+      msgSpeed: options.msgSpeed, anim: options.anim,
+      touch: !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches),
+      viewport: `${root.innerWidth}x${root.innerHeight}`,
+    });
     const audio = new HE.Audio();
     audio.enabled = options.sound;
     let playing = false;
     const game = new HE.Game(world, ui, {
       audio,
       animate: options.anim,
-      encounters: options.encounters,
+      encounterRate: encOverride != null ? encOverride : options.encRate,
+      playtest,
       saveStore: HE.makeSaveStore('he-save-v1:' + base),
       onTitle: () => title(),
     });
     const renderer = new HE.Renderer(doc.getElementById('screen'), game);
     renderer.mode = options.wire ? 'wire' : 'raycast';
     renderer.dither = options.dither;
-    ui.attach({ game, renderer, audio, options, saveOptions, toTitle: () => title() });
+    ui.attach({ game, renderer, audio, options, saveOptions, playtest, encOverride, toTitle: () => title() });
+    // 탭을 떠나 있는 동안은 플레이 시간에 넣지 않는다
+    doc.addEventListener('visibilitychange', () => (doc.hidden ? playtest.pause() : playtest.resume()));
     HE.bindInput(ui, game, doc);
     root.__he = { game, renderer, ui, audio, world };
 
@@ -61,12 +80,16 @@
     async function title() {
       playing = false;
       if (!game.state || game.state.ended) game.newGame();
+      playtest.pause();
       const choice = await ui.title(game.saveStore.exists());
       audio.init();
       audio.setFloor(game.state.floor, false);
-      if (choice === 'continue' && game.loadSaved()) {
+      if (choice === 'continue' && game.saveStore.exists()) {
+        playtest.ensure(ptMeta());
+        game.loadSaved();
         ui.toast('마지막 기록에서 이어간다.');
       } else {
+        playtest.start(ptMeta());
         game.newGame();
         playing = true;
         await intro();

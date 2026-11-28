@@ -73,6 +73,15 @@
 
   HE.isEventLetter = ch => /^[A-Za-z]$/.test(ch) && ch !== 'X';
 
+  // 전투 메시지가 자동으로 넘어가기까지의 시간(ms). 'manual'이면 누를 때까지 기다린다(null).
+  HE.logDelay = function (text, speed, anim) {
+    if (speed === 'manual') return null;
+    const len = String(text).length;
+    if (speed === 'fast') return 300 + Math.min(400, len * 8);
+    if (speed === 'slow') return 1200 + Math.min(1400, len * 35);
+    return (anim === false ? 500 : 750) + Math.min(900, len * 22);
+  };
+
   // 한국어 조사: HE.josa('갓파', '이/가') → '갓파가'
   const DIGIT_BATCHIM = { 0: true, 1: true, 3: true, 6: true, 7: true, 8: true };
   HE.hasBatchim = function (word) {

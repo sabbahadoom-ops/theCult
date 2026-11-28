@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const SRC = ['core', 'map', 'rules', 'script', 'combat', 'game'];
+const SRC = ['core', 'map', 'rules', 'script', 'combat', 'game', 'playtest'];
 
 function loadEngine() {
   for (const f of SRC) require(path.join(ROOT, 'src', f + '.js'));

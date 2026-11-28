@@ -74,7 +74,10 @@
     // 이번 턴에 고를 수 있는 명령. 고유 규칙이 명령을 더할 수 있다 (의례, 봉인 등).
     commands() {
       const list = [{ type: 'attack', label: '공격' }, { type: 'defend', label: '방어' }, { type: 'observe', label: '관찰' }];
-      for (const e of this.alive()) if (e.beh && e.beh.commands) list.push(...e.beh.commands(this, e));
+      for (const e of this.alive()) {
+        if (!e.beh || !e.beh.commands) continue;
+        for (const c of e.beh.commands(this, e)) if (!list.some(x => x.type === c.type)) list.push(c);  // 같은 몹 둘이면 한 번만
+      }
       list.push({ type: 'item', label: '아이템' });
       list.push({ type: 'flee', label: '도주', disabled: !this.canFlee() });
       return list;
@@ -129,6 +132,7 @@
 
     async playerAct(cmd) {
       const st = this.state;
+      this.game.pt && this.game.pt('command', cmd.type);
       if (cmd.type === 'attack') {
         const e = this.enemies[cmd.target] && this.enemies[cmd.target].hp > 0 ? this.enemies[cmd.target] : this.alive()[0];
         if (!e) return null;
@@ -160,7 +164,7 @@
         await this.log(text);
       } else if (cmd.type === 'item') {
         const r = HE.useHealItem(this.rules, cmd.id);
-        if (r.ok) this.fx('heal');
+        if (r.ok) { this.fx('heal'); this.game.pt && this.game.pt('heal', 'battle'); }
         await this.log(r.text);
       } else if (cmd.type === 'flee') {
         if (!this.canFlee()) {
@@ -219,6 +223,12 @@
     }
   }
 
+  // 전투 중에 남기는 단서 (Game이 있으면 토스트·플레이 기록까지)
+  function journal(b, entry) {
+    if (b.game.addJournal) b.game.addJournal(entry);
+    else b.rules.addJournal(entry, b.state.floor);
+  }
+
   function genericObserve(e) {
     const r = e.hp / e.maxHp;
     const state = r > 0.7 ? '아직 멀쩡해 보인다.' : r > 0.35 ? '상처가 깊어 보인다.' : '곧 쓰러질 것 같다.';
@@ -263,7 +273,7 @@
       const ph = this.phase(e);
       e.bs.seen[e.bs.phase] = ph.observe;
       const lines = Object.keys(e.bs.seen).map(k => `${this.p(e)[k].label}: ${e.bs.seen[k]}`);
-      b.rules.addJournal({ id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: lines.join('\n') }, b.state.floor);
+      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: lines.join('\n') });
       return `${ph.observe} (${this.left(e)}턴 뒤 바뀔 것 같다)`;
     },
     onHit(b, e, dmg) {
@@ -294,6 +304,7 @@
         const s = HE.Behaviors.solveCoagula.p(e).seal;
         await b.log(s.text, 'good');
         if (s.flag) b.rules.setFlag(s.flag);
+        b.resolution = 'seal';
         e.hp = 0;
         b.fx('kill', b.enemies.indexOf(e));
         return null;
@@ -329,6 +340,59 @@
     },
   };
 
+  // 접시 (갓파): 머리 접시에 물이 있는 동안 자기 차례마다 상처가 아문다.
+  //   인사 — 마주 보고 고개를 숙이면 따라 숙이다 물을 쏟는다. 그 턴은 공격하지 않고, 이후 재생이 멈추고 약해진다.
+  //   인사는 단서(knowStates 조건)가 있으면 처음부터, 없으면 한 번 관찰하면 열린다. 같은 전투의 접시 몹 전부에 통한다.
+  HE.Behaviors.plate = {
+    init(b, e) { e.bs = { dry: false, observed: false, bowed: false }; },
+    p(e) { return e.def.behavior; },
+    known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || !!(k && b.rules.cond(k)); },
+    label(b, e) { return this.known(b, e) ? this.p(e)[e.bs.dry ? 'dry' : 'full'].label : null; },
+    bowUnlocked(b) {
+      return b.alive().some(x => x.beh === this && this.known(b, x));
+    },
+    commands(b, e) {
+      const p = this.p(e);
+      if (!p.bow || e.bs.dry || !this.bowUnlocked(b)) return [];
+      return [{ type: 'bow', label: p.bow.label || '인사' }];
+    },
+    observe(b, e) {
+      for (const x of b.alive()) if (x.beh === this) x.bs.observed = true;
+      const p = this.p(e);
+      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.full.observe}\n${p.dry.observe}` });
+      return p[e.bs.dry ? 'dry' : 'full'].observe;
+    },
+    onHit(b, e, dmg) {
+      const d = this.p(e).dry;
+      return e.bs.dry ? { dmg: Math.round(dmg * (d.damageMult || 1)) } : { dmg };
+    },
+    actions: {
+      async bow(b) {
+        const self = HE.Behaviors.plate;
+        const targets = b.alive().filter(x => x.beh === self && !x.bs.dry);
+        const p = targets.length ? self.p(targets[0]) : null;
+        if (!p) { await b.log('아무도 따라 숙이지 않는다.'); return null; }
+        await b.log(p.bow.text);
+        for (const x of targets) {
+          x.bs.dry = true; x.bs.bowed = true;
+          await b.log(p.bow.spillText.replace('{name}', x.name), 'good');
+        }
+        return null;
+      },
+    },
+    async act(b, e) {
+      const p = this.p(e), s = e.bs;
+      if (s.bowed) { s.bowed = false; await b.log(p.bow.bowedText.replace('{name}', e.name)); return; }
+      if (b.rng() < 0.08) await b.log(`${e.name}의 공격은 빗나갔다.`);
+      else await b.hurtPlayer(e, (e.def.atk + b.rng.int(-1, 2)) * (s.dry ? (p.dry.atkMult || 1) : 1));
+      if (!s.dry && e.hp < e.maxHp) {
+        const before = e.hp;
+        e.hp = Math.min(e.maxHp, e.hp + (p.regen || 0));
+        await b.log(`${p.regenText.replace('{name}', e.name)} (HP +${e.hp - before})`, 'warn');
+      }
+    },
+  };
+
   // 자동 전투 (테스트·헤드리스용). blind면 고유 규칙을 모르는 사람처럼 공격만 한다.
   HE.autoBattleCommand = function (battle, opts = {}) {
     const st = battle.state;
@@ -338,8 +402,14 @@
     const heals = HE.healItems(battle.rules).filter(id => !items[id].revive)
       .sort((a, b) => items[b].heal - items[a].heal);
     const alive = battle.alive();
-    const boss = alive.find(e => e.beh);
+    const boss = alive.find(e => e.beh && e.bs && e.bs.phase);
     if (!opts.blind && has('seal')) return { type: 'seal' };
+    // 접시 몹: 인사가 열려 있으면 인사, 아직 모르면 한 번 관찰 (blind면 그냥 공격)
+    const plate = alive.find(e => e.beh === HE.Behaviors.plate && !e.bs.dry);
+    if (plate && !opts.blind && st.hp >= st.maxHp * 0.4) {
+      if (has('bow')) return { type: 'bow' };
+      if (!plate.bs.observed && !opts.noObserve) return { type: 'observe' };
+    }
     if (st.hp < st.maxHp * 0.4 && heals.length) return { type: 'item', id: heals[0] };
     if (alive.some(e => e.charging)) return { type: 'defend' };
     if (boss && boss.bs && !opts.blind && boss.bs.phase === 'coagula') {

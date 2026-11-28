@@ -153,10 +153,11 @@
         this.showDialog('전투', true);
         this.setText(text, kind);
         this.el.choices.hidden = true;
-        this.el.more.hidden = true;
-        const ms = (this.options && !this.options.anim ? 500 : 750) + Math.min(900, text.length * 22);
+        const o = this.options || {};
+        const ms = HE.logDelay(text, o.msgSpeed || 'normal', o.anim !== false);
+        this.el.more.hidden = ms != null;   // '누를 때까지'면 ▼ 표시
         const shown = now();
-        const timer = setTimeout(() => done(), ms);
+        const timer = ms != null ? setTimeout(() => done(), ms) : null;
         const m = {
           key: code => { if (CONFIRM.has(code) && now() - shown > 150) done(); return true; },
           click: () => { if (now() - shown > 150) done(); },
@@ -346,6 +347,7 @@
         this.setIdle();
         o.innerHTML = `<div class="card">${html}<div class="actions"></div></div>`;
         const act = o.querySelector('.actions');
+        this.bindExport(o);
         const btns = buttons.map((b, i) => {
           const el = this.doc.createElement('button');
           el.type = 'button';
@@ -397,7 +399,7 @@
     gameOver(hasSave) {
       this.setIdle();
       return this.card(
-        `<p class="eyebrow">기록 중단</p><h2>당신은 쓰러졌다</h2><p>412번의 기록은 여기서 끊겼다.</p>`,
+        `<p class="eyebrow">기록 중단</p><h2>당신은 쓰러졌다</h2><p>412번의 기록은 여기서 끊겼다.</p>${this.playtestHtml(true)}`,
         [{ label: '마지막 기록에서', value: 'load', disabled: !hasSave }, { label: '처음 화면으로', value: 'title' }],
       );
     }
@@ -415,9 +417,53 @@
            <dt>전투</dt><dd>${st.battles}회</dd>
            <dt>남은 HP</dt><dd>${st.hp}/${st.maxHp}</dd>
            <dt>가지고 나온 것</dt><dd>${esc(kept.join(', ') || '없음')}</dd>
-         </dl>`,
+         </dl>${this.playtestHtml(false)}`,
         [{ label: '처음 화면으로', value: 'title' }],
       );
+    }
+
+    // 플레이 테스트 기록 요약과 내보내기 버튼 (엔딩·게임 오버·메뉴 공용)
+    playtestHtml(short) {
+      const pt = this.playtest;
+      if (!pt || !pt.s) return '';
+      const mons = (this.game && this.game.world.sc.monsters) || {};
+      const rows = pt.summary(Object.fromEntries(Object.entries(mons).map(([k, m]) => [k, m && m.name ? m.name : k])));
+      const shown = short ? rows.filter(r => ['플레이 시간', '층별 시간', '전투', '회복약'].includes(r[0])) : rows;
+      return `<div class="pt">
+        <p class="pt-head">플레이 테스트 기록 · 이 브라우저에만 저장</p>
+        <dl class="pt-dl">${shown.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        <div class="pt-actions">
+          <button type="button" class="mini" data-export="copy">기록 복사 (JSON)</button>
+          <button type="button" class="mini" data-export="download">파일로 받기</button>
+        </div>
+        <textarea class="pt-json" readonly hidden aria-label="플레이 기록 JSON"></textarea>
+        <p class="pt-msg" aria-live="polite"></p>
+      </div>`;
+    }
+
+    bindExport(root) {
+      const pt = this.playtest;
+      root.querySelectorAll('[data-export]').forEach(btn => btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const box = btn.closest('.pt');
+        const msg = box.querySelector('.pt-msg');
+        const ta = box.querySelector('.pt-json');
+        const json = JSON.stringify(pt.snapshot(), null, 2);
+        if (btn.dataset.export === 'copy') {
+          const fallback = () => { ta.hidden = false; ta.value = json; ta.focus(); ta.select(); msg.textContent = '자동 복사가 막혀 있다. 상자 안 글자를 직접 복사해 줘.'; };
+          try {
+            navigator.clipboard.writeText(json).then(() => { msg.textContent = '복사했다. 테스트 결과로 붙여 넣으면 된다.'; }, fallback);
+          } catch (err) { fallback(); }
+        } else {
+          try {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+            a.download = `playtest-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+            document.body.appendChild(a); a.click(); a.remove();
+            msg.textContent = '내려받기가 안 되면(claude.ai 안에서는 막혀 있다) 기록 복사를 써 줘.';
+          } catch (err) { msg.textContent = '내려받기가 막혀 있다. 기록 복사를 써 줘.'; }
+        }
+      }));
     }
 
     fatal(msg) {
@@ -481,7 +527,11 @@
           <label class="opt">화면 방식
             <select id="opt-wire"><option value="0" ${o.wire ? '' : 'selected'}>레이캐스팅</option><option value="1" ${o.wire ? 'selected' : ''}>와이어프레임</option></select></label>
           <h3>게임</h3>
-          <label class="opt"><input type="checkbox" id="opt-enc" ${o.encounters !== false ? 'checked' : ''}> 랜덤 인카운트 (끄면 고정 전투만)</label>
+          <label class="opt">랜덤 인카운트
+            <select id="opt-enc" ${this.encOverride != null ? 'disabled' : ''}>${[[0, '끔 (고정 전투만)'], [0.5, '절반'], [1, '기본'], [2, '두 배']].map(([v, l]) => `<option value="${v}" ${Number(o.encRate) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="opt">전투 메시지
+            <select id="opt-msg">${[['fast', '빠름'], ['normal', '보통'], ['slow', '느림'], ['manual', '누를 때까지']].map(([v, l]) => `<option value="${v}" ${o.msgSpeed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          ${this.encOverride != null ? `<p class="muted">지금은 주소의 enc=${this.encOverride} 값을 쓰고 있다 (배율 ${this.encOverride}배). 설정을 바꾸려면 주소에서 enc를 빼고 다시 열어 줘.</p>` : ''}
           <h3>소리</h3>
           <label class="opt"><input type="checkbox" id="opt-sound" ${o.sound ? 'checked' : ''}> 드론과 효과음</label>
           <h3>조작</h3>
@@ -493,11 +543,14 @@
             <button type="button" class="mbtn" id="m-load" ${has ? '' : 'disabled'}>마지막 기록 불러오기</button>
             <button type="button" class="mbtn warn" id="m-title">${this.confirmTitle ? '정말 처음 화면으로? 다시 누르면 이동' : '처음 화면으로'}</button>
           </div>
-          <p class="muted">${has ? '저장된 기록이 있다.' : '아직 남긴 기록이 없다.'} 기록은 이 브라우저에만 저장된다.</p>`;
+          <p class="muted">${has ? '저장된 기록이 있다.' : '아직 남긴 기록이 없다.'} 기록은 이 브라우저에만 저장된다.</p>
+          ${this.playtestHtml(false)}`;
       }
       body.innerHTML = h;
+      this.bindExport(body);
       body.querySelectorAll('[data-use]').forEach(b => b.addEventListener('click', () => {
         const r = HE.useHealItem(g.rules, b.dataset.use);
+        if (r.ok) g.pt('heal', 'field');
         this.toast(r.text, r.ok ? 'good' : null);
         if (r.ok) { this.flash('heal'); this.audio && this.audio.play('heal'); }
         g.notify();
@@ -508,7 +561,8 @@
       bind('opt-dither', e => this.setOption('dither', e.target.checked));
       bind('opt-wire', e => this.setOption('wire', e.target.value === '1'));
       bind('opt-sound', e => this.setOption('sound', e.target.checked));
-      bind('opt-enc', e => this.setOption('encounters', e.target.checked));
+      bind('opt-enc', e => this.setOption('encRate', Number(e.target.value)));
+      bind('opt-msg', e => this.setOption('msgSpeed', e.target.value));
       const load = body.querySelector('#m-load');
       if (load) load.addEventListener('click', () => { if (g.busy) return; this.closeMenu(); if (g.loadSaved()) this.toast('마지막 기록을 불러왔다.'); });
       const ttl = body.querySelector('#m-title');
@@ -526,7 +580,7 @@
       if (k === 'dither') this.renderer.dither = v;
       if (k === 'wire') this.renderer.mode = v ? 'wire' : 'raycast';
       if (k === 'sound') this.audio.setEnabled(v);
-      if (k === 'encounters') this.game.encounters = v;
+      if (k === 'encRate' && this.encOverride == null) this.game.encounterRate = v;
     }
 
     // ---------------------------------------------------------------- 키 처리 (소비했으면 true)

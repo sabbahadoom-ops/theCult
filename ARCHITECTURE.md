@@ -20,6 +20,7 @@ src/
   script.js     이벤트 명령 해석기 (runScript), ScriptAbort / GameOver
   combat.js     턴제 전투 (Battle), 보스 고유 규칙 (HE.Behaviors), 회복 아이템, 경험치, 자동 전투(테스트용)
   game.js       진행 컨트롤러 (Game): 입력 → 이동·회전·조사 → step 이벤트 → 구역 → 인카운트, 카메라 보간
+  playtest.js   플레이 테스트 기록 (세이브와 별도로 누적, JSON 내보내기)
   ── 여기까지 논리 계층 (Node 테스트에서 그대로 사용) ──
   textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키)
   art.js        임시 그림: 몬스터 정면 그림, 빌보드(간호사·표본 병)
@@ -79,7 +80,9 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 전투 명령 | 공격 / 방어(피해 절반) / 관찰(한 턴 써서 상대를 살핌) / 아이템 / 도주(60%, 보스전 불가). 보스 규칙이 의례·봉인 같은 명령을 더함 | `src/combat.js` |
 | 피해 공식 | 플레이어: 공격력 ±2, 10% 급소 1.5배. 적: atk −1~+2, 8% 빗나감 | `src/combat.js` |
 | 보스 전술 | 바포메트는 SOLVE/COAGULA 규칙 (`behavior.type: "solveCoagula"`). 단서 5곳이 규칙을 알려 주거나 의례·봉인을 연다. 일반 몬스터의 `charge`(N턴마다 강공격)도 그대로 쓸 수 있다 | `scenario.json`, `HE.Behaviors` |
-| 랜덤 인카운트 | 설정에서 끌 수 있다 (고전 DRPG형과 조사형 비교용) | `Game.encounters` |
+| 랜덤 인카운트 | 배율 끔/절반/기본/두 배 (설정, 또는 주소 `?enc=0` · `#enc-half`). 비교 실험용 | `Game.encounterRate` |
+| 전투 메시지 | 빠름/보통/느림/누를 때까지 | `HE.logDelay` |
+| 4층 세이브 | 격리실 기록 단말기 (회복 없음). 3층·1층은 회복하는 세이브 | `scenario.json` 4F `l` |
 | 단서 기록 | `journal` 명령으로 남기고 메뉴 "단서" 탭에서 다시 읽는다. 메뉴의 세이브 관리는 "세이브" 탭 | `src/ui.js` |
 | 아드레날린 `revive` | 쓰러지는 순간 자동으로 사용해서 HP 전부 회복 | `Battle.tryRevive` |
 | 도주 | 고정 전투에서 도망치면 그 이벤트는 끝나지 않은 상태로 남는다(다시 밟으면 재전투) | `script.js` |
@@ -97,11 +100,30 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - `intro`: 새 게임을 시작할 때 보여 줄 문구 배열.
 - `monsters.<id>.charge`: `{ every, mult, text, releaseText }` — every턴마다 힘을 모으고 다음 턴에 mult배 공격.
-- `monsters.<id>.behavior`: 보스 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `solveCoagula` 하나 (시나리오 README의 "바포메트" 절).
+- `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파)와 `solveCoagula`(바포메트) (시나리오 README의 해당 절).
 - `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
 - 이벤트 명령 `take`, `clearFlag`, `journal`.
 - `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
 - `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
+
+## 몬스터 고유 규칙 (`HE.Behaviors`)
+
+규칙 하나가 구현할 수 있는 것 (전부 선택):
+`init`(전투 시작), `label`(이름 옆 상태 표시), `commands`(이번 턴에 더할 명령), `observe`(관찰 결과), `onHit`(공격받을 때 피해 바꾸기·흡수), `actions`(더한 명령의 실행), `act`(적 차례).
+
+두 규칙(`plate`, `solveCoagula`)을 만들어 보니 겹치는 것은 이 정도다.
+- 상태를 단서 플래그(`knowStates`) 또는 관찰로 알게 되면 이름 옆에 상태를 보여 준다.
+- 단서 플래그나 아이템, 또는 관찰로 새 명령이 열린다.
+- 관찰 내용이 단서 기록에 남는다.
+
+범용 전투 스크립트 언어는 만들지 않았다. 세 번째 규칙을 만들 때 위 셋을 공통 도우미로 뺄지 판단한다.
+
+## 플레이 테스트 기록 (`playtest.js`)
+
+- 세이브와 따로 이 브라우저에 저장한다. 죽고 불러와도 한 세션으로 누적되고, 타이틀에서 "처음부터"를 누르면 새 세션이다.
+- 남기는 것: 층별 머문 시간(탭을 떠나 있는 동안 제외)·걸음·막힘·조사, 전투마다 적·턴·명령·결과·HP, 명령별 사용 횟수, 회복약(전투 중/밖), 단서와 찾은 시각, 게임 오버·불러오기, 엔딩과 그때의 플래그.
+- 엔딩·게임 오버 화면과 메뉴 › 세이브 탭에서 요약을 보고 JSON으로 복사한다. claude.ai 안에서는 파일 내려받기가 막혀 있어서 복사를 쓴다.
+- 설정(인카운트 배율, 메시지 속도, 애니메이션)과 화면 크기, 터치 여부가 세션 메타에 남는다.
 
 ## 맵 형식에 추가한 것
 

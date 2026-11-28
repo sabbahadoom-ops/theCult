@@ -109,9 +109,33 @@
     "kappa": {
       "name": "피험체 07 (갓파)",
       "source": "도리야마 세키엔 『화도백귀야행』(1776)",
-      "hp": 18,
+      "hp": 22,
       "atk": 4,
-      "exp": 5
+      "exp": 5,
+      "behavior": {
+        "type": "plate",
+        "regen": 4,
+        "regenText": "{name}의 머리 접시에서 물이 반짝이더니 상처가 아문다.",
+        "full": {
+          "label": "접시: 물",
+          "observe": "머리 접시에 물이 찰랑거린다. 상처가 날 때마다 물이 반짝이며 아문다. 접시를 지키느라 고개를 꼿꼿이 세우고 있다. 마주 보고 고개를 숙이면… 따라 숙일까?"
+        },
+        "dry": {
+          "label": "접시: 마름",
+          "atkMult": 0.6,
+          "damageMult": 1.3,
+          "observe": "접시가 말라 있다. 상처가 더는 아물지 않고, 움직임도 굼뜨다."
+        },
+        "knowStates": {
+          "flag": "know_kappa_plate"
+        },
+        "bow": {
+          "label": "인사",
+          "text": "갓파를 마주 보고 천천히 고개를 숙였다.",
+          "spillText": "{name}도 엉겁결에 따라 고개를 숙인다. 접시의 물이 바닥으로 쏟아졌다!",
+          "bowedText": "{name}가 쏟아진 물을 내려다보며 허둥댄다."
+        }
+      }
     },
     "rokurokubi": {
       "name": "로쿠로쿠비",
@@ -285,6 +309,10 @@
     "baphomet_sealed": {
       "scope": "global",
       "desc": "바포메트를 봉인으로 끝냄 (결말 문장)"
+    },
+    "know_kappa_plate": {
+      "scope": "global",
+      "desc": "피험체 07(갓파)의 접시 규칙을 앎 (전투에서 인사 명령, 상태 표시)"
     },
     "_selfStates": "상자 opened, 침대 found, 간호사 talked, 고정 전투 done — 이벤트마다 따로 저장"
   },
@@ -463,6 +491,22 @@
                   "text": "비어 있다."
                 }
               ]
+            },
+            {
+              "text": "선반 옆 벽에 코팅된 종이가 붙어 있다. '피험체 07 관리 수칙'"
+            },
+            {
+              "text": "'1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것.'"
+            },
+            {
+              "journal": {
+                "id": "kappa_rules",
+                "title": "피험체 07 관리 수칙",
+                "text": "1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것."
+              }
+            },
+            {
+              "setFlag": "know_kappa_plate"
             }
           ]
         },
@@ -778,6 +822,66 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        "k": {
+          "trigger": "step",
+          "object": {
+            "render": "floor",
+            "model": "puddle",
+            "blocking": false
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "seen"
+                }
+              },
+              "then": [
+                {
+                  "text": "바닥의 물웅덩이가 실험실 문 아래로 이어져 있다. 비린내가 코를 찌른다."
+                },
+                {
+                  "text": "무언가 젖은 것이 이 앞을 오래 서성인 것 같다."
+                },
+                {
+                  "setSelf": "seen"
+                }
+              ]
+            }
+          ]
+        },
+        "l": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "terminal",
+            "blocking": true
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "벽에 붙은 관찰 기록 단말기. 화면에 '피험체 412 — 수면 중'이라고 떠 있다. 기록을 덮어쓸까?",
+                "options": [
+                  {
+                    "label": "기록한다",
+                    "do": [
+                      {
+                        "save": true
+                      },
+                      {
+                        "text": "'피험체 412 — 각성'. 기록을 덮어썼다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
             }
           ]
         }

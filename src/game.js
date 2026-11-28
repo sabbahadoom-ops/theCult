@@ -34,7 +34,9 @@
       this.opts = opts;
       this.audio = opts.audio || null;
       this.animate = opts.animate !== false;
-      this.encounters = opts.encounters !== false;  // 랜덤 인카운트 켬/끔 (설정)
+      // 랜덤 인카운트 배율 (0 = 끔, 0.5, 1 = 시나리오 그대로, 2). 설정·주소(?enc=)로 바꾼다.
+      this.encounterRate = opts.encounterRate != null ? opts.encounterRate : (opts.encounters === false ? 0 : 1);
+      this.playtest = opts.playtest || null;  // 플레이 테스트 기록 (없어도 됨)
       this.saveStore = opts.saveStore || HE.makeSaveStore('he-save-v1');
       this.state = null;
       this.rules = null;
@@ -72,16 +74,19 @@
     loadSaved() {
       const data = this.saveStore.read();
       if (!data || data.v !== 1 || !this.world.floors[data.floor]) return false;
+      this.pt('load');
       this.setState(data);
       return true;
     }
 
     notify() { this.ui.update && this.ui.update(this); }
+    pt(fn, ...args) { if (this.playtest && this.playtest[fn]) this.playtest[fn](...args); }
     sfx(name) { this.audio && this.audio.play(name); }
     toast(text, kind) { this.ui.toast && this.ui.toast(text, kind); }
 
     onFloorChange(initial) {
       const st = this.state;
+      this.pt('enterFloor', st.floor);
       this.audio && this.audio.setFloor(st.floor, this.rules.isDark(st.floor, st.x, st.y));
       this.ui.onFloorChange && this.ui.onFloorChange(this, initial);
     }
@@ -249,6 +254,7 @@
       if (r.unlock) return this.unlockDoor(r.unlock, r.text);
       if (!r.ok) {
         this.sfx(r.reason === 'door' ? 'locked' : 'bump');
+        this.pt('bump', st.floor, r.reason);
         await this.bump(d);
         if (r.reason === 'glass') this.toast('두꺼운 유리에 막혔다.');
         if (r.text) await this.say(r.text);
@@ -269,6 +275,7 @@
       const wasDark = this.rules.isDark(st.floor, st.x, st.y);
       st.x = r.nx; st.y = r.ny; st.steps++;
       HE.markVisited(st);
+      this.pt('step', st.floor);
       this.notify();
       const dark = this.rules.isDark(st.floor, st.x, st.y);
       if (dark !== wasDark && this.audio) this.audio.setFloor(st.floor, dark);
@@ -289,9 +296,9 @@
       const zones = this.rules.zonesAt(st.floor, st.x, st.y);
       for (const z of zones) if (z.type === 'damage') await this.floorDamage(z);
       if (st.encCooldown > 0) { st.encCooldown--; return; }
-      if (hadStep || !this.encounters) return;
+      if (hadStep || !this.encounterRate) return;
       for (const z of zones) {
-        if (z.type !== 'encounter' || this.rng() >= z.rate) continue;
+        if (z.type !== 'encounter' || this.rng() >= z.rate * this.encounterRate) continue;
         const table = this.world.sc.encounterTables[z.table];
         if (!table || !table.length) continue;
         const r = await this.battle(this.rng.pick(table), false);
@@ -336,6 +343,7 @@
             return this.say(obj.wrongSideText || `이쪽에서는 쓸 수 없다. 앞면이 ${HE.DIR_KO[obj.facing]}쪽을 향해 있다.`);
           }
           this.sfx('examine');
+          this.pt('examine', st.floor);
           return this.runEvent(st.floor, o.letter);
         }
       }
@@ -396,7 +404,15 @@
       this.notify();
     }
 
+    // 스크립트 밖(전투의 관찰 등)에서 단서를 남길 때
+    addJournal(entry) {
+      const added = this.rules.addJournal(entry, this.state.floor);
+      this.onJournal(entry, added);
+      return added;
+    }
+
     onJournal(entry, added) {
+      this.pt('clue', entry, this.state.floor);
       this.sfx('item');
       this.toast(`${added ? '단서 기록' : '단서 갱신'}: ${entry.title || entry.id}`, 'note');
       this.notify();
@@ -414,6 +430,7 @@
       const b = new HE.Battle(this, enemies, boss);
       this.inBattle = b;
       this.audio && this.audio.setMood(boss ? 'boss' : 'battle');
+      this.pt('battleStart', this.state.floor, enemies, boss, this.state.hp);
       let r;
       try {
         r = await b.run();
@@ -421,6 +438,7 @@
         this.inBattle = null;
         this.audio && this.audio.setMood(null);
         this.state.encCooldown = C.ENCOUNTER_COOLDOWN;
+        this.pt('battleEnd', r || 'abort', this.state.hp, b.resolution ? { resolution: b.resolution } : null);
         this.notify();
       }
       return r;
@@ -483,6 +501,8 @@
 
     async ending(id) {
       this.state.ended = id;
+      const st = this.state;
+      this.pt('ending', id, { lv: st.lv, hp: st.hp, maxHp: st.maxHp, flags: Object.keys(st.flags), items: Object.keys(st.items) });
       this.notify();
       this.ui.ending && await this.ui.ending(id, this);
       if (this.opts.onTitle) this.opts.onTitle();
@@ -490,6 +510,7 @@
 
     async gameOver() {
       this.queued = null;
+      this.pt('death');
       this.notify();
       const choice = this.ui.gameOver ? await this.ui.gameOver(this.saveStore.exists()) : 'title';
       if (choice === 'load' && this.loadSaved()) return;
