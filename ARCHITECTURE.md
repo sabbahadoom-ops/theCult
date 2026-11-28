@@ -103,6 +103,8 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파)와 `solveCoagula`(바포메트) (시나리오 README의 해당 절).
 - `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
 - `monsters.<id>.image`, `imageCredit`: 정면 그림(시나리오 폴더 기준 경로의 배경 투명 PNG)과 출처. 부팅 때 `HE.Art.load`가 기다리지 않고 읽어서 보스 크기(192px 높이)로 미리 부드럽게 줄여 둔다 (렌더러가 가까운 점으로 뽑아서 원본 크기로 두면 하프톤이 자글거린다). 읽기 전이나 실패하면 `art.js` 임시 그림. 단일 파일 빌드는 그림을 data URI로 `HE_BUNDLE.images`에 넣는다. 검증기는 파일이 있는지 본다.
+- `monsters.<id>.images.<상태>`: 고유 규칙의 상태별 그림. 규칙이 `artState(e)`로 상태 이름을 알려 주고(`plate`: `full`/`dry`, `solveCoagula`: `solve`/`coagula`/`imbalance`), 렌더러는 `HE.Art.monster(id, 상태)`로 그림을 고른다. 그림이 바뀌면 `SWAP_MS`(450ms) 동안 위상이 다른 BAYER 문턱으로 두 그림의 점을 나눠 찍어 섞는다.
+- `sprites.<model>.image`, `worldH`: 복도 빌보드 그림. 렌더러는 빌보드를 붙잡아 두지 않고 매번 `HE.Art.sprite`에서 받는다 (그림이 나중에 읽혀도 바뀌게). 빌보드는 128px 높이로 줄여 둔다.
 - 이벤트 명령 `take`, `clearFlag`, `journal`.
 - `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
 - `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
@@ -156,4 +158,4 @@ npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 +
 
 1. `hospital-escape/`와 같은 구조의 폴더를 만든다 (`data/scenario.json`, `maps/*.txt`).
 2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름`.
-3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.
+3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`(상태별은 `images`)에, 빌보드 그림은 `sprites`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.

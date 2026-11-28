@@ -12,6 +12,7 @@
   const TS = 64;
   const NEAR = 0.02;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
 
   // 상자 오브젝트 모양: w(x폭)·d(y폭)·h(벽 높이 대비) + 색 + 면 무늬
   const M = (w, d, h, side, top, face) => ({ w, d, h, side, top: top || side.map(c => Math.min(255, c * 1.15)), face: face || 'plain' });
@@ -52,7 +53,6 @@
       this.img = this.ctx.createImageData(W, H);
       this.px = this.img.data;
       this.T = HE.buildTextures();
-      this.sprites = {};
       this.mode = 'raycast';
       this.dither = true;
       this.enemyFx = [];
@@ -71,9 +71,9 @@
       this.floorId = null;
     }
 
+    // 시나리오 그림이 나중에 읽혀 바뀔 수 있으므로 여기서 붙잡아 두지 않는다 (HE.Art가 캐시한다)
     sprite(model) {
-      if (!this.sprites[model]) this.sprites[model] = HE.Art ? HE.Art.sprite(model) : null;
-      return this.sprites[model];
+      return HE.Art ? HE.Art.sprite(model) : null;
     }
 
     // ---------------------------------------------------------------- 층 준비
@@ -709,43 +709,67 @@
     drawEnemies(battle, t) {
       const list = battle.enemies;
       const n = list.length;
-      const px = this.px;
       list.forEach((e, idx) => {
-        const art = HE.Art ? HE.Art.monster(e.id) : null;
+        // 고유 규칙의 상태별 그림 (갓파 접시 마름, 바포메트 SOLVE/COAGULA/불균형)
+        const state = e.beh && e.beh.artState ? e.beh.artState(e) : null;
+        const art = HE.Art ? HE.Art.monster(e.id, state) : null;
         if (!art) return;
-        const fx = this.enemyFx[idx] || {};
+        const fx = this.enemyFx[idx] = this.enemyFx[idx] || {};
+        // 그림이 바뀌면 SWAP_MS 동안 디더로 녹아들듯 바꾼다
+        if (fx.art !== art) {
+          if (fx.art) { fx.prevArt = fx.art; fx.swapAt = t; }
+          fx.art = art;
+        }
+        const swap = fx.prevArt ? (t - fx.swapAt) / SWAP_MS : 1;
+        if (swap >= 1) fx.prevArt = null;
         let alpha = 1;
         if (e.hp <= 0) {
           const since = fx.killAt ? (t - fx.killAt) / 600 : 1;
           alpha = Math.max(0, 1 - since);
           if (alpha <= 0) return;
         }
-        const maxH = battle.boss ? 192 : n > 1 ? 146 : 166;
-        const scale = Math.min(maxH / art.h, (W / n - 10) / art.w);
-        const dw = art.w * scale, dh = art.h * scale;
-        const cxp = W * (idx + 0.5) / n;
         const hitAge = fx.hitAt ? (t - fx.hitAt) : 9999;
-        const shakeX = hitAge < 260 ? Math.sin(hitAge / 18) * 5 * (1 - hitAge / 260) : 0;
-        const bob = Math.sin(t / 700 + idx * 2) * 2;
-        const left = cxp - dw / 2 + shakeX, top = H - dh - 4 + bob;
-        const flash = hitAge < 120;
-        const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + dw));
-        const ya = Math.max(0, Math.floor(top)), yb = Math.min(H - 1, Math.ceil(top + dh));
-        for (let y = ya; y <= yb; y++) {
-          const ty = Math.min(art.h - 1, ((y - top) / scale) | 0);
-          if (ty < 0) continue;
-          for (let x = xa; x <= xb; x++) {
-            const tx = Math.min(art.w - 1, ((x - left) / scale) | 0);
-            if (tx < 0) continue;
-            const si = (ty * art.w + tx) * 4;
-            const a = art.data[si + 3] / 255 * alpha;
-            if (a < BAYER[(y & 3) * 4 + (x & 3)]) continue;
-            const i = (y * W + x) * 4;
-            if (flash) { px[i] = 255; px[i + 1] = 250; px[i + 2] = 240; }
-            else { px[i] = art.data[si]; px[i + 1] = art.data[si + 1]; px[i + 2] = art.data[si + 2]; }
-          }
+        const slot = {
+          maxH: battle.boss ? 192 : n > 1 ? 146 : 166,
+          maxW: W / n - 10,
+          cx: W * (idx + 0.5) / n + (hitAge < 260 ? Math.sin(hitAge / 18) * 5 * (1 - hitAge / 260) : 0),
+          bottom: H - 4 + Math.sin(t / 700 + idx * 2) * 2,
+          alpha,
+          flash: hitAge < 120,
+        };
+        if (fx.prevArt) {
+          this.blitEnemy(fx.prevArt, slot, b => b >= swap);
+          this.blitEnemy(art, slot, b => b < swap);
+        } else {
+          this.blitEnemy(art, slot, null);
         }
       });
+    }
+
+    // 몬스터 그림 한 장을 칸(slot)에 맞춰 그린다. 알파는 BAYER 문턱으로 점을 찍고,
+    // gate가 있으면 다른 위상의 BAYER 값으로 이 그림이 맡을 점만 남긴다 (두 그림을 섞을 때).
+    blitEnemy(art, slot, gate) {
+      const px = this.px;
+      const scale = Math.min(slot.maxH / art.h, slot.maxW / art.w);
+      const dw = art.w * scale, dh = art.h * scale;
+      const left = slot.cx - dw / 2, top = slot.bottom - dh;
+      const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + dw));
+      const ya = Math.max(0, Math.floor(top)), yb = Math.min(H - 1, Math.ceil(top + dh));
+      for (let y = ya; y <= yb; y++) {
+        const ty = Math.min(art.h - 1, ((y - top) / scale) | 0);
+        if (ty < 0) continue;
+        for (let x = xa; x <= xb; x++) {
+          if (gate && !gate(BAYER[((y + 1) & 3) * 4 + ((x + 2) & 3)])) continue;
+          const tx = Math.min(art.w - 1, ((x - left) / scale) | 0);
+          if (tx < 0) continue;
+          const si = (ty * art.w + tx) * 4;
+          const a = art.data[si + 3] / 255 * slot.alpha;
+          if (a < BAYER[(y & 3) * 4 + (x & 3)]) continue;
+          const i = (y * W + x) * 4;
+          if (slot.flash) { px[i] = 255; px[i + 1] = 250; px[i + 2] = 240; }
+          else { px[i] = art.data[si]; px[i + 1] = art.data[si + 1]; px[i + 2] = art.data[si + 2]; }
+        }
+      }
     }
 
     enemyEffect(kind, idx, t) {

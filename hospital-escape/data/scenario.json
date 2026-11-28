@@ -110,7 +110,10 @@
       "name": "피험체 07 (갓파)",
       "source": "도리야마 세키엔 『화도백귀야행』(1776)",
       "image": "art/kappa.png",
-      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄 / 접시 마름(dry): ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
+      "images": {
+        "dry": "art/kappa-dry.png"
+      },
       "hp": 22,
       "atk": 4,
       "exp": 5,
@@ -159,7 +162,9 @@
     },
     "guard": {
       "name": "조직 경비원",
-      "source": "직접 제작 필요 (사람)",
+      "source": "직접 제작 (사람)",
+      "image": "art/guard.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
       "hp": 30,
       "atk": 6,
       "exp": 10
@@ -168,7 +173,12 @@
       "name": "바포메트",
       "source": "엘리파스 레비 『고등 마술의 교리와 의식』(1856) 삽화",
       "image": "art/baphomet.png",
-      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄 / 상태별(solve·coagula): ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음, imbalance는 둘을 찢어 붙임",
+      "images": {
+        "solve": "art/baphomet-solve.png",
+        "coagula": "art/baphomet-coagula.png",
+        "imbalance": "art/baphomet-imbalance.png"
+      },
       "hp": 120,
       "atk": 12,
       "exp": 0,
@@ -239,6 +249,12 @@
       }
     },
     "_note": "능력치는 진행 테스트용 임시값. 전투 사양이 정해지면 교체."
+  },
+  "sprites": {
+    "nurse": {
+      "image": "art/nurse.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음"
+    }
   },
   "encounterTables": {
     "ward_east": [

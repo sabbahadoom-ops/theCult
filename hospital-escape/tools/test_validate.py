@@ -81,19 +81,21 @@ class ValidatorTest(unittest.TestCase):
         self.assertFalse(run(lever))
 
 
-    def test_missing_monster_image_is_reported(self):
+    def test_missing_images_are_reported(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data'))
             os.makedirs(os.path.join(root, 'maps'))
             os.makedirs(os.path.join(root, 'art'))
             sc = scenario([])
-            sc['monsters'] = {'a': {'name': 'A', 'image': 'art/a.png'}, 'b': {'name': 'B', 'image': 'art/b.png'}}
+            sc['monsters'] = {'a': {'name': 'A', 'image': 'art/a.png', 'images': {'dry': 'art/a-dry.png'}},
+                              'b': {'name': 'B', 'image': 'art/b.png'}}
+            sc['sprites'] = {'nurse': {'image': 'art/a.png'}}
             with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
             with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
             with open(os.path.join(root, 'art', 'a.png'), 'wb') as f: f.write(b'png')
             g = V.Game(root)
             g.static_checks()
-            self.assertEqual(g.errors, ['몬스터 b의 그림 art/b.png이 없음'])
+            self.assertEqual(g.errors, ['몬스터 a(dry)의 그림 art/a-dry.png이 없음', '몬스터 b의 그림 art/b.png이 없음'])
 
 
 if __name__ == '__main__':

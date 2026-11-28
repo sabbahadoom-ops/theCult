@@ -263,10 +263,16 @@ class Game:
                 if L not in fl.anchors: self.errors.append(f'{fid}: 이벤트 {L}의 위치가 맵에 없음')
         s = self.sc['start']; fl = self.floors[s['floor']]
         if fl.cell(s['x'], s['y']) == 'X': self.errors.append('시작 위치가 진입 불가 칸')
+        arts = []
         for mid, m in self.sc.get('monsters', {}).items():
-            img = m.get('image') if isinstance(m, dict) else None
-            if img and not os.path.isfile(os.path.join(self.root, img)):
-                self.errors.append(f'몬스터 {mid}의 그림 {img}이 없음')
+            if not isinstance(m, dict): continue
+            if m.get('image'): arts.append((f'몬스터 {mid}', m['image']))
+            for state, img in (m.get('images') or {}).items(): arts.append((f'몬스터 {mid}({state})', img))
+        for model, sp in self.sc.get('sprites', {}).items():
+            if isinstance(sp, dict) and sp.get('image'): arts.append((f'빌보드 {model}', sp['image']))
+        for who, img in arts:
+            if not os.path.isfile(os.path.join(self.root, img)):
+                self.errors.append(f'{who}의 그림 {img}이 없음')
 
     # ---------------------------------------------------------------- cross reference
     def xref(self):

@@ -255,6 +255,7 @@
       }
     },
     p(e) { return e.def.behavior; },
+    artState(e) { return e.bs.phase; },   // 그림: monsters.<id>.images.solve / coagula / imbalance
     phase(e) { return this.p(e)[e.bs.phase]; },
     left(e) { return this.phase(e).turns - e.bs.t; },
     known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || !!(k && b.rules.cond(k)); },
@@ -346,6 +347,7 @@
   HE.Behaviors.plate = {
     init(b, e) { e.bs = { dry: false, observed: false, bowed: false }; },
     p(e) { return e.def.behavior; },
+    artState(e) { return e.bs.dry ? 'dry' : 'full'; },   // 그림: monsters.<id>.images.dry (full이 없으면 기본 그림)
     known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || !!(k && b.rules.cond(k)); },
     label(b, e) { return this.known(b, e) ? this.p(e)[e.bs.dry ? 'dry' : 'full'].label : null; },
     bowUnlocked(b) {

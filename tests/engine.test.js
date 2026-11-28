@@ -547,3 +547,25 @@ test('플레이 기록: 봇이 끝까지 가면 층별 시간·걸음·전투·�
   assert.ok(pt.summary().length >= 8);
   assert.doesNotThrow(() => JSON.stringify(s));
 });
+
+test('그림 상태(artState)는 고유 규칙의 상태를 따르고, 바뀌는 상태마다 시나리오 그림이 있다', async () => {
+  // 바포메트: SOLVE 3턴 → COAGULA → 의례로 불균형
+  const { game } = newGame(3);
+  game.state.maxHp = game.state.hp = 999;
+  game.rules.setFlag('know_ritual');
+  const states = [];
+  const d = b => { states.push(b.enemies[0].beh.artState(b.enemies[0])); return { type: 'defend' }; };
+  const ritual = b => { states.push(b.enemies[0].beh.artState(b.enemies[0])); return { type: 'ritual' }; };
+  await bossBattle(game, [d, d, d, ritual, d]).catch(() => {});
+  assert.deepEqual(states, ['solve', 'solve', 'solve', 'coagula', 'imbalance']);
+  const bimg = game.world.sc.monsters.baphomet.images;
+  for (const s of new Set(states)) assert.ok(bimg[s], `바포메트 ${s} 그림`);
+  // 갓파: 인사 전 full, 뒤 dry
+  const g2 = newGame(13).game;
+  g2.rules.setFlag('know_kappa_plate');
+  const ks = [];
+  const look = act => b => { ks.push(b.enemies[0].beh.artState(b.enemies[0])); return act; };
+  await kappaBattle(g2, [look({ type: 'bow' }), look({ type: 'attack', target: 0 })]);
+  assert.deepEqual(ks.slice(0, 2), ['full', 'dry']);
+  assert.ok(g2.world.sc.monsters.kappa.images.dry);
+});

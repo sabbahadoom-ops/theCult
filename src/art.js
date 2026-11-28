@@ -246,7 +246,9 @@
   };
 
   HE.Art = {
-    monster(id) {
+    // state: 몬스터 고유 규칙의 상태(behavior.artState). 그 상태의 그림이 있으면 그것을 쓴다.
+    monster(id, state) {
+      if (state && cache[`m:${id}@${state}`]) return cache[`m:${id}@${state}`];
       if (!(('m:' + id) in cache)) cache['m:' + id] = MONSTERS[id] ? MONSTERS[id]() : fallback(id);
       return cache['m:' + id];
     },
@@ -255,28 +257,42 @@
       return cache['s:' + model];
     },
     has: id => !!MONSTERS[id],
-    // 시나리오의 몬스터 그림을 읽어 임시 그림 대신 쓴다. 단일 파일 빌드는 HE_BUNDLE.images에 들어 있다.
+    // 시나리오의 그림을 읽어 임시 그림 대신 쓴다. 단일 파일 빌드는 HE_BUNDLE.images에 들어 있다.
+    //   monsters.<id>.image          기본 정면 그림
+    //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula/imbalance)
+    //   sprites.<model>.image        복도 빌보드 (worldH가 없으면 임시 그림의 키를 따른다)
     // 실패해도 게임은 임시 그림으로 계속된다.
     load(world, base) {
       const bundled = (root.HE_BUNDLE && root.HE_BUNDLE.images) || {};
-      const jobs = Object.entries(world.sc.monsters || {})
-        .filter(([, m]) => m.image)
-        .map(([id, m]) => fromImage(bundled[m.image] || `${base}/${m.image}`)
-          .then(art => { cache['m:' + id] = art; })
-          .catch(e => console.warn(`몬스터 그림 ${m.image}을 읽지 못해 임시 그림을 쓴다: ${e.message}`)));
+      const sc = world.sc;
+      const jobs = [];
+      const add = (key, path, maxH, extra) => jobs.push(
+        fromImage(bundled[path] || `${base}/${path}`, maxH)
+          .then(art => { cache[key] = Object.assign(art, extra); })
+          .catch(e => console.warn(`그림 ${path}을 읽지 못해 임시 그림을 쓴다: ${e.message}`)));
+      for (const [id, m] of Object.entries(sc.monsters || {})) {
+        if (m.image) add('m:' + id, m.image, ART_H);
+        for (const [state, path] of Object.entries(m.images || {})) add(`m:${id}@${state}`, path, ART_H);
+      }
+      for (const [model, sp] of Object.entries(sc.sprites || {})) {
+        if (!sp.image) continue;
+        const proc = this.sprite(model);
+        add('s:' + model, sp.image, SPRITE_H, { worldH: sp.worldH || (proc && proc.worldH) || 0.9 });
+      }
       return Promise.all(jobs);
     },
   };
 
   // 전투 화면에서 가장 크게 그리는 높이(보스 192px)에 맞춰 미리 부드럽게 줄여 둔다.
   // 렌더러는 이 픽셀을 가까운 점으로 뽑으므로, 원본(256px)을 그대로 쓰면 하프톤 무늬가 자글거린다.
-  const ART_H = 192;
-  function fromImage(url) {
+  // 빌보드는 바로 앞 칸에서도 화면 높이 80px 남짓이라 더 작게 둔다.
+  const ART_H = 192, SPRITE_H = 128;
+  function fromImage(url, maxH) {
     return new Promise((resolve, reject) => {
       const img = new root.Image();
       img.onload = () => {
         try {
-          const k = Math.min(1, ART_H / img.naturalHeight);
+          const k = Math.min(1, maxH / img.naturalHeight);
           const w = Math.max(1, Math.round(img.naturalWidth * k));
           const h = Math.max(1, Math.round(img.naturalHeight * k));
           const c = document.createElement('canvas');
