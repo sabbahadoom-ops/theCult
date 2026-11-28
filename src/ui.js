@@ -434,7 +434,7 @@
         <dl class="pt-dl">${shown.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
         <div class="pt-actions">
           <button type="button" class="mini" data-export="copy">기록 복사 (JSON)</button>
-          <button type="button" class="mini" data-export="download">파일로 받기</button>
+          ${root.claude ? '' : '<button type="button" class="mini" data-export="download">파일로 받기</button>'}
         </div>
         <textarea class="pt-json" readonly hidden aria-label="플레이 기록 JSON"></textarea>
         <p class="pt-msg" aria-live="polite"></p>
