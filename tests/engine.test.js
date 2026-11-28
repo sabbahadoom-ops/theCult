@@ -578,9 +578,11 @@ test('대화에 응하는 NPC(approach)는 조사하는 동안 앞으로 다가�
   assert.equal(game.approachAmount('3F', 'f', 0), 0);
   const during = [];
   const say = ui.say.bind(ui);
-  ui.say = async text => { during.push(game.approachAmount('3F', 'f', 0)); return say(text); };
+  const inset = [];
+  ui.say = async text => { during.push(game.approachAmount('3F', 'f', 0)); inset.push(game.approachInset('3F', 'f', 0)); return say(text); };
   await game.perform('examine');
-  assert.ok(during.length > 0 && during.every(k => k === 1), '대화 중에는 앞쪽 경계');
+  assert.ok(during.length > 0 && during.every(k => k === 1), '대화 중에는 다 다가와 있다');
+  assert.ok(inset.every(v => v === 0.6), '앞쪽 경계를 살짝 넘어 0.6칸');
   assert.equal(game.approachAmount('3F', 'f', 1e9), 0, '끝나면 제자리');
   assert.equal(game.approach, null);
   // approach가 없는 오브젝트(표본 병 등)는 움직이지 않는다

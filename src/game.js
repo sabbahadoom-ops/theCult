@@ -6,6 +6,9 @@
   const C = HE.CONFIG;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const APPROACH_MS = 260;   // 조사한 NPC가 다가오고 물러나는 시간
+  // 다가온 NPC를 칸 가운데서 보는 쪽으로 당기는 거리. 0.6이면 앞쪽 경계를 살짝 넘어 와서
+  // 발끝이 화면 높이의 86%, 키가 66% — 메가텐 대화 장면과 비슷한 비율. 사이가 문이면 문 앞(0.47)까지만.
+  const APPROACH_INSET = 0.6, APPROACH_INSET_DOOR = 0.47;
 
   // 세이브 한 칸. localStorage가 막혀 있으면 메모리에 문자열로 보관한다.
   // 읽을 때마다 새 객체를 돌려주므로 불러온 뒤 상태를 바꿔도 저장본은 그대로다.
@@ -49,7 +52,7 @@
       this.inBattle = null;
       this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만)
       this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
-      this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt } (화면 연출용)
+      this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt, door } (화면 연출용)
     }
 
     // ---------------------------------------------------------------- 상태
@@ -349,7 +352,7 @@
           this.pt('examine', st.floor);
           if (!(o.ev.object || {}).approach) return this.runEvent(st.floor, o.letter);
           // 대화에 응하는 NPC: 이벤트가 도는 동안 앞으로 다가왔다가 끝나면 물러난다
-          const a = this.approach = { floor: st.floor, letter: o.letter, t0: now(), endAt: 0 };
+          const a = this.approach = { floor: st.floor, letter: o.letter, t0: now(), endAt: 0, door: ch !== '.' };
           try { return await this.runEvent(st.floor, o.letter); } finally { if (this.approach === a) a.endAt = now(); }
         }
       }
@@ -370,6 +373,12 @@
       const back = ms ? Math.min(1, Math.max(0, t - a.endAt) / ms) : 1;
       if (back >= 1) { this.approach = null; return 0; }
       return k0 * (1 - ease(back));
+    }
+
+    // 렌더러용: 빌보드를 칸 가운데서 보는 쪽으로 당길 거리 (칸 단위)
+    approachInset(fid, letter, t) {
+      const k = this.approachAmount(fid, letter, t);
+      return k && k * (this.approach && this.approach.door ? APPROACH_INSET_DOOR : APPROACH_INSET);
     }
 
     // 연출이 움직이는 중인가 (main.js가 이때는 매 프레임 그린다)
