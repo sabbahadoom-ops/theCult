@@ -1,5 +1,6 @@
-// 임시 그림: 몬스터 정면 그림과 빌보드(간호사, 표본 병).
-// 판화 느낌으로 종이색 면 + 먹선 + 빗금. 퍼블릭 도메인 판화를 구하면 같은 id로 교체한다.
+// 몬스터 정면 그림과 빌보드(간호사, 표본 병).
+// 시나리오 몬스터에 image(PNG, 배경 투명)가 있으면 HE.Art.load가 그 그림으로 바꾼다.
+// 그 전이나 그림을 못 읽으면 아래의 임시 그림(종이색 면 + 먹선 + 빗금)을 쓴다.
 (function (root) {
   'use strict';
   const HE = root.HE;
@@ -254,7 +255,43 @@
       return cache['s:' + model];
     },
     has: id => !!MONSTERS[id],
+    // 시나리오의 몬스터 그림을 읽어 임시 그림 대신 쓴다. 단일 파일 빌드는 HE_BUNDLE.images에 들어 있다.
+    // 실패해도 게임은 임시 그림으로 계속된다.
+    load(world, base) {
+      const bundled = (root.HE_BUNDLE && root.HE_BUNDLE.images) || {};
+      const jobs = Object.entries(world.sc.monsters || {})
+        .filter(([, m]) => m.image)
+        .map(([id, m]) => fromImage(bundled[m.image] || `${base}/${m.image}`)
+          .then(art => { cache['m:' + id] = art; })
+          .catch(e => console.warn(`몬스터 그림 ${m.image}을 읽지 못해 임시 그림을 쓴다: ${e.message}`)));
+      return Promise.all(jobs);
+    },
   };
+
+  // 전투 화면에서 가장 크게 그리는 높이(보스 192px)에 맞춰 미리 부드럽게 줄여 둔다.
+  // 렌더러는 이 픽셀을 가까운 점으로 뽑으므로, 원본(256px)을 그대로 쓰면 하프톤 무늬가 자글거린다.
+  const ART_H = 192;
+  function fromImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new root.Image();
+      img.onload = () => {
+        try {
+          const k = Math.min(1, ART_H / img.naturalHeight);
+          const w = Math.max(1, Math.round(img.naturalWidth * k));
+          const h = Math.max(1, Math.round(img.naturalHeight * k));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const g = c.getContext('2d');
+          g.imageSmoothingEnabled = true;
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(img, 0, 0, w, h);
+          resolve({ w, h, data: g.getImageData(0, 0, w, h).data, canvas: c, image: true });
+        } catch (e) { reject(e); }   // file://로 열면 캔버스가 오염돼 읽을 수 없다
+      };
+      img.onerror = () => reject(new Error('파일을 불러오지 못했다'));
+      img.src = url;
+    });
+  }
 
   function fallback(id) {
     return make(160, 200, g => {

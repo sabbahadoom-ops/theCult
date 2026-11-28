@@ -29,6 +29,8 @@
       ui.fatal(`시나리오(${base})를 읽지 못했다: ${e.message}\n파일을 직접 열었다면 저장소 폴더에서 "python3 -m http.server"를 실행한 뒤 http://localhost:8000 으로 접속하세요.`);
       return;
     }
+    // 몬스터 그림은 기다리지 않는다 (읽는 동안은 임시 그림, 첫 전투 전에 끝난다)
+    const artReady = HE.Art && HE.Art.load ? HE.Art.load(world, base) : Promise.resolve();
     const options = loadOptions();
     // 테스트 링크용: ?enc=0 / 0.5 / 1 / 2 가 설정보다 우선한다 (저장하지 않음).
     // claude.ai 링크에는 주소의 ?값이 전달되지 않으므로 #enc-0 / #enc-half / #enc-1 / #enc-2 도 받는다.
@@ -60,7 +62,7 @@
     // 탭을 떠나 있는 동안은 플레이 시간에 넣지 않는다
     doc.addEventListener('visibilitychange', () => (doc.hidden ? playtest.pause() : playtest.resume()));
     HE.bindInput(ui, game, doc);
-    root.__he = { game, renderer, ui, audio, world };
+    root.__he = { game, renderer, ui, audio, world, artReady };
 
     let lastFrame = -1e9;
     const loop = t => {

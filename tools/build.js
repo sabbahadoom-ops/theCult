@@ -14,7 +14,16 @@ const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const sc = JSON.parse(read(`${scenario}/data/scenario.json`));
 const maps = {};
 for (const f of Object.values(sc.floors)) maps[f.map] = read(`${scenario}/${f.map}`);
-const bundle = `window.HE_BUNDLE = ${JSON.stringify({ scenario: sc, maps }).replace(/</g, '\\u003c')};`;
+// 몬스터 그림은 data URI로 넣는다 (서버 없이 열어도, Artifact에서도 보이게)
+const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+const images = {};
+for (const m of Object.values(sc.monsters || {})) {
+  if (!m.image || images[m.image]) continue;
+  const mime = MIME[path.extname(m.image).toLowerCase()];
+  if (!mime) throw new Error(`몬스터 그림 형식을 모른다: ${m.image}`);
+  images[m.image] = `data:${mime};base64,` + fs.readFileSync(path.join(ROOT, scenario, m.image)).toString('base64');
+}
+const bundle = `window.HE_BUNDLE = ${JSON.stringify({ scenario: sc, maps, images }).replace(/</g, '\\u003c')};`;
 
 let html = read('index.html');
 html = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`);

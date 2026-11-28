@@ -188,6 +188,10 @@ async function main() {
   const pt = await page.evaluate(() => { const s = window.__he.game.playtest.snapshot(); return { floors: Object.keys(s.floors), battles: s.totals.battles, bow: s.commands.bow || 0, clues: s.clues.length, ending: s.ending && s.ending.id }; });
   console.log('플레이 기록:', JSON.stringify(pt));
   if (!/플레이 시간/.test(card) || pt.floors.length !== 4 || pt.ending !== 'escape') { console.error('플레이 기록이 비었다'); process.exit(1); }
+  // 시나리오에 image가 있는 몬스터는 PNG 그림으로 바뀌어 있어야 한다 (임시 그림 그대로면 실패)
+  const art = await page.evaluate(() => Object.entries(window.__he.world.sc.monsters).filter(([, m]) => m.image).map(([id]) => [id, !!window.HE.Art.monster(id).image]));
+  console.log('몬스터 그림:', art.map(([id, ok]) => `${id} ${ok ? 'PNG' : '임시'}`).join(', '));
+  if (!art.length || art.some(([, ok]) => !ok)) { console.error('몬스터 그림을 읽지 못했다'); process.exit(1); }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

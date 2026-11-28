@@ -70,6 +70,7 @@ class Game:
             with open(os.path.join(root, fdef['map']), encoding='utf-8') as f:
                 lines = f.read().splitlines()
             self.floors[fid] = Floor(fid, lines, fdef)
+        self.root = root
         self.errors = []
 
     # ---------------------------------------------------------------- conditions / commands
@@ -262,6 +263,10 @@ class Game:
                 if L not in fl.anchors: self.errors.append(f'{fid}: 이벤트 {L}의 위치가 맵에 없음')
         s = self.sc['start']; fl = self.floors[s['floor']]
         if fl.cell(s['x'], s['y']) == 'X': self.errors.append('시작 위치가 진입 불가 칸')
+        for mid, m in self.sc.get('monsters', {}).items():
+            img = m.get('image') if isinstance(m, dict) else None
+            if img and not os.path.isfile(os.path.join(self.root, img)):
+                self.errors.append(f'몬스터 {mid}의 그림 {img}이 없음')
 
     # ---------------------------------------------------------------- cross reference
     def xref(self):

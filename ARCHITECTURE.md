@@ -23,7 +23,7 @@ src/
   playtest.js   플레이 테스트 기록 (세이브와 별도로 누적, JSON 내보내기)
   ── 여기까지 논리 계층 (Node 테스트에서 그대로 사용) ──
   textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키)
-  art.js        임시 그림: 몬스터 정면 그림, 빌보드(간호사·표본 병)
+  art.js        몬스터 정면 그림(시나리오 PNG를 읽고, 없으면 임시 그림), 빌보드(간호사·표본 병)
   scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
   automap.js    자동 지도
@@ -102,6 +102,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - `monsters.<id>.charge`: `{ every, mult, text, releaseText }` — every턴마다 힘을 모으고 다음 턴에 mult배 공격.
 - `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파)와 `solveCoagula`(바포메트) (시나리오 README의 해당 절).
 - `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
+- `monsters.<id>.image`, `imageCredit`: 정면 그림(시나리오 폴더 기준 경로의 배경 투명 PNG)과 출처. 부팅 때 `HE.Art.load`가 기다리지 않고 읽어서 보스 크기(192px 높이)로 미리 부드럽게 줄여 둔다 (렌더러가 가까운 점으로 뽑아서 원본 크기로 두면 하프톤이 자글거린다). 읽기 전이나 실패하면 `art.js` 임시 그림. 단일 파일 빌드는 그림을 data URI로 `HE_BUNDLE.images`에 넣는다. 검증기는 파일이 있는지 본다.
 - 이벤트 명령 `take`, `clearFlag`, `journal`.
 - `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
 - `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
@@ -137,7 +138,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 플레이어의 현재 위치를 따라간다. 갔다가 돌아올 수 있는 범위(현재 위치와 서로 오갈 수 있는 칸)의 갈래 없는 이벤트는 바로 적용하고, 일방통행 너머·선택지·순간이동은 갈래로 나눈다.
 - 전투는 이긴다고 가정한다. 아이템 개수는 9개까지만 센다 (반복 이벤트로 상태가 끝없이 늘어나지 않게).
 - 찾은 경로는 실제로 가능한 플레이 순서다. 반대로 "도달 불가"는 탐색 순서 탓에 드물게 틀릴 수 있다 (안전한 쪽으로 틀린다).
-- `tools/test_validate.py`: 작은 가짜 시나리오로 검증기 자체를 검사한다 (배타적 선택, 순차 실행, take).
+- `tools/test_validate.py`: 작은 가짜 시나리오로 검증기 자체를 검사한다 (배타적 선택, 순차 실행, take, 몬스터 그림 파일).
 - 검증기와 봇은 "클리어할 수 있는가"만 확인한다. "처음 하는 사람이 클리어할 수 있는가"는 사람이 해 봐야 안다.
 
 ## 테스트
@@ -155,4 +156,4 @@ npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 +
 
 1. `hospital-escape/`와 같은 구조의 폴더를 만든다 (`data/scenario.json`, `maps/*.txt`).
 2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름`.
-3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 `art.js`에 추가한다. 그림이 없으면 대체 그림으로 그린다.
+3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.
