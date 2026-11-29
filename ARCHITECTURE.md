@@ -102,7 +102,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - `intro`: 새 게임을 시작할 때 보여 줄 문구 배열.
 - `monsters.<id>.charge`: `{ every, mult, text, releaseText }` — every턴마다 힘을 모으고 다음 턴에 mult배 공격.
-- `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파)와 `solveCoagula`(바포메트) (시나리오 README의 해당 절).
+- `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파), `solveCoagula`(바포메트), `neck`(로쿠로쿠비), `unmourned`(온모라키), `guard`(경비원) (시나리오 README의 해당 절).
 - `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
 - `monsters.<id>.image`, `imageCredit`: 정면 그림(시나리오 폴더 기준 경로의 배경 투명 PNG)과 출처. 부팅 때 `HE.Art.load`가 기다리지 않고 읽어서 보스 크기(192px 높이)로 미리 부드럽게 줄여 둔다 (렌더러가 가까운 점으로 뽑아서 원본 크기로 두면 하프톤이 자글거린다). 읽기 전이나 실패하면 `art.js` 임시 그림. 단일 파일 빌드는 그림을 data URI로 `HE_BUNDLE.images`에 넣는다. 검증기는 파일이 있는지 본다.
 - `monsters.<id>.images.<상태>`: 고유 규칙의 상태별 그림. 규칙이 `artState(e)`로 상태 이름을 알려 주고(`plate`: `full`/`dry`, `solveCoagula`: `solve`/`coagula`/`imbalance`), 렌더러는 `HE.Art.monster(id, 상태)`로 그림을 고른다. 그림이 바뀌면 `SWAP_MS`(450ms) 동안 위상이 다른 BAYER 문턱으로 두 그림의 점을 나눠 찍어 섞는다. 값이 배열이면(`flicker`) 그 그림들의 섞는 비율을 시간에 따라 출렁이게 하고 이따금 옆으로 3px 튄다 (바포메트 불균형).
@@ -118,14 +118,16 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 ## 몬스터 고유 규칙 (`HE.Behaviors`)
 
 규칙 하나가 구현할 수 있는 것 (전부 선택):
-`init`(전투 시작), `label`(이름 옆 상태 표시), `commands`(이번 턴에 더할 명령), `observe`(관찰 결과), `onHit`(공격받을 때 피해 바꾸기·흡수), `actions`(더한 명령의 실행), `act`(적 차례).
+`init`(전투 시작), `label`(이름 옆 상태 표시), `tip`(공략 팝업 문구), `artState`(상태별 그림), `commands`(이번 턴에 더할 명령), `observe`(관찰 결과), `onHit`(공격받을 때 피해 바꾸기·흡수), `actions`(더한 명령의 실행), `act`(적 차례), `ambush`(첫 명령 전에 먼저 행동), `noFlee`(true면 도주 불가).
 
-두 규칙(`plate`, `solveCoagula`)을 만들어 보니 겹치는 것은 이 정도다.
-- 상태를 단서 플래그(`knowStates`) 또는 관찰로 알게 되면 이름 옆에 상태를 보여 준다.
-- 단서 플래그나 아이템, 또는 관찰로 새 명령이 열린다.
+다섯 규칙에서 겹치는 것:
+- 상태를 단서 플래그(`knowStates`), 관찰, 또는 이전 전투의 관찰(`state.known`)로 알게 되면 이름 옆에 상태를 보여 주고 공략 팝업을 띄운다 → 새 규칙 셋은 공통 도우미 `knownBy`·`learnAll`을 쓴다.
+- 단서 플래그나 아이템으로 새 명령이 열린다 (`requires` 조건, 검증기 교차 참조에 잡히도록 조건 형식으로 쓴다).
+- 싸우지 않고 물러나게 하는 명령(향, 암호)은 공통 도우미 `sendAway`: 체력 0 + `pacified`, 경험치 `expMult`(기본 절반).
 - 관찰 내용이 단서 기록에 남는다.
+- 플레이어 쪽 일시 상태는 `Battle.blind`(손전등) 하나. 다음 차례가 끝나면 사라진다.
 
-범용 전투 스크립트 언어는 만들지 않았다. 세 번째 규칙을 만들 때 위 셋을 공통 도우미로 뺄지 판단한다.
+범용 전투 스크립트 언어는 만들지 않았다. 규칙은 JS 객체, 수치와 문구는 데이터.
 
 ## 플레이 테스트 기록 (`playtest.js`)
 

@@ -631,3 +631,86 @@ test('단서가 있으면 전투 시작·상태 변화 때 공략 팝업, 없으
   assert.match(g3.ui.tips[0], /인사하면/);
   assert.match(g3.ui.tips[1], /말랐다/);
 });
+
+test('로쿠로쿠비: 도망칠 수 없고, 목이 늘어난 동안 몸통을 치면 피해 2배·목이 되돌아와 내리꽂기 취소', async () => {
+  const { game, ui } = newGame(21);
+  game.state.maxHp = game.state.hp = 999;
+  game.state.atk = 4;
+  const seen = [];
+  const peek = act => b => { const e = b.enemies[0]; seen.push({ stretched: e.bs.stretched, flee: b.canFlee(), hp: e.hp, cmds: b.commands().map(c => c.type + (c.disabled ? '×' : '')) }); return act; };
+  const def = { type: 'defend' }, atk = { type: 'attack', target: 0 };
+  // 1·2턴 방어(로쿠로쿠비 공격 2번) → 3턴 차례에 목을 늘임 → 4턴에 공격하면 몸통 2배
+  await kappaBattle(game, [peek(def), peek(def), peek(def), peek(atk), peek(def), peek(def), peek(def)], ['rokurokubi']);
+  assert.equal(seen[0].flee, false, '도주 불가');
+  assert.ok(seen[0].cmds.includes('flee×'));
+  assert.ok(ui.lines.some(l => l.includes('도망칠 수 없다')), '시작할 때 이유를 알려 준다');
+  assert.equal(seen[3].stretched, true, '세 번째 차례에 목을 늘였다');
+  assert.ok(ui.lines.some(l => l.includes('고무줄처럼 되돌아왔다')), '몸통을 치면 목이 되돌아온다');
+  assert.equal(seen[4].stretched, false);
+  assert.ok(ui.lines.some(l => l.includes('휘청')), '되돌아온 다음 차례는 쉰다');
+  assert.ok(!ui.lines.some(l => l.includes('내리꽂힌다')), '내리꽂기는 취소');
+});
+
+test('로쿠로쿠비: 늘어난 목을 그냥 두면 다음 차례에 내리꽂는다 (방어하면 반)', async () => {
+  const { game, ui } = newGame(22);
+  game.state.maxHp = game.state.hp = 999;
+  const def = () => ({ type: 'defend' });
+  let n = 0;
+  game.ui.battleCommand = async b => { if (++n > 5) b.enemies[0].hp = 0; return { type: 'defend' }; };
+  await game.battle(['rokurokubi'], false);
+  assert.ok(ui.lines.some(l => l.includes('내리꽂힌다') && l.includes('(방어)')));
+});
+
+test('온모라키: 첫 명령 전에 먼저 덮치고, 선향이 있으면 향을 피워 싸우지 않고 보낸다 (경험치 절반)', async () => {
+  const { game, ui } = newGame(23);
+  const hp0 = game.state.hp;
+  let hpAtFirstCommand;
+  game.ui.battleCommand = async b => { hpAtFirstCommand = game.state.hp; b.enemies.forEach(e => e.hp = 0); return { type: 'defend' }; };
+  await game.battle(['onmoraki', 'onmoraki'], false);
+  assert.ok(hpAtFirstCommand < hp0, '두 마리 모두 먼저 덮쳤다');
+  assert.equal(ui.lines.filter(l => l.includes('먼저 날아든다')).length, 2);
+  // 선향
+  const g2 = newGame(24).game;
+  g2.rules.give('incense', 3);
+  const exp0 = g2.state.exp;
+  let cmds;
+  g2.ui.battleCommand = async b => { cmds = b.commands().map(c => c.type); return { type: 'pacify' }; };
+  const r = await g2.battle(['onmoraki', 'onmoraki'], false);
+  assert.ok(cmds.includes('pacify'));
+  assert.equal(r, 'win');
+  assert.equal(g2.rules.count('incense'), 2, '향 하나로 둘 다');
+  assert.equal(g2.state.exp - exp0, 8, '경험치 절반 (8+8)/2');
+});
+
+test('경비원: 손전등을 비춘 다음 차례는 공격이 빗나가기 쉽고, 암호를 알면 비켜 준다', async () => {
+  const { game, ui } = newGame(25);
+  game.state.maxHp = game.state.hp = 999;
+  let blindSeen = false;
+  let n = 0;
+  game.ui.battleCommand = async b => { if (b.blind) blindSeen = true; if (++n > 8) b.enemies[0].hp = 0; return n <= 3 ? { type: 'defend' } : { type: 'attack', target: 0 }; };
+  await game.battle(['guard'], false);
+  assert.ok(ui.lines.some(l => l.includes('손전등을 얼굴에')), '세 번째 차례에 손전등');
+  assert.ok(blindSeen, '그다음 차례에 눈이 부심');
+  // 암호
+  const g2 = newGame(26).game;
+  let cmds0;
+  g2.ui.battleCommand = async b => { cmds0 = cmds0 || b.commands().map(c => c.type); return { type: 'code' }; };
+  g2.rules.setFlag('know_guard_code');
+  const exp0 = g2.state.exp;
+  const r = await g2.battle(['guard'], false);
+  assert.ok(cmds0.includes('code'));
+  assert.equal(r, 'win');
+  assert.equal(g2.state.exp - exp0, 5);
+});
+
+test('단서 위치: 3F 격리병실 기록지·2F 사물함 선향·2F 메모 암호', async () => {
+  const { game } = newGame();
+  const R = game.rules;
+  await game.runEvent('3F', 'l');
+  assert.ok(R.hasFlag('know_rokurokubi'));
+  await game.runEvent('2F', 'j');
+  assert.equal(R.count('incense'), 3);
+  assert.ok(R.hasFlag('know_onmoraki'));
+  await game.runEvent('2F', 'k');
+  assert.ok(R.hasFlag('know_guard_code'));
+});

@@ -69,7 +69,7 @@
     }
 
     alive() { return this.enemies.filter(e => e.hp > 0); }
-    canFlee() { return !this.boss; }
+    canFlee() { return !this.boss && !this.alive().some(e => e.beh && e.beh.noFlee); }
 
     // 이번 턴에 고를 수 있는 명령. 고유 규칙이 명령을 더할 수 있다 (의례, 봉인 등).
     commands() {
@@ -113,6 +113,15 @@
       for (const t of this.introLines) await this.log(t, 'warn');
       const tipped = new Set();
       for (const e of this.enemies) if (!tipped.has(e.id)) { tipped.add(e.id); this.tip(e); }
+      // 먼저 덮치는 몬스터 (온모라키)
+      for (const e of this.alive()) {
+        if (!e.beh || !e.beh.ambush) continue;
+        await e.beh.ambush(this, e);
+        if (this.state.hp <= 0 && !(await this.tryRevive())) {
+          await this.log('당신은 쓰러졌다…', 'bad');
+          return this.finish('lose');
+        }
+      }
       for (;;) {
         this.turn++;
         this.defending = false;
@@ -142,9 +151,12 @@
     async playerAct(cmd) {
       const st = this.state;
       this.game.pt && this.game.pt('command', cmd.type);
+      const blind = this.blind;   // 손전등에 눈이 부신 상태는 이번 차례까지만
+      this.blind = null;
       if (cmd.type === 'attack') {
         const e = this.enemies[cmd.target] && this.enemies[cmd.target].hp > 0 ? this.enemies[cmd.target] : this.alive()[0];
         if (!e) return null;
+        if (blind && this.rng() < blind.miss) { await this.log(blind.text); return null; }
         let dmg = Math.max(1, st.atk + this.rng.int(-2, 2));
         const crit = this.rng() < 0.1;
         if (crit) dmg = Math.round(dmg * 1.5);
@@ -226,7 +238,7 @@
     }
 
     async victory() {
-      const exp = this.enemies.reduce((s, e) => s + (e.def.exp || 0), 0);
+      const exp = Math.round(this.enemies.reduce((s, e) => s + (e.def.exp || 0) * (e.expMult != null ? e.expMult : 1), 0));
       await this.log(exp > 0 ? `전투에서 살아남았다. 경험치 ${exp}.` : '전투에서 살아남았다.');
       for (const m of HE.gainExp(this.state, exp)) await this.log(m, 'good');
     }
@@ -413,6 +425,143 @@
     },
   };
 
+  // 공통: 알아낸 규칙(단서·관찰·이전 전투) / 상태 표시 / 공략 팝업 / 관찰 기록
+  function knownBy(b, e) { const k = e.def.behavior.knowStates; return e.bs.observed || b.rules.knowsMonster(e.id) || !!(k && b.rules.cond(k)); }
+  function learnAll(b, self) { for (const x of b.alive()) if (x.beh === self) { x.bs.observed = true; b.rules.learnMonster(x.id); } }
+  function sendAway(b, self, def) {   // 싸우지 않고 물러나게 한다 (향, 암호)
+    return (async () => {
+      const targets = b.alive().filter(x => x.beh === self);
+      for (const x of targets) {
+        x.hp = 0; x.pacified = true; x.expMult = def.expMult != null ? def.expMult : 0.5;
+        b.fx('kill', b.enemies.indexOf(x));
+        await b.log(def.passText.replace('{name}', x.name), 'good');
+      }
+    })();
+  }
+
+  // 목 (로쿠로쿠비): 목이 길게 늘어나 따라붙으므로 도망칠 수 없다.
+  //   every번째 차례마다 목을 늘이고(예고), 다음 차례에 머리 위에서 내리꽂는다.
+  //   늘어난 동안 몸통은 무방비 — 그때 치면 피해가 커지고 목이 되돌아와 내리꽂기가 취소된다 (되돌아온 다음 차례는 휘청).
+  HE.Behaviors.neck = {
+    noFlee: true,
+    init(b, e, p) { e.bs = { n: 0, stretched: false, snapped: false, observed: false }; if (p.noFleeText && !b.introLines.includes(p.noFleeText)) b.introLines.push(p.noFleeText); },
+    p(e) { return e.def.behavior; },
+    st(e) { return this.p(e)[e.bs.stretched ? 'stretched' : 'coiled']; },
+    artState(e) { return e.bs.stretched ? 'stretched' : 'coiled'; },
+    known(b, e) { return knownBy(b, e); },
+    label(b, e) { return this.known(b, e) ? this.st(e).label : null; },
+    tip(b, e) { const t = this.known(b, e) && this.st(e).tip; return t ? b.rules.sceneValue(t) : null; },
+    observe(b, e) {
+      learnAll(b, this);
+      b.tip(e);
+      const p = this.p(e);
+      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.coiled.observe}\n${p.stretched.observe}` });
+      return this.st(e).observe;
+    },
+    onHit(b, e, dmg) {
+      if (!e.bs.stretched) return { dmg };
+      const p = this.p(e);
+      e.bs.stretched = false; e.bs.snapped = true; e.bs.n = 0;
+      return { dmg: Math.round(dmg * (p.stretched.damageMult || 2)), text: p.snapText };
+    },
+    async act(b, e) {
+      const p = this.p(e), s = e.bs;
+      const atk = e.def.atk + b.rng.int(-1, 2);
+      if (s.snapped) { s.snapped = false; await b.log(p.recoverText.replace('{name}', e.name)); return; }
+      if (s.stretched) {
+        s.stretched = false; s.n = 0;
+        await b.hurtPlayer(e, atk * (p.lungeMult || 1.6), p.lungeText.replace('{name}', e.name));
+        return;
+      }
+      if (++s.n >= (p.every || 3)) {
+        s.stretched = true;
+        await b.log(p.stretchText.replace('{name}', e.name), 'warn');
+        b.tip(e);
+        return;
+      }
+      if (b.rng() < 0.08) await b.log(`${e.name}의 공격은 빗나갔다.`);
+      else await b.hurtPlayer(e, atk);
+    },
+  };
+
+  // 공양받지 못한 넋 (온모라키): 언제나 먼저 덮친다. 선향을 피우면 연기를 따라 사라진다.
+  HE.Behaviors.unmourned = {
+    init(b, e) { e.bs = { observed: false }; },
+    p(e) { return e.def.behavior; },
+    known(b, e) { return knownBy(b, e); },
+    label(b, e) { return this.known(b, e) ? this.p(e).normal.label : null; },
+    tip(b, e) { const t = this.known(b, e) && this.p(e).normal.tip; return t ? b.rules.sceneValue(t) : null; },
+    async ambush(b, e) {
+      const p = this.p(e);
+      await b.hurtPlayer(e, (e.def.atk + b.rng.int(-1, 1)) * (p.ambushMult || 1), p.ambushText.replace('{name}', e.name));
+    },
+    commands(b, e) {
+      const pc = this.p(e).pacify;
+      return pc && b.rules.cond(pc.requires) ? [{ type: 'pacify', label: pc.label }] : [];
+    },
+    observe(b, e) {
+      learnAll(b, this);
+      b.tip(e);
+      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
+      return this.p(e).normal.observe;
+    },
+    actions: {
+      async pacify(b, e) {
+        const self = HE.Behaviors.unmourned, pc = self.p(e).pacify;
+        if (pc.consume) b.rules.take(pc.consume, 1);
+        await b.log(pc.text);
+        await sendAway(b, self, pc);
+        return null;
+      },
+    },
+  };
+
+  // 조직 경비원: every번째 차례마다 손전등을 비춘다 — 그다음 차례는 눈이 부셔 공격이 빗나가기 쉽고,
+  //   경비원은 그 틈에 경봉을 세게 내리친다 (방어하면 반). 경비 교대 암호를 알면(단서) 길을 비켜 받을 수 있다.
+  HE.Behaviors.guard = {
+    init(b, e) { e.bs = { n: 0, observed: false }; },
+    p(e) { return e.def.behavior; },
+    known(b, e) { return knownBy(b, e); },
+    label(b, e) { return this.known(b, e) ? this.p(e).normal.label : null; },
+    tip(b, e) { const t = this.known(b, e) && this.p(e).normal.tip; return t ? b.rules.sceneValue(t) : null; },
+    commands(b, e) {
+      const c = this.p(e).code;
+      return c && b.rules.cond(c.requires) ? [{ type: 'code', label: c.label }] : [];
+    },
+    observe(b, e) {
+      learnAll(b, this);
+      b.tip(e);
+      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
+      return this.p(e).normal.observe;
+    },
+    async act(b, e) {
+      const p = this.p(e), s = e.bs;
+      const atk = e.def.atk + b.rng.int(-1, 2);
+      if (s.flashed) {   // 눈이 부신 틈을 노린 일격
+        s.flashed = false;
+        await b.hurtPlayer(e, atk * (p.strikeMult || 1.8), p.strikeText.replace('{name}', e.name));
+        return;
+      }
+      if (++s.n % (p.every || 3) === 0) {
+        s.flashed = true;
+        b.blind = { miss: p.blindMiss || 0.5, text: p.missText };
+        await b.log(p.flashText.replace('{name}', e.name), 'warn');
+        b.tip(e);
+        return;
+      }
+      if (b.rng() < 0.08) await b.log(`${e.name}의 공격은 빗나갔다.`);
+      else await b.hurtPlayer(e, atk);
+    },
+    actions: {
+      async code(b, e) {
+        const self = HE.Behaviors.guard, c = self.p(e).code;
+        await b.log(c.text);
+        await sendAway(b, self, c);
+        return null;
+      },
+    },
+  };
+
   // 자동 전투 (테스트·헤드리스용). blind면 고유 규칙을 모르는 사람처럼 공격만 한다.
   HE.autoBattleCommand = function (battle, opts = {}) {
     const st = battle.state;
@@ -424,6 +573,8 @@
     const alive = battle.alive();
     const boss = alive.find(e => e.beh && e.bs && e.bs.phase);
     if (!opts.blind && has('seal')) return { type: 'seal' };
+    if (!opts.blind && has('pacify')) return { type: 'pacify' };
+    if (!opts.blind && has('code')) return { type: 'code' };
     // 접시 몹: 인사가 열려 있으면 인사, 아직 모르면 한 번 관찰 (blind면 그냥 공격)
     const plate = alive.find(e => e.beh === HE.Behaviors.plate && !e.bs.dry);
     if (plate && !opts.blind && st.hp >= st.maxHp * 0.4) {

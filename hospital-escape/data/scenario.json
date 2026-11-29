@@ -103,6 +103,11 @@
       "kind": "heal",
       "heal": "full",
       "revive": true
+    },
+    "incense": {
+      "name": "선향",
+      "kind": "key",
+      "desc": "가는 향 묶음. 온모라키 앞에서 피우면 넋을 달랠 수 있다."
     }
   },
   "monsters": {
@@ -151,7 +156,31 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬고 후광을 지움",
       "hp": 26,
       "atk": 5,
-      "exp": 8
+      "exp": 8,
+      "behavior": {
+        "type": "neck",
+        "every": 3,
+        "noFleeText": "목이 길게 늘어나 퇴로를 감는다. 도망칠 수 없다.",
+        "stretchText": "{name}의 목이 스르르 늘어나 천장 어둠 속으로 사라진다…",
+        "lungeMult": 1.6,
+        "lungeText": "늘어난 목이 머리 위에서 내리꽂힌다!",
+        "snapText": "늘어진 몸통을 치자 목이 고무줄처럼 되돌아왔다!",
+        "recoverText": "{name}가 되돌아온 머리를 가누지 못하고 휘청인다.",
+        "coiled": {
+          "label": "목: 감김",
+          "observe": "기모노 속 몸통은 거의 움직이지 않는다. 움직이는 건 목뿐이다. 목이 늘어나면… 몸은 비어 있는 게 아닐까?",
+          "tip": "목이 늘어나면 몸통이 무방비다 — 그때 몸을 치면 피해 2배, 목이 되돌아온다."
+        },
+        "stretched": {
+          "label": "목: 늘어남",
+          "damageMult": 2,
+          "observe": "목이 천장까지 늘어나 있다. 남은 몸통은 잠든 듯 늘어져 있다.",
+          "tip": "지금 몸통이 무방비다. 공격하면 피해 2배에 내리꽂기를 막는다."
+        },
+        "knowStates": {
+          "flag": "know_rokurokubi"
+        }
+      }
     },
     "onmoraki": {
       "name": "온모라키",
@@ -160,7 +189,36 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
       "hp": 22,
       "atk": 6,
-      "exp": 8
+      "exp": 8,
+      "behavior": {
+        "type": "unmourned",
+        "ambushText": "{name}가 울음소리와 함께 먼저 날아든다!",
+        "ambushMult": 0.6,
+        "pacify": {
+          "requires": {
+            "item": "incense"
+          },
+          "consume": "incense",
+          "label": "향을 피운다",
+          "text": "선향에 불을 붙였다. 가는 연기가 천장으로 피어오른다.",
+          "passText": "{name}가 연기를 따라 맴돌다 조용히 사라졌다.",
+          "expMult": 0.5
+        },
+        "normal": {
+          "label": "넋",
+          "observe": "울음소리가 사람 목소리처럼 들린다. 공양받지 못한 죽은 이의 기운이 새가 된 것이라고 들은 적이 있다.",
+          "tip": {
+            "if": {
+              "item": "incense"
+            },
+            "then": "선향을 피우면 넋이 연기를 따라 사라진다.",
+            "else": "공양받지 못한 넋이다. 향이 있으면 달랠 수 있다."
+          }
+        },
+        "knowStates": {
+          "flag": "know_onmoraki"
+        }
+      }
     },
     "guard": {
       "name": "조직 경비원",
@@ -169,7 +227,39 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
       "hp": 30,
       "atk": 6,
-      "exp": 10
+      "exp": 10,
+      "behavior": {
+        "type": "guard",
+        "every": 3,
+        "blindMiss": 0.75,
+        "flashText": "{name}가 손전등을 얼굴에 들이댄다! 눈앞이 하얘진다.",
+        "missText": "눈이 부셔 헛손질했다.",
+        "strikeMult": 2.0,
+        "strikeText": "눈이 부신 틈에 {name}의 경봉이 날아든다!",
+        "code": {
+          "requires": {
+            "flag": "know_guard_code"
+          },
+          "label": "암호를 댄다",
+          "text": "\"…남은 별은 셋.\"",
+          "passText": "{name}가 멈칫하더니 손전등을 내리고 길을 비켜 준다.",
+          "expMult": 0.5
+        },
+        "normal": {
+          "label": "손전등",
+          "observe": "손전등을 쥔 손에 힘이 들어가 있다. 빛을 정면으로 받으면 앞이 안 보이는 사이 경봉이 날아올 것이다. 허리춤 무전기에서 교대 암호를 묻는 소리가 새어 나온다.",
+          "tip": {
+            "if": {
+              "flag": "know_guard_code"
+            },
+            "then": "경비 교대 암호를 대면 길을 비켜 준다.",
+            "else": "손전등을 비추면 다음 차례에 경봉이 세게 날아온다 — 그때는 방어를."
+          }
+        },
+        "knowStates": {
+          "flag": "know_guard_code"
+        }
+      }
     },
     "baphomet": {
       "name": "바포메트",
@@ -358,7 +448,19 @@
       "scope": "global",
       "desc": "피험체 07(갓파)의 접시 규칙을 앎 (전투에서 인사 명령, 상태 표시)"
     },
-    "_selfStates": "상자 opened, 침대 found, 간호사 talked, 고정 전투 done — 이벤트마다 따로 저장"
+    "_selfStates": "상자 opened, 침대 found, 간호사 talked, 고정 전투 done — 이벤트마다 따로 저장",
+    "know_rokurokubi": {
+      "scope": "global",
+      "desc": "로쿠로쿠비는 목이 늘어난 동안 몸통이 무방비임을 앎"
+    },
+    "know_onmoraki": {
+      "scope": "global",
+      "desc": "온모라키는 공양받지 못한 넋이라 향으로 달랠 수 있음을 앎"
+    },
+    "know_guard_code": {
+      "scope": "global",
+      "desc": "경비 교대 암호를 앎"
+    }
   },
   "sharedRules": [
     "순간이동(teleport)이나 엘리베이터로 도착한 칸에서는 step 이벤트가 발동하지 않는다. step은 플레이어가 걸어 들어갈 때만.",
@@ -1256,6 +1358,22 @@
             },
             {
               "text": "자국은 유리 안쪽이 아니라 바깥쪽에 나 있다."
+            },
+            {
+              "text": "침대 발치에 야간 관찰 기록지가 걸려 있다."
+            },
+            {
+              "text": "'0시 40분, 환자의 목이 다시 늘어남. 몸통은 잠든 듯 움직이지 않음. 몸을 흔들어 깨우자 목이 고무줄처럼 되돌아옴. — 늘어난 머리가 내려오기 전에 깨울 것.'"
+            },
+            {
+              "journal": {
+                "id": "rokurokubi_chart",
+                "title": "야간 관찰 기록",
+                "text": "목이 늘어나 있는 동안 몸통은 잠든 듯 움직이지 않는다. 몸을 흔들어 깨우면(치면) 목이 되돌아온다. 늘어난 머리가 내려오기 전에."
+              }
+            },
+            {
+              "setFlag": "know_rokurokubi"
             }
           ]
         },
@@ -1774,11 +1892,28 @@
               },
               "then": [
                 {
-                  "text": "사물함 안에서 붕대를 찾았다."
+                  "text": "사물함 안에서 붕대와 선향 한 묶음을 찾았다. 묶음에 쪽지가 끼워져 있다."
+                },
+                {
+                  "text": "'수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. — 수간호사'"
                 },
                 {
                   "give": "bandage",
                   "count": 2
+                },
+                {
+                  "give": "incense",
+                  "count": 3
+                },
+                {
+                  "journal": {
+                    "id": "incense_note",
+                    "title": "선향 묶음의 쪽지",
+                    "text": "수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. (온모라키 — 공양받지 못한 넋)"
+                  }
+                },
+                {
+                  "setFlag": "know_onmoraki"
                 },
                 {
                   "setSelf": "opened"
@@ -1812,6 +1947,19 @@
               "then": [
                 {
                   "text": "책상 위 메모: '발전기 복구 금지. 1층 셔터는 경비실에서만 연다.' 서랍에서 진통제를 찾았다."
+                },
+                {
+                  "text": "메모 뒷장에 휘갈긴 글씨: '경비 교대 암호 — 남은 별은 셋.'"
+                },
+                {
+                  "journal": {
+                    "id": "guard_code",
+                    "title": "경비 교대 암호",
+                    "text": "\"남은 별은 셋.\" 경비원에게 대면 같은 편으로 알고 비켜 준다."
+                  }
+                },
+                {
+                  "setFlag": "know_guard_code"
                 },
                 {
                   "give": "painkiller",

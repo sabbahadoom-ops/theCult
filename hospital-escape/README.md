@@ -66,15 +66,19 @@ hospital-escape/
    5. 3F f → 플래그 nurse_joined
    5. 3F f → 플래그 nurse_met
    6. 3F g → 아이템 card_lv1
-   7. 2F l → 플래그 power_on
-   8. 2F m → 아이템 card_lv2
-   9. 2F n → 플래그 code_known
-   9. 2F n → 플래그 know_ritual
-  10. 1F d → 아이템 adrenaline
-  11. 1F e → 플래그 lobby_circle_off
-  11. 1F e → 플래그 lobby_shutter_open
-  11. 1F e → 플래그 shutter_1f_open
-  12. 1F r → 플래그 boss_defeated
+   7. 3F l → 플래그 know_rokurokubi
+   8. 2F j → 아이템 incense
+   8. 2F j → 플래그 know_onmoraki
+   9. 2F k → 플래그 know_guard_code
+  10. 2F l → 플래그 power_on
+  11. 2F m → 아이템 card_lv2
+  12. 2F n → 플래그 code_known
+  12. 2F n → 플래그 know_ritual
+  13. 1F d → 아이템 adrenaline
+  14. 1F e → 플래그 lobby_circle_off
+  14. 1F e → 플래그 lobby_shutter_open
+  14. 1F e → 플래그 shutter_1f_open
+  15. 1F r → 플래그 boss_defeated
   도달 가능한 칸: 4F 107/121, 3F 112/121, 2F 107/115, 1F 102/111
   탐색한 상태 23가지
 ```
@@ -325,8 +329,11 @@ hospital-escape/
 | 플래그 | `boss_defeated` | 1F r | 1F r, 1F s |
 | 플래그 | `code_known` | 2F n | 4F e |
 | 플래그 | `know_absorb` | 3F f | - |
+| 플래그 | `know_guard_code` | 2F k | 몬스터 guard |
 | 플래그 | `know_kappa_plate` | 4F d | 몬스터 kappa |
+| 플래그 | `know_onmoraki` | 2F j | 몬스터 onmoraki |
 | 플래그 | `know_ritual` | 2F n | 몬스터 baphomet |
+| 플래그 | `know_rokurokubi` | 3F l | 몬스터 rokurokubi |
 | 플래그 | `know_solve_coagula` | 4F c | 몬스터 baphomet |
 | 플래그 | `lobby_circle_off` | 1F e | 1F e, 1F r, 몬스터 baphomet |
 | 플래그 | `lobby_shutter_open` | 1F e | 1F e, 1F 문1 |
@@ -339,6 +346,7 @@ hospital-escape/
 | 아이템 | `card_lv1` | 3F g | 3F 문1, 3F 문2 |
 | 아이템 | `card_lv2` | 2F m | 1F E, 2F E, 3F E, 4F E |
 | 아이템 | `hairpin` | 4F a | 4F 문1 |
+| 아이템 | `incense` | 2F j | 몬스터 onmoraki |
 | 아이템 | `nurse_key` | 3F f | 3F 문3 |
 | 아이템 | `painkiller` | 1F a, 2F k, 2F p, 2F r, 3F i, 3F p, 4F g | - |
 | 아이템 | `research_log` | 4F e | 1F s, 몬스터 baphomet |
@@ -396,6 +404,32 @@ hospital-escape/
 | `onmoraki` | 온모라키 | 도리야마 세키엔 『금석화도속백귀』(1779) | `art/onmoraki.png` |
 | `guard` | 조직 경비원 | 직접 제작 (사람) | `art/guard.png` |
 | `baphomet` | 바포메트 | 엘리파스 레비 『고등 마술의 교리와 의식』(1856) 삽화 | SOLVE `art/baphomet-solve.png`, COAGULA `art/baphomet-coagula.png`, 불균형은 두 그림 사이를 오가며 떨림 (기본 `art/baphomet.png`는 읽기 전 대비) |
+
+### 로쿠로쿠비 — 목 (`monsters.rokurokubi.behavior`, 3F)
+
+| 상태 | 행동 | 대응 |
+|---|---|---|
+| 목: 감김 | 공격 2번 뒤 목을 길게 늘인다 (예고) | — |
+| 목: 늘어남 | 다음 차례에 머리 위에서 내리꽂는다 (×1.6) | **몸통을 공격**: 피해 2배, 목이 되돌아와 내리꽂기 취소, 다음 차례는 휘청. 방어하면 내리꽂기 반 |
+
+- 목이 퇴로를 감아 **도망칠 수 없다** (전투 시작 때 문구로 알려 준다).
+- 단서: 3F 격리병실 침대 `l`의 야간 관찰 기록 (`know_rokurokubi`). 관찰로도 알 수 있다.
+- 자동 전투 400회 (Lv3, HP 66, 공격 8): 예고 때 방어하면 받은 피해 12.6, 늘어났을 때 공격하면 10.0.
+
+### 온모라키 — 공양받지 못한 넋 (`monsters.onmoraki.behavior`, 2F)
+
+- 첫 명령을 고르기 전에 **먼저 덮친다** (일반 공격의 0.6배, 두 마리면 두 번).
+- **향을 피운다**: 선향이 있으면 열리는 명령. 하나로 그 전투의 온모라키 전부가 연기를 따라 사라진다 (경험치 절반).
+- 단서: 2F 사물함 `j`(2,0)에서 선향 3개와 수간호사의 쪽지 (`incense`, `know_onmoraki`). 2층에 내려오는 계단 A와 발전기 바로 옆이라 정전 구역에서 일찍 찾는다.
+- 자동 전투 400회 (Lv3, HP 66, 공격 8), 두 마리: 그냥 싸우면 받은 피해 49.6·승률 98%, 향을 피우면 7.4 (선공 피해만).
+
+### 조직 경비원 — 손전등·암호 (`monsters.guard.behavior`, 2F)
+
+- 세 번째 차례마다 **손전등**을 얼굴에 비춘다 (예고). 그다음 차례는 눈이 부셔 공격이 75% 확률로 헛손질하고, 경비원은 그 틈에 경봉을 세게 내리친다 (×2, 방어하면 반).
+- **암호를 댄다**: 2F 책상 `k` 메모 뒷장의 경비 교대 암호를 알면 열리는 명령 (`know_guard_code`). 경비원이 길을 비켜 준다 (경험치 절반). 2F 검사실의 고정 전투(선택)와 랜덤 조우 모두 해당.
+- 자동 전투 400회 (Lv3, HP 66, 공격 8): 그냥 공격하면 받은 피해 21.9, 눈이 부실 때 방어하면 18.5, 암호 0.
+
+세 규칙 모두 갓파·바포메트와 같은 틀이다: 규칙을 알면(단서·관찰·이전 전투) 이름 옆에 상태가 보이고 공략 팝업이 뜬다.
 
 ### 몬스터 그림
 
