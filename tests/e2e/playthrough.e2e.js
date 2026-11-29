@@ -49,6 +49,7 @@ function installBot(touch) {
   };
 
   // 대사·선택지 자동 응답
+  let statPicks = 0;
   async function pump() {
     for (;;) {
       await sleep(40);
@@ -68,6 +69,8 @@ function installBot(touch) {
         if (text.startsWith('누구를')) pick = Math.max(0, b.alive().indexOf(b.enemies[cmd.target]));
         else if (text.startsWith('무엇을')) pick = Math.max(0, HE.healItems(game.rules).indexOf(cmd.id));
         else pick = Math.max(0, b.commands().findIndex(c => c.type === cmd.type));
+      } else if (ui.el.text.textContent.startsWith('능력치')) {
+        pick = statPicks++ % labels.length;   // 레벨업 점수는 돌아가며 골고루
       } else {
         for (let w = 0; w < want.length && pick < 0; w++) {
           const i = labels.findIndex(l => l.startsWith(want[w]));

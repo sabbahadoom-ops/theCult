@@ -60,6 +60,14 @@
 
     setState(st) {
       st.journal = st.journal || [];  // 예전 세이브 호환
+      if (!st.stats) {
+        // 능력치가 생기기 전 세이브: 레벨마다 공격력 +2였으므로 힘에 그만큼 넣고 남은 점수는 다음 전투 뒤에 고른다
+        st.stats = HE.newStats();
+        st.stats.str = HE.PLAYER.statStart + (st.lv - 1);
+        st.statPoints = st.lv - 1;
+      }
+      st.statPoints = st.statPoints || 0;
+      HE.syncAtk(st);
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
       this.rng = HE.makeRng(st.rng);
@@ -471,7 +479,27 @@
         this.pt('battleEnd', r || 'abort', this.state.hp, b.resolution ? { resolution: b.resolution } : null);
         this.notify();
       }
+      if (r === 'win') await this.allocateStats();
       return r;
+    }
+
+    // 레벨업으로 받은 능력치 점수를 하나씩 고른다 (전투가 끝난 뒤)
+    async allocateStats() {
+      const st = this.state;
+      while (st.statPoints > 0) {
+        const labels = HE.STATS.map(s => {
+          const v = st.stats[s.id];
+          const after = Object.assign({}, st, { stats: Object.assign({}, st.stats, { [s.id]: v + 1 }) });
+          return `${s.name} ${v}→${v + 1}\n${HE.statEffect(after, s.id, true)}`;
+        });
+        const i = await this.choose(`능력치를 하나 올린다. (남은 ${st.statPoints}점 · 자세히는 메뉴 › 상태)`, labels, { head: `레벨 ${st.lv}`, grid: true });
+        const s = HE.STATS[Math.max(0, i)];
+        st.stats[s.id]++;
+        st.statPoints--;
+        HE.syncAtk(st);
+        this.pt('stat', s.id);
+        this.notify();
+      }
     }
 
     healAll() {

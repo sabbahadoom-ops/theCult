@@ -102,6 +102,7 @@
         list.hidden = false;
         list.innerHTML = '';
         list.classList.toggle('row', !!o.row);
+        list.classList.toggle('grid2', !!o.grid);   // 두 줄 격자 (능력치처럼 선택지가 많고 짧을 때)
         const disabled = o.disabled || [];
         let sel = disabled.includes(0) ? options.findIndex((_, i) => !disabled.includes(i)) : 0;
         const items = options.map((label, i) => {
@@ -534,12 +535,14 @@
           <dt>환자 번호</dt><dd>412</dd>
           <dt>레벨</dt><dd>${st.lv}</dd>
           <dt>HP</dt><dd>${st.hp} / ${st.maxHp}</dd>
-          <dt>공격력</dt><dd>${st.atk}</dd>
           <dt>경험치</dt><dd>${st.exp}${next != null ? ` (다음 레벨까지 ${next - st.exp})` : ''}</dd>
           <dt>위치</dt><dd>${esc(fl.id)} ${esc(fl.def.title)} · (${st.x}, ${st.y}) ${HE.DIR_KO[st.dir]}쪽</dd>
           <dt>걸음</dt><dd>${st.steps}</dd>
           <dt>전투</dt><dd>${st.battles}회</dd>
-        </dl>`;
+        </dl>
+        <h3>능력치${st.statPoints ? ` <small>(남은 점수 ${st.statPoints} — 다음 전투가 끝나면 고른다)</small>` : ''}</h3>
+        <dl class="stats">${HE.STATS.map(s => `<dt>${s.name} <b>${st.stats ? st.stats[s.id] : 1}</b></dt><dd>${esc(HE.statEffect(st, s.id))}</dd>`).join('')}</dl>
+        <p class="muted">레벨이 오르면 최대 HP +${HE.PLAYER.hpPerLv}, 공격력 +${HE.PLAYER.atkPerLv}이 저절로 오르고, 능력치 ${HE.PLAYER.pointsPerLv}점을 직접 고른다. 도주는 속도와 운이 높을수록 잘 된다.</p>`;
       } else if (this.menuTab === 'options') {
         const o = this.options;
         h += `<h3>화면</h3>

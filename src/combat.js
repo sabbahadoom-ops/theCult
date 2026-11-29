@@ -33,8 +33,9 @@
       state.lv++;
       state.maxHp += P.hpPerLv;
       state.hp += P.hpPerLv;
-      state.atk += P.atkPerLv;
-      msgs.push(`레벨이 올랐다! Lv ${state.lv} — 최대 HP +${P.hpPerLv}, 공격력 +${P.atkPerLv}`);
+      state.statPoints = (state.statPoints || 0) + P.pointsPerLv;
+      HE.syncAtk(state);
+      msgs.push(`레벨이 올랐다! Lv ${state.lv} — 최대 HP +${P.hpPerLv}, 공격력 +${P.atkPerLv}, 능력치 +${P.pointsPerLv}점`);
     }
     return msgs;
   };
@@ -96,8 +97,15 @@
     }
     fx(kind, target) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target); }
 
-    async hurtPlayer(e, base, text) {
-      let dmg = Math.max(1, Math.round(base));
+    // opts.special: 악마의 주술 공격 (예고 뒤 강공격, 선공) — 마력이 줄인다
+    async hurtPlayer(e, base, text, opts = {}) {
+      const fx = HE.statFx(this.state);
+      if (fx.evade > 0 && this.rng() < fx.evade) {
+        await this.log(`${text || `${e.name}의 공격!`} 몸을 비틀어 피했다.`, 'good');
+        return;
+      }
+      let dmg = base * fx.dmgTaken * (opts.special ? 1 - fx.specialResist : 1);
+      dmg = Math.max(1, Math.round(dmg));
       if (this.defending) dmg = Math.ceil(dmg / 2);
       this.state.hp = Math.max(0, this.state.hp - dmg);
       this.fx('hurt');
@@ -111,6 +119,16 @@
       const names = this.enemies.map(e => e.name).join(', ');
       await this.log(this.boss ? `${HE.josa(names, '이/가')} 앞을 가로막는다!` : `${HE.josa(names, '이/가')} 나타났다!`);
       for (const t of this.introLines) await this.log(t, 'warn');
+      // 지혜: 처음 보는 악마의 규칙을 움직임만 보고 눈치챈다
+      const fx = HE.statFx(this.state);
+      if (fx.insight > 0) {
+        const seen = new Set();
+        for (const e of this.enemies) {
+          if (seen.has(e.id) || !e.beh || !e.beh.known || e.beh.known(this, e)) continue;
+          seen.add(e.id);
+          if (this.rng() < fx.insight) { this.rules.learnMonster(e.id); await this.log(`${HE.josa(e.def.name, '의')} 움직임에서 규칙이 보인다. (지혜)`, 'good'); }
+        }
+      }
       const tipped = new Set();
       for (const e of this.enemies) if (!tipped.has(e.id)) { tipped.add(e.id); this.tip(e); }
       // 먼저 덮치는 몬스터 (온모라키)
@@ -128,6 +146,7 @@
         const cmd = await ui.battleCommand(this);
         const r = await this.playerAct(cmd);
         if (r === 'flee') return this.finish('flee');
+        if (r === 'again') continue;   // 지혜: 관찰해도 턴이 지나가지 않았다
         if (!this.alive().length) {
           await this.victory();
           return this.finish('win');
@@ -158,7 +177,7 @@
         if (!e) return null;
         if (blind && this.rng() < blind.miss) { await this.log(blind.text); return null; }
         let dmg = Math.max(1, st.atk + this.rng.int(-2, 2));
-        const crit = this.rng() < 0.1;
+        const crit = this.rng() < HE.statFx(st).crit;
         if (crit) dmg = Math.round(dmg * 1.5);
         const hit = e.beh && e.beh.onHit ? e.beh.onHit(this, e, dmg) : { dmg };
         if (hit.absorbed) {
@@ -183,6 +202,8 @@
         if (!e) return null;
         const text = e.beh && e.beh.observe ? e.beh.observe(this, e) : genericObserve(e);
         await this.log(text);
+        const fo = HE.statFx(st).freeObserve;
+        if (fo > 0 && this.rng() < fo) { await this.log('한눈에 꿰뚫어 봤다. 한 번 더 움직일 수 있다. (지혜)', 'good'); return 'again'; }
       } else if (cmd.type === 'item') {
         const r = HE.useHealItem(this.rules, cmd.id);
         if (r.ok) { this.fx('heal'); this.game.pt && this.game.pt('heal', 'battle'); }
@@ -190,7 +211,7 @@
       } else if (cmd.type === 'flee') {
         if (!this.canFlee()) {
           await this.log('도망칠 수 없다!');
-        } else if (this.rng() < 0.6) {
+        } else if (this.rng() < 0.6 + HE.statFx(st).fleeBonus) {
           await this.log('간신히 도망쳤다.');
           return 'flee';
         } else {
@@ -223,7 +244,7 @@
         return;
       }
       e.acts++;
-      await this.hurtPlayer(e, (e.def.atk + this.rng.int(-1, 2)) * mult);
+      await this.hurtPlayer(e, (e.def.atk + this.rng.int(-1, 2)) * mult, null, { special: mult > 1 });
     }
 
     async tryRevive() {
@@ -315,7 +336,7 @@
     actions: {
       async ritual(b, e) {
         const self = HE.Behaviors.solveCoagula, r = self.p(e).ritual;
-        b.state.hp = Math.max(1, b.state.hp - (r.hpCost || 0));
+        b.state.hp = Math.max(1, b.state.hp - Math.max(r.hpCost ? 1 : 0, (r.hpCost || 0) - HE.statFx(b.state).ritualDiscount));
         b.fx('hurt');
         await b.log(r.text);
         if (e.bs.phase === 'coagula') {
@@ -348,7 +369,7 @@
           e.charging = false;
           const mult = (p.solve.chargeMult || 2) * (1 + s.boost);
           s.boost = 0;
-          await b.hurtPlayer(e, atk * mult, p.solve.releaseText);
+          await b.hurtPlayer(e, atk * mult, p.solve.releaseText, { special: true });
         } else {
           await b.hurtPlayer(e, atk);
         }
@@ -470,7 +491,7 @@
       if (s.snapped) { s.snapped = false; await b.log(p.recoverText.replace('{name}', e.name)); return; }
       if (s.stretched) {
         s.stretched = false; s.n = 0;
-        await b.hurtPlayer(e, atk * (p.lungeMult || 1.6), p.lungeText.replace('{name}', e.name));
+        await b.hurtPlayer(e, atk * (p.lungeMult || 1.6), p.lungeText.replace('{name}', e.name), { special: true });
         return;
       }
       if (++s.n >= (p.every || 3)) {
@@ -493,7 +514,9 @@
     tip(b, e) { const t = this.known(b, e) && this.p(e).normal.tip; return t ? b.rules.sceneValue(t) : null; },
     async ambush(b, e) {
       const p = this.p(e);
-      await b.hurtPlayer(e, (e.def.atk + b.rng.int(-1, 1)) * (p.ambushMult || 1), p.ambushText.replace('{name}', e.name));
+      const dodge = HE.statFx(b.state).ambushDodge;
+      if (dodge > 0 && b.rng() < dodge) { await b.log(`${HE.josa(e.name, '이/가')} 덮쳐 오는 기척을 먼저 알아채고 피했다. (속도)`, 'good'); return; }
+      await b.hurtPlayer(e, (e.def.atk + b.rng.int(-1, 1)) * (p.ambushMult || 1), p.ambushText.replace('{name}', e.name), { special: true });
     },
     commands(b, e) {
       const pc = this.p(e).pacify;

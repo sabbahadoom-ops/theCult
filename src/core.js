@@ -28,8 +28,56 @@
     baseHp: 50,
     baseAtk: 7,
     hpPerLv: 8,
-    atkPerLv: 2,
+    atkPerLv: 1,        // 레벨마다 저절로 오르는 공격력 (나머지는 힘에 점수를 써서)
+    pointsPerLv: 2,     // 레벨마다 직접 고르는 능력치 점수
+    statStart: 1,
     expTable: [0, 10, 25, 45, 70, 100, 140, 190], // 레벨 n이 되려면 expTable[n-1] 이상
+  };
+
+  // 능력치 여섯 개. 레벨업 때 점수를 골라 올린다. 효과는 HE.statFx에서 (시작값 1에서 늘린 만큼).
+  HE.STATS = [
+    { id: 'str', name: '힘' },
+    { id: 'def', name: '방어' },
+    { id: 'spd', name: '속도' },
+    { id: 'mag', name: '마력' },
+    { id: 'wis', name: '지혜' },
+    { id: 'luk', name: '운' },
+  ];
+  HE.newStats = () => Object.fromEntries(HE.STATS.map(s => [s.id, HE.PLAYER.statStart]));
+
+  // 능력치가 전투·탐색에 주는 효과. 임시값 (플레이 테스트로 조정).
+  HE.statFx = function (st) {
+    const P = HE.PLAYER, s = st.stats || {};
+    const k = id => Math.max(0, (s[id] != null ? s[id] : P.statStart) - P.statStart);
+    return {
+      atk: P.baseAtk + (st.lv - 1) * P.atkPerLv + k('str'),        // 힘: 공격 피해 +1
+      dmgTaken: 1 - Math.min(0.48, k('def') * 0.04),                // 방어: 받는 피해 −4%
+      evade: Math.min(0.36, k('spd') * 0.03),                       // 속도: 회피 +3%
+      ambushDodge: Math.min(0.6, k('spd') * 0.1),                   //       선공을 알아채고 피함 +10%
+      fleeBonus: k('spd') * 0.05 + k('luk') * 0.03,                 // 속도·운: 도주
+      specialResist: Math.min(0.6, k('mag') * 0.07),                // 마력: 주술 공격(예고 뒤 강공격·선공) 피해 −7%
+      ritualDiscount: k('mag'),                                     //       의례 HP 소모 −1
+      freeObserve: Math.min(0.6, k('wis') * 0.12),                  // 지혜: 관찰해도 턴이 지나가지 않음 +12%
+      insight: Math.min(0.48, k('wis') * 0.06),                     //       처음 보는 규칙을 전투 시작 때 간파 +6%
+      crit: Math.min(0.4, 0.1 + k('luk') * 0.04),                   // 운: 급소 +4%
+      extraFind: Math.min(0.5, k('luk') * 0.07),                    //     회복약을 하나 더 찾음 +7%
+    };
+  };
+  HE.syncAtk = st => { st.atk = HE.statFx(st).atk; };
+  const pct = v => Math.round(v * 100);
+  const minus = v => (v > 0 ? `−${v}` : '0');
+  // 화면용: 능력치마다 지금 효과 한 줄. short면 레벨업 선택지용으로 짧게 (대표 효과 하나)
+  HE.statEffect = function (st, id, short) {
+    const f = HE.statFx(st);
+    switch (id) {
+      case 'str': return `공격력 ${f.atk}`;
+      case 'def': return `받는 피해 ${minus(pct(1 - f.dmgTaken))}%`;
+      case 'spd': return short ? `회피 ${pct(f.evade)}%·선공 피함` : `회피 ${pct(f.evade)}% · 선공 알아채기 ${pct(f.ambushDodge)}%`;
+      case 'mag': return short ? `주술 피해 ${minus(pct(f.specialResist))}%` : `주술 공격 피해 ${minus(pct(f.specialResist))}% · 의례 HP 소모 ${minus(f.ritualDiscount)}`;
+      case 'wis': return short ? `관찰 뒤 한 번 더 ${pct(f.freeObserve)}%` : `관찰 뒤 한 번 더 ${pct(f.freeObserve)}% · 규칙 간파 ${pct(f.insight)}%`;
+      case 'luk': return short ? `급소 ${pct(f.crit)}%·더 찾기` : `급소 ${pct(f.crit)}% · 회복약 하나 더 ${pct(f.extraFind)}%`;
+      default: return '';
+    }
   };
 
   // mulberry32 — 시드 재현 가능한 난수

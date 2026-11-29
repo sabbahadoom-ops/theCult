@@ -80,6 +80,7 @@
       this.battle = null;
       this.persist();
     }
+    stat(id) { if (!this.s) return; (this.s.stats = this.s.stats || []).push(id); this.persist(); }
     heal(where) { if (!this.s) return; this.s.totals[where === 'battle' ? 'healsBattle' : 'healsField']++; this.persist(); }
     clue(entry, fid) {
       if (!this.s || this.s.clues.some(c => c.id === entry.id)) return;

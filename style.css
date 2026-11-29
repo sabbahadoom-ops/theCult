@@ -183,6 +183,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .choices li.off { opacity: 0.4; }
 .choices.row { grid-template-columns: repeat(auto-fit, minmax(4.6em, 1fr)); gap: 0.3em; }
 .choices.row li { justify-content: center; border: 1px solid #b9b09a; }
+.choices.grid2 { grid-template-columns: 1fr 1fr; gap: 0.25em; font-size: 0.86em; }
+.choices.grid2 li { border: 1px solid #b9b09a; line-height: 1.25; }
+.choices.grid2 li span:last-child { white-space: pre-line; }
+.choices.grid2 li span:last-child::first-line { font-weight: 600; }
 
 /* ---------------------------------------------------------------- 전체 화면 카드 (타이틀·게임 오버·엔딩) */
 .overlay {

@@ -29,9 +29,15 @@
       const i = await game.choose(c.choice.prompt, opts.map(o => o.label), { cancel: cancelIndex(opts) });
       if (opts[i]) await run(game, opts[i].do, ctx);
     } else if ('give' in c) {
-      const n = c.count || 1;
+      let n = c.count || 1;
+      // 운: 회복약(되살리는 것은 빼고)을 하나 더 찾을 때가 있다
+      const def = R.sc.items[c.give];
+      const luck = def && def.kind === 'heal' && !def.revive && game.state && game.rng ? HE.statFx(game.state).extraFind : 0;
+      const bonus = luck > 0 && game.rng() < luck;
+      if (bonus) n++;
       R.give(c.give, n);
       game.onGive && game.onGive(c.give, n);
+      if (bonus) game.toast && game.toast('운 좋게 하나 더 찾았다.');
     } else if ('take' in c) {
       R.take(c.take, c.count || 1);
       game.onStateChange && game.onStateChange('item', c.take);

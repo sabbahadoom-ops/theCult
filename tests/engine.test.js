@@ -200,7 +200,10 @@ test('전투: 승리하면 경험치, 레벨업 시 능력치 상승', async () 
   assert.equal(r, 'win');
   assert.equal(st.exp, 10);
   assert.equal(st.lv, 2);
-  assert.equal(st.atk, HE.PLAYER.baseAtk + HE.PLAYER.atkPerLv);
+  // 전투가 끝나면 능력치 2점을 고른다 (MockUI는 첫 선택지 = 힘)
+  assert.equal(st.statPoints, 0);
+  assert.equal(st.stats.str, 1 + HE.PLAYER.pointsPerLv);
+  assert.equal(st.atk, HE.PLAYER.baseAtk + HE.PLAYER.atkPerLv + HE.PLAYER.pointsPerLv);
 });
 
 test('전투: 쓰러질 때 아드레날린이 있으면 자동으로 일어난다', async () => {
@@ -713,4 +716,69 @@ test('단서 위치: 3F 격리병실 기록지·2F 사물함 선향·2F 메모 �
   assert.ok(R.hasFlag('know_onmoraki'));
   await game.runEvent('2F', 'k');
   assert.ok(R.hasFlag('know_guard_code'));
+});
+
+test('능력치: 레벨업 점수를 고른 대로 올리고, 효과가 전투에 들어간다', async () => {
+  const { game, ui } = newGame(31);
+  const st = game.state;
+  st.exp = 9;
+  ui.want.push('방어', '속도');
+  await game.battle(['guard'], false);
+  assert.deepEqual([st.stats.def, st.stats.spd, st.stats.str], [2, 2, 1]);
+  assert.ok(ui.lines.some(l => l.startsWith('? 능력치를 하나 올린다')));
+  const fx = HE.statFx(st);
+  assert.ok(Math.abs(fx.dmgTaken - 0.96) < 1e-9 && Math.abs(fx.evade - 0.03) < 1e-9);
+  // 방어: 같은 공격이 덜 아프다
+  const hit = async stats => {
+    const g = newGame(32).game;
+    Object.assign(g.state.stats, stats);
+    g.state.maxHp = g.state.hp = 999;
+    let n = 0;
+    g.ui.battleCommand = async b => { if (++n > 6) b.enemies[0].hp = 0; return { type: 'defend' }; };
+    await g.battle(['guard'], false);
+    return 999 - g.state.hp;
+  };
+  assert.ok(await hit({ def: 11 }) < await hit({}), '방어 10점이면 덜 맞는다');
+});
+
+test('능력치: 마력은 주술 공격(로쿠로쿠비 내리꽂기)만 줄이고, 지혜는 관찰을 공짜로 만들 때가 있다', async () => {
+  const lunge = async mag => {
+    const { game, ui } = newGame(33);
+    game.state.stats.mag = mag;
+    game.state.maxHp = game.state.hp = 999;
+    let n = 0;
+    game.ui.battleCommand = async b => { if (++n > 5) b.enemies[0].hp = 0; return { type: 'defend' }; };
+    await game.battle(['rokurokubi'], false);
+    const l = ui.lines.find(x => x.includes('내리꽂힌다'));
+    return +l.match(/(\d+)의 피해/)[1];
+  };
+  assert.ok(await lunge(9) < await lunge(1));
+  // 지혜 최대: 관찰 뒤 한 번 더 움직이는 일이 생긴다
+  const { game, ui } = newGame(34);
+  game.state.stats.wis = 11;
+  game.state.maxHp = game.state.hp = 999;
+  let n = 0;
+  game.ui.battleCommand = async b => { if (++n > 12) b.enemies[0].hp = 0; return { type: 'observe' }; };
+  await game.battle(['guard'], false);
+  assert.ok(ui.lines.some(l => l.includes('한 번 더 움직일 수 있다')));
+});
+
+test('능력치: 운이 높으면 회복약을 하나 더 찾을 때가 있고, 예전 세이브는 힘에 레벨만큼 넣고 나머지를 점수로', async () => {
+  let extra = 0;
+  for (let seed = 40; seed < 60; seed++) {
+    const { game } = newGame(seed);
+    game.state.stats.luk = 8;
+    await game.runEvent('4F', 'g');   // 진통제 1개
+    if (game.rules.count('painkiller') > 1) extra++;
+  }
+  assert.ok(extra > 0 && extra < 20, `20번 중 ${extra}번 하나 더`);
+  // 예전 세이브 (stats 없음, Lv4 공격력 13)
+  const { game } = newGame(1);
+  const old = JSON.parse(JSON.stringify(game.serialize()));
+  delete old.stats; delete old.statPoints;
+  old.lv = 4; old.atk = 13;
+  game.setState(old);
+  assert.equal(game.state.stats.str, 4);
+  assert.equal(game.state.statPoints, 3);
+  assert.equal(game.state.atk, 13, '공격력은 그대로');
 });
