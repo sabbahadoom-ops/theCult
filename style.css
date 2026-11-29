@@ -121,6 +121,19 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .toast.note { color: var(--bone); border-left: 2px solid var(--amber); }
 @keyframes toast { 0% { opacity: 0; transform: translateX(8px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* 문패: 문 앞에 서면 1인칭 화면 위쪽 가운데 (병원 호실 표지판처럼) */
+.doorplate {
+  position: absolute; top: 6%; left: 50%; transform: translate(-50%, -6px);
+  display: flex; align-items: baseline; gap: 0.5em; flex-wrap: wrap; justify-content: center; max-width: 76%;
+  background: #e9e6dc; color: #1d2a2a; border-top: 4px solid #2f6b62; border-radius: 2px;
+  padding: 4px 12px 5px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.55);
+  font-size: clamp(12px, 2.4cqw, 17px); pointer-events: none; opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.doorplate.show { opacity: 1; transform: translate(-50%, 0); }
+.doorplate b { font-family: var(--font-mono); font-size: 1.25em; letter-spacing: 0.04em; }
+.doorplate b::after { content: '호'; font-size: 0.7em; margin-left: 1px; }
+.doorplate small { flex-basis: 100%; text-align: center; font-size: 0.72em; color: #a33a2a; letter-spacing: 0.08em; }
+
 /* 전투 단서 팝업: 1인칭 화면 아래쪽 자막 자리 (몬스터 머리·몸통을 가리지 않게) */
 .cluepop {
   position: absolute; left: 3%; right: 3%; bottom: 3%; transform: translateY(4px);

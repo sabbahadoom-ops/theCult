@@ -20,7 +20,7 @@
         overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), flash: $('flash'), fade: $('fade'),
         enemies: $('enemies'), map: $('map'), floorId: $('floor-id'), floorTitle: $('floor-title'), compass: $('compass'),
         hpBar: $('hp-bar'), hpMeter: $('hp-meter'), hpNum: $('hp-num'), lv: $('lv'), exp: $('exp'), keyitems: $('keyitems'),
-        menu: $('menu'), menuBody: $('menu-body'), menuTabs: $('menu-tabs'), menuClose: $('menu-close'),
+        menu: $('menu'), menuBody: $('menu-body'), menuTabs: $('menu-tabs'), menuClose: $('menu-close'), plate: $('doorplate'),
       };
       this.modal = null;
       this.overlayKey = null;
@@ -350,6 +350,7 @@
           this.el.keyitems.appendChild(li);
         }
       }
+      this.refreshPlate();
       this.refreshHint();
       if (!this.el.map.hidden) HE.drawAutomap(this.el.map, game);
       if (!this.el.menu.hidden && this.menuTab === 'status') this.renderMenu();
@@ -362,6 +363,25 @@
       if (g && g.busy && g.anim) return;
       const f = g && g.state && !g.inBattle && !g.scene && !g.state.ended && this.el.map.hidden ? g.frontInfo() : null;
       this.setText(f ? { door: '문이 있다 ▸ 조사', object: '무언가 있다 ▸ 조사' }[f] : '', 'hint');
+    }
+
+    // 문 앞에 서면 문패 (몇 호실, 무슨 방)
+    refreshPlate() {
+      const g = this.game, el = this.el.plate;
+      if (!el) return;
+      const show = g && g.state && !g.inBattle && !g.scene && !g.state.ended && this.el.map.hidden && !this.overlayKey;
+      const sign = show ? g.doorSign() : null;
+      const key = sign ? `${sign.no || ''}|${sign.name}|${sign.note || ''}` : '';
+      if (key === this.plateKey) return;
+      this.plateKey = key;
+      if (!sign) { el.classList.remove('show'); return; }
+      el.innerHTML = '';
+      if (sign.no) { const b = this.doc.createElement('b'); b.textContent = sign.no; el.appendChild(b); }
+      const n = this.doc.createElement('span'); n.textContent = sign.name; el.appendChild(n);
+      if (sign.note) { const s = this.doc.createElement('small'); s.textContent = sign.note; el.appendChild(s); }
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
     }
 
     // ---------------------------------------------------------------- 자동 지도

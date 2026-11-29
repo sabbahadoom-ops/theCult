@@ -98,5 +98,20 @@ class ValidatorTest(unittest.TestCase):
             self.assertEqual(g.errors, ['몬스터 a(dry)의 그림 art/a-dry.png이 없음', '몬스터 b의 그림 art/b.png이 없음'])
 
 
+    def test_rooms_may_nest_but_not_cross(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['floors']['T']['rooms'] = [{'rect': [0, 0, 2, 1], 'name': '로비'}, {'rect': [1, 1, 1, 1], 'name': '접수처'},
+                                          {'rects': [[2, 0, 2, 0], [0, 1, 0, 1]], 'name': '창고'}, {'rect': [0, 0, 5, 0], 'name': '밖'}]
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertIn('T: 방 밖의 rect가 맵 밖', g.errors)
+            self.assertTrue(any('어긋나게 겹침' in e and '로비' in e and '밖' in e for e in g.errors))
+            self.assertFalse(any('접수처' in e or '창고' in e for e in g.errors), g.errors)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

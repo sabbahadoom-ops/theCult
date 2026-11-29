@@ -394,6 +394,23 @@
       return !!a && this.animate && (t - a.t0 < APPROACH_MS || (a.endAt > 0 && t - a.endAt < APPROACH_MS));
     }
 
+    // 문패: 바로 앞 경계가 문이고 그 너머가 다른 방이면 { no, name, note }.
+    // 방 데이터가 없어도 엘리베이터·비상계단은 저절로 붙는다.
+    doorSign() {
+      const st = this.state, fl = this.rules.floor;
+      const ch = fl.edge(st.x, st.y, st.dir);
+      if (ch !== 'D' && !/^[1-9]$/.test(ch)) return null;
+      const [dx, dy] = HE.DV[st.dir];
+      const nx = st.x + dx, ny = st.y + dy;
+      if (!fl.inBounds(nx, ny)) return null;
+      const far = this.rules.roomAt(st.floor, nx, ny), near = this.rules.roomAt(st.floor, st.x, st.y);
+      if (far && far !== near) return far;
+      const c = fl.cell(nx, ny);
+      if (c === 'E') return { name: '엘리베이터' };
+      if (c === 'A' || c === 'B') return { name: `비상계단 ${c}` };
+      return null;
+    }
+
     // UI 힌트용: 정면에 무엇이 있는가
     frontInfo() {
       const st = this.state, fl = this.rules.floor;

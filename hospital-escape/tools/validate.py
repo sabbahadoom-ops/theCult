@@ -261,6 +261,22 @@ class Game:
                 if L not in fl.d['events']: self.errors.append(f'{fid}: 맵의 {L}에 이벤트 정의가 없음')
             for L in fl.d['events']:
                 if L not in fl.anchors: self.errors.append(f'{fid}: 이벤트 {L}의 위치가 맵에 없음')
+        for fid, fl in self.floors.items():
+            # 방: 맵 안이어야 하고, 겹치려면 한쪽이 다른 쪽을 통째로 품어야 한다 (로비 안의 접수처)
+            boxes = []
+            for r in fl.d.get('rooms', []):
+                label = (r.get('no', '') + ' ' + r['name']).strip()
+                for x0, y0, x1, y1 in r.get('rects') or [r['rect']]:
+                    if not (0 <= x0 <= x1 < fl.w and 0 <= y0 <= y1 < fl.h):
+                        self.errors.append(f'{fid}: 방 {label}의 rect가 맵 밖')
+                    boxes.append((label, (x0, y0, x1, y1)))
+            inside = lambda a, b: a[0] >= b[0] and a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3]
+            for i, (la, a) in enumerate(boxes):
+                for lb, b in boxes[i + 1:]:
+                    if la == lb: continue
+                    if a[0] > b[2] or b[0] > a[2] or a[1] > b[3] or b[1] > a[3]: continue
+                    if not (inside(a, b) or inside(b, a)):
+                        self.errors.append(f'{fid}: 방 {la}과 {lb}이 어긋나게 겹침')
         s = self.sc['start']; fl = self.floors[s['floor']]
         if fl.cell(s['x'], s['y']) == 'X': self.errors.append('시작 위치가 진입 불가 칸')
         arts = []

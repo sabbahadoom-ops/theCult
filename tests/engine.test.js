@@ -847,3 +847,17 @@ test('서브퀘스트: 아이 그림 → 곰인형 열쇠 → 소화전함 도�
   assert.equal(R.count('nails'), 6);
   assert.equal(game.state.equip.gun, 'nailgun');
 });
+
+test('문패: 문 너머가 다른 방이면 호수·이름, 엘리베이터·계단은 저절로, 방 안의 방은 작은 쪽', () => {
+  const { game } = newGame();
+  const st = game.state;
+  const at = (floor, x, y, dir) => { st.floor = floor; st.x = x; st.y = y; st.dir = dir; game.rules = new HE.Rules(game.world, st); return game.doorSign(); };
+  assert.deepEqual(at('4F', 9, 8, 'E'), { rect: [10, 7, 11, 9], no: '403', name: '격리실' });
+  assert.equal(at('4F', 10, 8, 'W'), null, '방에서 이름 없는 복도로 나갈 때는 없음');
+  assert.equal(at('4F', 5, 3, 'S').name, '엘리베이터');
+  assert.equal(at('3F', 7, 2, 'E').name, '동쪽 병동', '잠긴 문 너머도');
+  assert.equal(at('3F', 7, 2, 'E').note, '감염 구역 · 관계자 외 출입 금지');
+  assert.equal(at('1F', 7, 6, 'N').name, '접수처', '로비 안의 접수처');
+  assert.equal(at('3F', 3, 2, 'N').no, '302');
+  assert.equal(at('3F', 3, 3, 'E'), null, '문이 아닌 곳은 없음');
+});

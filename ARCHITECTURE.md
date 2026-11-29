@@ -142,6 +142,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - `monsters.<id>.behavior.<상태>.tip`: 규칙을 알 때(단서·관찰) 전투 시작과 상태가 바뀔 때 띄우는 공략 문구. 문자열이나 `{if, then, else}`. `Battle.tip(e)` → `ui.cluePop` (1인칭 화면 아래쪽 자막 자리, 4초, 같은 문구는 한 번만).
 - 관찰로 알게 된 몬스터 종류는 `state.known`에 남아 다음 전투에서도 규칙을 안다 (`Rules.knowsMonster`). 세이브에 들어간다.
 - 앞면이 없는 오브젝트를 열면 연 사람 쪽 면을 `state.objectFaces`에 남기고, 렌더러는 그 면에만 열린 구멍을 그린다 (나머지 면은 닫힌 모습).
+- `floors.<id>.rooms`: 방 이름·호수 (`rect` 또는 `rects`, `no`, `name`, `note`). `Rules.roomAt`(겹치면 작은 방), `Game.doorSign`(바로 앞 경계가 문이고 너머가 다른 방이면 문패, 엘리베이터·비상계단은 저절로), UI `refreshPlate`(1인칭 화면 위쪽 가운데 `#doorplate`, 전투·장면·지도 중에는 숨김). 검증기가 맵 밖·어긋난 겹침을 잡는다.
 - `object.facing`: 앞면 방향. 옆·뒤에서 조사하면 아무 반응이 없다 (힌트·문구 없음 — 플레이 테스트 피드백으로 `wrongSideText`는 없앴다).
 - `object.approach`: 대화에 응하는 NPC 빌보드. 조사 이벤트가 도는 동안 `Game.approach`가 켜지고, 렌더러는 빌보드를 칸 가운데서 보는 쪽으로 0.6칸 당겨 그린다 (앞쪽 경계를 살짝 넘어, 발끝이 화면 높이의 86%·키 66% — 메가텐 대화 장면 비율). 플레이어와의 사이가 문이면 문 앞(0.47칸)까지만. 다가오고 물러나는 데 260ms (애니메이션을 끄면 바로). 화면 연출이라 저장하지 않는다.
 

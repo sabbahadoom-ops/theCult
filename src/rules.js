@@ -89,6 +89,19 @@
 
     objectState(floorId, letter) { return this.state.objects[`${floorId}:${letter}`] || null; }
     setObjectState(floorId, letter, v) { this.state.objects[`${floorId}:${letter}`] = v; }
+    // 칸이 속한 방. floors.<id>.rooms의 rect [x0, y0, x1, y1](양 끝 포함) 또는 rects(여러 개).
+    // 방 안에 방이 있으면(로비 안의 접수처) 더 작은 쪽. 없으면 null
+    roomAt(floorId, x, y) {
+      let best = null, bestArea = Infinity;
+      for (const r of this.world.floors[floorId].def.rooms || []) {
+        for (const [x0, y0, x1, y1] of r.rects || [r.rect]) {
+          if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+          const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+          if (area < bestArea) { best = r; bestArea = area; }
+        }
+      }
+      return best;
+    }
     // 관찰해서 고유 규칙을 알게 된 몬스터 종류 (다음 조우부터 바로 써먹는다)
     knowsMonster(id) { return !!(this.state.known && this.state.known[id]); }
     learnMonster(id) { (this.state.known = this.state.known || {})[id] = true; }
