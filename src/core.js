@@ -55,6 +55,7 @@
       evade: Math.min(0.36, k('spd') * 0.03),                       // 속도: 회피 +3%
       ambushDodge: Math.min(0.6, k('spd') * 0.1),                   //       선공을 알아채고 피함 +10%
       fleeBonus: k('spd') * 0.05 + k('luk') * 0.03,                 // 속도·운: 도주
+      gunBase: 8 + k('spd'),                                        // 속도: 사격 위력 +1 (총의 위력에 더한다)
       specialResist: Math.min(0.6, k('mag') * 0.07),                // 마력: 주술 공격(예고 뒤 강공격·선공) 피해 −7%
       ritualDiscount: k('mag'),                                     //       의례 HP 소모 −1
       freeObserve: Math.min(0.6, k('wis') * 0.12),                  // 지혜: 관찰해도 턴이 지나가지 않음 +12%
@@ -72,7 +73,7 @@
     switch (id) {
       case 'str': return `공격력 ${f.atk}`;
       case 'def': return `받는 피해 ${minus(pct(1 - f.dmgTaken))}%`;
-      case 'spd': return short ? `회피 ${pct(f.evade)}%·선공 피함` : `회피 ${pct(f.evade)}% · 선공 알아채기 ${pct(f.ambushDodge)}%`;
+      case 'spd': return short ? `회피 ${pct(f.evade)}%·사격 ${f.gunBase}` : `회피 ${pct(f.evade)}% · 선공 알아채기 ${pct(f.ambushDodge)}% · 사격 위력 ${f.gunBase}`;
       case 'mag': return short ? `주술 피해 ${minus(pct(f.specialResist))}%` : `주술 공격 피해 ${minus(pct(f.specialResist))}% · 의례 HP 소모 ${minus(f.ritualDiscount)}`;
       case 'wis': return short ? `관찰 뒤 한 번 더 ${pct(f.freeObserve)}%` : `관찰 뒤 한 번 더 ${pct(f.freeObserve)}% · 규칙 간파 ${pct(f.insight)}%`;
       case 'luk': return short ? `급소 ${pct(f.crit)}%·더 찾기` : `급소 ${pct(f.crit)}% · 회복약 하나 더 ${pct(f.extraFind)}%`;

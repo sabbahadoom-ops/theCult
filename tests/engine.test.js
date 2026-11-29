@@ -635,7 +635,7 @@ test('단서가 있으면 전투 시작·상태 변화 때 공략 팝업, 없으
   assert.match(g3.ui.tips[1], /말랐다/);
 });
 
-test('로쿠로쿠비: 도망칠 수 없고, 목이 늘어난 동안 몸통을 치면 피해 2배·목이 되돌아와 내리꽂기 취소', async () => {
+test('로쿠로쿠비: 목이 늘어난 동안은 도망칠 수 없고, 그때 몸통을 치면 피해 2배·목이 되돌아와 내리꽂기 취소', async () => {
   const { game, ui } = newGame(21);
   game.state.maxHp = game.state.hp = 999;
   game.state.atk = 4;
@@ -644,10 +644,11 @@ test('로쿠로쿠비: 도망칠 수 없고, 목이 늘어난 동안 몸통을 �
   const def = { type: 'defend' }, atk = { type: 'attack', target: 0 };
   // 1·2턴 방어(로쿠로쿠비 공격 2번) → 3턴 차례에 목을 늘임 → 4턴에 공격하면 몸통 2배
   await kappaBattle(game, [peek(def), peek(def), peek(def), peek(atk), peek(def), peek(def), peek(def)], ['rokurokubi']);
-  assert.equal(seen[0].flee, false, '도주 불가');
-  assert.ok(seen[0].cmds.includes('flee×'));
-  assert.ok(ui.lines.some(l => l.includes('도망칠 수 없다')), '시작할 때 이유를 알려 준다');
+  assert.equal(seen[0].flee, true, '처음에는 도망칠 수 있다');
   assert.equal(seen[3].stretched, true, '세 번째 차례에 목을 늘였다');
+  assert.equal(seen[3].flee, false, '목이 늘어난 동안은 도주 불가');
+  assert.ok(seen[3].cmds.includes('flee×'));
+  assert.ok(ui.lines.some(l => l.includes('도망칠 수 없다')), '목을 늘일 때 이유를 알려 준다');
   assert.ok(ui.lines.some(l => l.includes('고무줄처럼 되돌아왔다')), '몸통을 치면 목이 되돌아온다');
   assert.equal(seen[4].stretched, false);
   assert.ok(ui.lines.some(l => l.includes('휘청')), '되돌아온 다음 차례는 쉰다');
@@ -712,7 +713,12 @@ test('단서 위치: 3F 격리병실 기록지·2F 사물함 선향·2F 메모 �
   await game.runEvent('3F', 'l');
   assert.ok(R.hasFlag('know_rokurokubi'));
   await game.runEvent('2F', 'j');
+  assert.equal(R.count('incense'), 0, '수간호사 사물함은 열쇠가 있어야 열린다');
+  await game.runEvent('3F', 'i');
+  assert.ok(R.hasItem('head_nurse_key'));
+  await game.runEvent('2F', 'j');
   assert.equal(R.count('incense'), 3);
+  assert.ok(!R.hasItem('head_nurse_key'), '열쇠는 사물함에 두고 온다');
   assert.ok(R.hasFlag('know_onmoraki'));
   await game.runEvent('2F', 'k');
   assert.ok(R.hasFlag('know_guard_code'));
@@ -781,4 +787,63 @@ test('능력치: 운이 높으면 회복약을 하나 더 찾을 때가 있고, 
   assert.equal(game.state.stats.str, 4);
   assert.equal(game.state.statPoints, 3);
   assert.equal(game.state.atk, 13, '공격력은 그대로');
+});
+
+test('무기: 주우면 들고, 악마는 평범한 공격을 반만·약점은 1.5배·내성은 0.25배 받는다', async () => {
+  const { game } = newGame(41);
+  const R = game.rules, st = game.state;
+  await game.runEvent('4F', 'j');
+  assert.equal(st.equip.melee, 'iv_pole', '링거대를 주우면 든다');
+  const b = new HE.Battle(game, ['rokurokubi'], false);
+  const e = b.enemies[0];
+  const pole = HE.weapon(R, 'melee');
+  R.give('fire_axe'); game.equip('fire_axe');
+  const axe = HE.weapon(R, 'melee');
+  const hp = (w, mode = 'melee') => HE.expectedHit(b, e, w, mode);
+  assert.ok(Math.abs(HE.typeMult(e.def, 'blunt').mult - 0.25) < 1e-9 && HE.typeMult(e.def, 'slash').tag === 'weak');
+  assert.ok(hp(axe) > hp(pole) * 5, `도끼 ${hp(axe).toFixed(1)} vs 링거대 ${hp(pole).toFixed(1)}`);
+  // 사람(경비원)은 갑옷 없음
+  assert.equal(HE.typeMult(world.sc.monsters.guard, 'blunt').mult, 1);
+  // 온모라키: 휘두르면 절반이 빗나가고, 사격은 약점
+  const b2 = new HE.Battle(game, ['onmoraki'], false);
+  R.give('nailgun'); R.give('nails', 3); game.equip('nailgun');
+  assert.ok(HE.expectedHit(b2, b2.enemies[0], HE.weapon(R, 'gun'), 'gun') > HE.expectedHit(b2, b2.enemies[0], axe, 'melee') * 3);
+  assert.ok(b2.commands().some(c => c.type === 'shoot' && c.label === '사격 3'));
+  assert.ok(b2.commands().some(c => c.type === 'swap'), '근접 무기가 둘이면 바꾸기');
+});
+
+test('무기: 약점을 못 찌르면 봇은 도망치고, 약점이 있으면 싸운다', async () => {
+  const cmdFor = (setup, enemies) => {
+    const { game } = newGame(42);
+    setup(game);
+    const b = new HE.Battle(game, enemies, false);
+    return HE.autoBattleCommand(b).type;
+  };
+  assert.equal(cmdFor(g => { g.rules.give('iv_pole'); g.equip('iv_pole'); }, ['rokurokubi']), 'flee');
+  assert.equal(cmdFor(g => { g.rules.give('fire_axe'); g.equip('fire_axe'); }, ['rokurokubi']), 'attack');
+  assert.equal(cmdFor(g => { g.rules.give('iv_pole'); g.equip('iv_pole'); }, ['onmoraki', 'onmoraki']), 'flee');
+  assert.equal(cmdFor(g => { g.rules.give('nailgun'); g.rules.give('nails', 6); g.equip('nailgun'); }, ['onmoraki']), 'shoot');
+  assert.equal(cmdFor(g => { g.rules.give('iv_pole'); g.equip('iv_pole'); }, ['guard']), 'attack', '사람은 싸울 만하다');
+});
+
+test('서브퀘스트: 아이 그림 → 곰인형 열쇠 → 소화전함 도끼, 방전된 네일건 → 발전기 충전', async () => {
+  const { game, ui } = newGame(43);
+  const R = game.rules;
+  await game.runEvent('3F', 's');
+  assert.ok(!R.hasItem('fire_axe'), '열쇠 없이는 안 열린다');
+  await game.runEvent('3F', 'k');
+  assert.ok(R.hasFlag('saw_drawing') && R.hasJournal('child_drawing'));
+  await game.runEvent('3F', 'p');
+  assert.ok(R.hasItem('fire_key'));
+  await game.runEvent('3F', 's');
+  assert.ok(R.hasItem('fire_axe') && !R.hasItem('fire_key'));
+  assert.equal(game.state.equip.melee, 'fire_axe');
+  // 네일건
+  await game.runEvent('2F', 'r');
+  assert.ok(R.hasItem('nailgun_dead'));
+  ui.want.push('올린다');
+  await game.runEvent('2F', 'l');
+  assert.ok(R.hasFlag('power_on') && R.hasItem('nailgun') && !R.hasItem('nailgun_dead'));
+  assert.equal(R.count('nails'), 6);
+  assert.equal(game.state.equip.gun, 'nailgun');
 });

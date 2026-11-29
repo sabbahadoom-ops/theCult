@@ -25,6 +25,35 @@
     return { ok: true, text: `${HE.josa(def.name, '을/를')} 사용했다. HP ${st.hp - before} 회복.` };
   };
 
+  // ------------------------------------------------------------------ 무기와 속성
+  // 장비: state.equip = { melee: 근접 무기 id | null, gun: 총 id | null }. 근접 칸이 비면 맨손(타격, 위력 0).
+  // 몬스터: weak(약점 속성) ×1.5, resist(내성) ×0.25, 그 밖은 armor (악마 0.5 — 평범한 공격은 반쯤 흘려보낸다, 사람 1).
+  const FIST = { id: null, name: '맨손', short: '맨손', slot: 'melee', type: 'blunt', power: 0 };
+  HE.WEAK_MULT = 1.5;
+  HE.RESIST_MULT = 0.25;
+  HE.weapon = function (rules, slot) {
+    const id = rules.state.equip && rules.state.equip[slot];
+    const def = id && rules.sc.items[id];
+    if (def && rules.hasItem(id)) return Object.assign({ id }, def);
+    return slot === 'melee' ? FIST : null;
+  };
+  HE.meleeWeapons = rules => Object.keys(rules.state.items)
+    .filter(id => { const d = rules.sc.items[id]; return d && d.kind === 'weapon' && d.slot === 'melee' && rules.hasItem(id); });
+  HE.typeName = (rules, t) => (rules.sc.damageTypes && rules.sc.damageTypes[t]) || t;
+  HE.typeMult = function (def, type) {
+    if ((def.weak || []).includes(type)) return { mult: HE.WEAK_MULT, tag: 'weak' };
+    if ((def.resist || []).includes(type)) return { mult: HE.RESIST_MULT, tag: 'resist' };
+    const armor = def.armor != null ? def.armor : 1;
+    return { mult: armor, tag: armor < 1 ? 'armor' : null };
+  };
+  // 한 번 칠 때의 평균 피해 어림 (봇의 판단과 테스트용). 고유 규칙의 상태(접시·목·굳음)도 반영한다.
+  HE.expectedHit = function (battle, e, w, mode) {
+    const st = battle.state, fx = HE.statFx(st);
+    let d = ((mode === 'gun' ? fx.gunBase : st.atk) + w.power) * HE.typeMult(e.def, w.type).mult * (1 + fx.crit * 0.5);
+    if (mode !== 'gun' && e.def.evadeMelee) d *= 1 - e.def.evadeMelee;
+    return e.beh && e.beh.expect ? e.beh.expect(battle, e, d) : d;
+  };
+
   HE.gainExp = function (state, exp) {
     const P = HE.PLAYER;
     const msgs = [];
@@ -70,11 +99,16 @@
     }
 
     alive() { return this.enemies.filter(e => e.hp > 0); }
-    canFlee() { return !this.boss && !this.alive().some(e => e.beh && e.beh.noFlee); }
+    canFlee() { return !this.boss && !this.alive().some(e => e.beh && (typeof e.beh.noFlee === 'function' ? e.beh.noFlee(e) : e.beh.noFlee)); }
 
     // 이번 턴에 고를 수 있는 명령. 고유 규칙이 명령을 더할 수 있다 (의례, 봉인 등).
     commands() {
-      const list = [{ type: 'attack', label: '공격' }, { type: 'defend', label: '방어' }, { type: 'observe', label: '관찰' }];
+      const list = [{ type: 'attack', label: '공격' }];   // 든 무기는 HUD에 보인다
+      const gun = HE.weapon(this.rules, 'gun');
+      if (gun) { const n = this.rules.count(gun.ammo); list.push({ type: 'shoot', label: `사격 ${n}`, disabled: n <= 0 }); }
+      list.push({ type: 'defend', label: '방어' }, { type: 'observe', label: '관찰' });
+      const next = this.nextMelee();
+      if (next) list.push({ type: 'swap', label: '무기 교체' });
       for (const e of this.alive()) {
         if (!e.beh || !e.beh.commands) continue;
         for (const c of e.beh.commands(this, e)) if (!list.some(x => x.type === c.type)) list.push(c);  // 같은 몹 둘이면 한 번만
@@ -82,6 +116,48 @@
       list.push({ type: 'item', label: '아이템' });
       list.push({ type: 'flee', label: '도주', disabled: !this.canFlee() });
       return list;
+    }
+
+    // 근접 무기가 둘 이상이면 다음 것 (한 턴 써서 바꿔 든다)
+    nextMelee() {
+      const ids = HE.meleeWeapons(this.rules);
+      if (ids.length < 2) return null;
+      const cur = this.state.equip && this.state.equip.melee;
+      const id = ids[(ids.indexOf(cur) + 1) % ids.length];
+      return Object.assign({ id }, this.rules.sc.items[id]);
+    }
+
+    // 무기로 한 번 친다. mode: 'melee' | 'gun'
+    async strike(e, w, mode) {
+      const st = this.state, fx = HE.statFx(st);
+      const idx = this.enemies.indexOf(e);
+      if (mode === 'melee' && e.def.evadeMelee && this.rng() < e.def.evadeMelee) {
+        await this.log((e.def.evadeText || '{name}가 공격을 피했다.').replace('{name}', e.name));
+        return;
+      }
+      let dmg = Math.max(1, (mode === 'gun' ? fx.gunBase : st.atk) + w.power + this.rng.int(-2, 2));
+      const crit = this.rng() < fx.crit;
+      if (crit) dmg *= 1.5;
+      const tm = HE.typeMult(e.def, w.type);
+      const hit = e.beh && e.beh.onHit ? e.beh.onHit(this, e, dmg * tm.mult) : { dmg: dmg * tm.mult };
+      if (hit.absorbed) {
+        this.fx('hit', idx);
+        await this.log(hit.text, 'warn');
+        return;
+      }
+      dmg = Math.max(1, Math.round(hit.dmg));
+      e.hp = Math.max(0, e.hp - dmg);
+      this.fx('hit', idx);
+      const tag = tm.tag === 'weak' ? ' 약점을 찔렀다!' : tm.tag === 'resist' ? ' 거의 먹히지 않는다…' : '';
+      await this.log(`${crit ? '급소를 노렸다! ' : ''}${hit.text ? hit.text + ' ' : ''}${e.name}에게 ${dmg}의 피해.${tag}`, tm.tag === 'weak' ? 'good' : null);
+      if (tm.tag === 'armor' && !this.armorNoted && e.hp > 0) {
+        this.armorNoted = true;
+        await this.log('악마의 몸은 평범한 공격을 반쯤 흘려보낸다. 약점을 찾거나, 도망쳐야 한다.', 'warn');
+      }
+      if (e.hp <= 0) {
+        this.fx('kill', idx);
+        await this.log(`${HE.josa(e.name, '을/를')} 쓰러뜨렸다.`);
+      }
     }
 
     // 적 이름 옆에 붙일 상태 표시 (알아낸 경우에만)
@@ -172,27 +248,21 @@
       this.game.pt && this.game.pt('command', cmd.type);
       const blind = this.blind;   // 손전등에 눈이 부신 상태는 이번 차례까지만
       this.blind = null;
-      if (cmd.type === 'attack') {
+      if (cmd.type === 'attack' || cmd.type === 'shoot') {
         const e = this.enemies[cmd.target] && this.enemies[cmd.target].hp > 0 ? this.enemies[cmd.target] : this.alive()[0];
         if (!e) return null;
         if (blind && this.rng() < blind.miss) { await this.log(blind.text); return null; }
-        let dmg = Math.max(1, st.atk + this.rng.int(-2, 2));
-        const crit = this.rng() < HE.statFx(st).crit;
-        if (crit) dmg = Math.round(dmg * 1.5);
-        const hit = e.beh && e.beh.onHit ? e.beh.onHit(this, e, dmg) : { dmg };
-        if (hit.absorbed) {
-          this.fx('hit', this.enemies.indexOf(e));
-          await this.log(hit.text, 'warn');
-          return null;
+        if (cmd.type === 'shoot') {
+          const gun = HE.weapon(this.rules, 'gun');
+          if (!gun || !this.rules.hasItem(gun.ammo)) { await this.log('쏠 것이 없다.'); return null; }
+          this.rules.take(gun.ammo, 1);
+          await this.strike(e, gun, 'gun');
+        } else {
+          await this.strike(e, HE.weapon(this.rules, 'melee'), 'melee');
         }
-        dmg = hit.dmg;
-        e.hp = Math.max(0, e.hp - dmg);
-        this.fx('hit', this.enemies.indexOf(e));
-        await this.log(`${crit ? '급소를 노렸다! ' : ''}${hit.text ? hit.text + ' ' : ''}${e.name}에게 ${dmg}의 피해.`);
-        if (e.hp <= 0) {
-          this.fx('kill', this.enemies.indexOf(e));
-          await this.log(`${HE.josa(e.name, '을/를')} 쓰러뜨렸다.`);
-        }
+      } else if (cmd.type === 'swap') {
+        const next = this.nextMelee();
+        if (next) { this.game.equip ? this.game.equip(next.id) : (st.equip.melee = next.id); await this.log(`${HE.josa(next.name, '을/를')} 바꿔 들었다.`); }
       } else if (cmd.type === 'defend') {
         this.defending = true;
         await this.log('몸을 웅크리고 방어 자세를 취했다.');
@@ -201,7 +271,7 @@
         const e = this.alive().find(x => x.beh) || this.alive()[0];
         if (!e) return null;
         const text = e.beh && e.beh.observe ? e.beh.observe(this, e) : genericObserve(e);
-        await this.log(text);
+        await this.log(e.def.weakHint ? `${text} ${e.def.weakHint}` : text);
         const fo = HE.statFx(st).freeObserve;
         if (fo > 0 && this.rng() < fo) { await this.log('한눈에 꿰뚫어 봤다. 한 번 더 움직일 수 있다. (지혜)', 'good'); return 'again'; }
       } else if (cmd.type === 'item') {
@@ -298,6 +368,7 @@
     },
     p(e) { return e.def.behavior; },
     artState(e) { return e.bs.phase; },   // 그림: monsters.<id>.images.solve / coagula / imbalance
+    expect(b, e, d) { const ph = e.bs.phase; return ph === 'coagula' ? 0 : ph === 'imbalance' ? d * (this.p(e).imbalance.damageMult || 2) : d; },
     tip(b, e) { const t = this.known(b, e) && this.phase(e).tip; return t ? b.rules.sceneValue(t) : null; },
     phase(e) { return this.p(e)[e.bs.phase]; },
     left(e) { return this.phase(e).turns - e.bs.t; },
@@ -396,6 +467,7 @@
     init(b, e) { e.bs = { dry: false, observed: false, bowed: false }; },
     p(e) { return e.def.behavior; },
     artState(e) { return e.bs.dry ? 'dry' : 'full'; },   // 그림: monsters.<id>.images.dry (full이 없으면 기본 그림)
+    expect(b, e, d) { const p = this.p(e); return e.bs.dry ? d * (p.dry.damageMult || 1) : Math.max(0, d - (p.regen || 0)); },
     tip(b, e) { const t = this.known(b, e) && this.p(e)[e.bs.dry ? 'dry' : 'full'].tip; return t ? b.rules.sceneValue(t) : null; },
     known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || b.rules.knowsMonster(e.id) || !!(k && b.rules.cond(k)); },
     label(b, e) { return this.known(b, e) ? this.p(e)[e.bs.dry ? 'dry' : 'full'].label : null; },
@@ -460,12 +532,13 @@
     })();
   }
 
-  // 목 (로쿠로쿠비): 목이 길게 늘어나 따라붙으므로 도망칠 수 없다.
-  //   every번째 차례마다 목을 늘이고(예고), 다음 차례에 머리 위에서 내리꽂는다.
+  // 목 (로쿠로쿠비): every번째 차례마다 목을 늘이고(예고), 다음 차례에 머리 위에서 내리꽂는다.
+  //   늘어난 목이 퇴로를 감고 있는 동안은 도망칠 수 없다.
   //   늘어난 동안 몸통은 무방비 — 그때 치면 피해가 커지고 목이 되돌아와 내리꽂기가 취소된다 (되돌아온 다음 차례는 휘청).
   HE.Behaviors.neck = {
-    noFlee: true,
-    init(b, e, p) { e.bs = { n: 0, stretched: false, snapped: false, observed: false }; if (p.noFleeText && !b.introLines.includes(p.noFleeText)) b.introLines.push(p.noFleeText); },
+    noFlee: e => e.bs.stretched,
+    init(b, e) { e.bs = { n: 0, stretched: false, snapped: false, observed: false }; },
+    expect(b, e, d) { return e.bs.stretched ? d * (this.p(e).stretched.damageMult || 2) : d; },
     p(e) { return e.def.behavior; },
     st(e) { return this.p(e)[e.bs.stretched ? 'stretched' : 'coiled']; },
     artState(e) { return e.bs.stretched ? 'stretched' : 'coiled'; },
@@ -497,6 +570,7 @@
       if (++s.n >= (p.every || 3)) {
         s.stretched = true;
         await b.log(p.stretchText.replace('{name}', e.name), 'warn');
+        if (p.noFleeText) await b.log(p.noFleeText, 'warn');
         b.tip(e);
         return;
       }
@@ -611,7 +685,21 @@
       if (st.hp < st.maxHp - 25 && heals.length) return { type: 'item', id: heals[heals.length - 1] };
       return boss.beh.known(battle, boss) ? { type: 'defend' } : { type: 'observe' };
     }
+    // 무기 고르기: 지금 든 근접 무기 / 바꿔 들 무기 / 사격 중 기대 피해가 가장 큰 것
     alive.sort((a, b) => a.hp - b.hp);
-    return { type: 'attack', target: battle.enemies.indexOf(alive[0]) };
+    const target = alive[0];
+    const melee = HE.weapon(battle.rules, 'melee'), gun = HE.weapon(battle.rules, 'gun'), next = battle.nextMelee();
+    const hitM = e => HE.expectedHit(battle, e, melee, 'melee');
+    const hitG = e => (has('shoot') && gun ? HE.expectedHit(battle, e, gun, 'gun') : 0);
+    const hitN = e => (next ? HE.expectedHit(battle, e, next, 'melee') : 0);
+    const best = e => Math.max(hitM(e), hitG(e), hitN(e));
+    // 이길 수 없는 싸움이면 도망친다 (약점을 못 찌르면 악마는 거의 쓰러지지 않는다)
+    if (!opts.blind && !opts.noFlee && battle.canFlee()) {
+      const turns = alive.reduce((t, e) => t + e.hp / Math.max(0.5, best(e)), 0);
+      if (turns > (opts.fleeTurns || 6)) return { type: 'flee' };
+    }
+    if (!opts.blind && next && hitN(target) > hitM(target) * 1.4 && hitN(target) >= hitG(target)) return { type: 'swap' };
+    if (!opts.blind && hitG(target) > hitM(target)) return { type: 'shoot', target: battle.enemies.indexOf(target) };
+    return { type: 'attack', target: battle.enemies.indexOf(target) };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

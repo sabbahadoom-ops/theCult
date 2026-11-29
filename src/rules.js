@@ -12,6 +12,7 @@
       floor: s.floor, x: s.x, y: s.y, dir: s.dir,
       lv: 1, exp: 0, maxHp: P.baseHp, hp: P.baseHp, atk: P.baseAtk,
       stats: HE.newStats(), statPoints: 0,   // 능력치와 아직 안 쓴 점수
+      equip: { melee: null, gun: null },     // 든 무기 (아이템 id)
       items: {},     // id → 개수
       flags: {},     // 범위가 붙은 키 → true   ('power_on', '2F/warned_leak')
       selfs: {},     // '층:글자:이름' → true

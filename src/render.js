@@ -37,6 +37,7 @@
     payphone: M(0.36, 0.36, 0.82, [56, 86, 136], null, 'screen'),
     television: M(0.56, 0.46, 0.56, [46, 46, 48], null, 'screen'),
     mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
+    fire_cabinet: M(0.62, 0.24, 0.82, [168, 40, 34], null, 'firebox'),
   };
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
   const STEP_MODEL = { side: [122, 122, 116], top: [158, 158, 150], face: 'step' };
@@ -911,6 +912,18 @@
       case 'frame':
         if (v > 0.55) return u < 0.12 || u > 0.88 ? dim(s, 0.6) : OUT;
         return v < 0.3 ? [196, 200, 192] : s;
+      case 'firebox': {
+        // 붉은 함, 유리문 너머 감긴 호스와 도끼 (열면 도끼 자리가 빈다)
+        if (u < 0.08 || u > 0.92 || v < 0.06 || v > 0.94) return dim(s, 0.6);
+        if (v > 0.8) return v < 0.84 ? dim(s, 0.5) : s;   // 아래 칸
+        const gu = (u - 0.08) / 0.84, gv = (v - 0.06) / 0.74;
+        const hose = Math.hypot(gu - 0.34, gv - 0.5);
+        if (hose > 0.12 && hose < 0.27 && ((hose * 40) | 0) % 2 === 0) return [196, 60, 44];
+        if (!open && gu > 0.66 && gu < 0.72 && gv > 0.16 && gv < 0.9) return [120, 92, 60];           // 도끼 자루
+        if (!open && gu > 0.6 && gu < 0.86 && gv > 0.12 && gv < 0.32) return [196, 200, 204];        // 도끼날
+        if (((gu + gv) * 7) % 1 < 0.05) return [210, 220, 224];                                       // 유리 반사
+        return open ? [52, 30, 28] : [90, 70, 70];
+      }
       case 'mirror':
         if (u > 0.08 && u < 0.92 && v > 0.06 && v < 0.8) return ((u + v) * 9) % 1 < 0.08 ? [220, 230, 235] : [120, 132, 140];
         return [90, 80, 60];

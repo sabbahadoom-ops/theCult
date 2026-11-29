@@ -20,6 +20,8 @@ async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' }
   await bot.examineAt(5, 7);                        // 실험 기록 (실험실을 지나며 첫 전투)
   assert.ok(game.rules.hasSelf('4F', 'b', 'done'), '실험실 첫 전투');
   await bot.examineAt(0, 2);                        // 휴게실 진통제
+  await bot.examineAt(9, 0);                        // 수술 준비실 카트 → 링거대
+  assert.equal(st.equip.melee, 'iv_pole');
   await bot.goto(0, 5, '3층으로 내려간다');
   assert.equal(st.floor, '3F');
 
@@ -29,18 +31,27 @@ async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' }
   assert.ok(game.rules.hasItem('card_lv1'));
   await bot.examineAt(5, 5, '기록한다');             // 세이브
   assert.ok(game.saveStore.exists());
-  await bot.examineAt(6, 8);                        // 약제실
+  await bot.examineAt(6, 8);                        // 간호사실 약품 선반 → 수간호사 사물함 열쇠
+  // 서브퀘스트: 아이 그림 → 곰인형 열쇠 → 소화전함 도끼 (로쿠로쿠비의 약점)
+  await bot.examineAt(0, 2);
+  await bot.examineAt(6, 11);
+  await bot.examineAt(5, 0);
+  assert.equal(st.equip.melee, 'fire_axe');
   await bot.goto(11, 5, '2층으로 내려간다');
   assert.equal(st.floor, '2F');
 
   // 2F 수술·검사 구역
-  await bot.examineAt(9, 0);                        // 의국 메모
+  await bot.examineAt(9, 0);                        // 의국 메모 (경비 암호)
+  await bot.examineAt(2, 0);                        // 수간호사 사물함 → 선향 (온모라키)
+  assert.ok(game.rules.hasItem('incense'));
   await bot.examineAt(0, 3, '올린다');               // 발전기
   assert.ok(game.rules.hasFlag('power_on'));
   assert.equal(game.rules.isDark('2F', 0, 3), false);
   await bot.examineAt(5, 8);                        // 카드키 Lv2
   await bot.examineAt(6, 6);                        // 비밀번호
-  await bot.examineAt(6, 11);                       // 공급실
+  await bot.examineAt(6, 11);                       // 공급실 → 방전된 네일건
+  await bot.examineAt(0, 3);                        // 발전기 충전 단자 → 네일건
+  assert.equal(st.equip.gun, 'nailgun');
   assert.ok(game.rules.hasItem('card_lv2'));
 
   if (withSafe) {

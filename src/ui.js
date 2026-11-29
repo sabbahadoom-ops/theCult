@@ -180,11 +180,11 @@
         const prompt = `HP ${st.hp}/${st.maxHp}${charging ? ' — 큰 공격이 온다' : ''} · 어떻게 할까?`;
         const i = await this.choose(prompt, cmds.map(c => c.label), { head: `전투 · ${b.turn}턴`, disabled, row: true });
         const type = cmds[i] && cmds[i].type;
-        if (type === 'attack') {
+        if (type === 'attack' || type === 'shoot') {
           const alive = b.alive();
-          if (alive.length <= 1) return { type: 'attack', target: alive.length ? b.enemies.indexOf(alive[0]) : -1 };
-          const t = await this.choose('누구를 공격할까?', alive.map(e => `${e.name}  (HP ${e.hp})`).concat(['뒤로']), { head: '전투', cancel: alive.length });
-          if (t < alive.length) return { type: 'attack', target: b.enemies.indexOf(alive[t]) };
+          if (alive.length <= 1) return { type, target: alive.length ? b.enemies.indexOf(alive[0]) : -1 };
+          const t = await this.choose(type === 'shoot' ? '누구를 쏠까?' : '누구를 공격할까?', alive.map(e => `${e.name}  (HP ${e.hp})`).concat(['뒤로']), { head: '전투', cancel: alive.length });
+          if (t < alive.length) return { type, target: b.enemies.indexOf(alive[t]) };
         } else if (type === 'item') {
           const ids = HE.healItems(b.rules);
           if (!ids.length) { await this.battleLog('쓸 수 있는 회복 아이템이 없다.'); continue; }
@@ -329,10 +329,21 @@
       this.el.compass.textContent = HE.DIR_KO[st.dir];
       const items = game.world.sc.items;
       const keys = Object.keys(st.items).filter(id => items[id] && items[id].kind === 'key');
-      const sig = keys.join(',');
+      // 든 무기 (총은 남은 탄)
+      const arms = [];
+      const melee = HE.weapon(game.rules, 'melee'), gun = HE.weapon(game.rules, 'gun');
+      if (melee.id) arms.push(melee.name);
+      if (gun) arms.push(`${gun.name} ${game.rules.count(gun.ammo)}`);
+      const sig = arms.join('|') + '#' + keys.join(',');
       if (sig !== this.keySig) {
         this.keySig = sig;
         this.el.keyitems.innerHTML = '';
+        for (const name of arms) {
+          const li = this.doc.createElement('li');
+          li.className = 'wpn';
+          li.textContent = name;
+          this.el.keyitems.appendChild(li);
+        }
         for (const id of keys) {
           const li = this.doc.createElement('li');
           li.textContent = items[id].name;
@@ -514,12 +525,22 @@
       if (this.menuTab === 'items') {
         const ids = Object.keys(st.items);
         const heal = ids.filter(id => sc.items[id] && sc.items[id].kind === 'heal');
-        const keys = ids.filter(id => sc.items[id] && sc.items[id].kind !== 'heal');
+        const arms = ids.filter(id => sc.items[id] && (sc.items[id].kind === 'weapon' || sc.items[id].kind === 'ammo'));
+        const keys = ids.filter(id => sc.items[id] && !['heal', 'weapon', 'ammo'].includes(sc.items[id].kind));
         const row = (id, usable) => {
           const it = sc.items[id];
           const desc = it.desc || (it.heal === 'full' ? 'HP 전부 회복. 쓰러질 때 자동으로 사용된다.' : `HP ${it.heal} 회복.`);
           return `<li class="item"><span class="nm">${esc(it.name)}</span><span class="ct">×${st.items[id]}${usable ? ` <button type="button" class="use" data-use="${esc(id)}" ${st.hp >= st.maxHp || g.busy ? 'disabled' : ''}>사용</button>` : ''}</span><span class="ds">${esc(desc)}</span></li>`;
         };
+        const eq = st.equip || {};
+        const armRow = id => {
+          const it = sc.items[id];
+          const held = eq[it.slot] === id;
+          const kind = it.kind === 'ammo' ? '' : `${HE.typeName(g.rules, it.type)} · 위력 ${it.power}${it.slot === 'gun' ? ' (사격)' : ''}`;
+          const btn = it.kind === 'weapon' ? (held ? '<em class="held">들고 있음</em>' : ` <button type="button" class="use" data-equip="${esc(id)}" ${g.busy ? 'disabled' : ''}>들기</button>`) : `×${st.items[id]}`;
+          return `<li class="item"><span class="nm">${esc(it.name)}</span><span class="ct">${btn}</span><span class="ds">${esc([kind, it.desc].filter(Boolean).join(' — '))}</span></li>`;
+        };
+        h += `<h3>무기</h3>${arms.length ? `<ul>${arms.map(armRow).join('')}</ul>` : '<p class="empty">맨손 (타격 · 위력 0)</p>'}`;
         h += `<h3>회복</h3>${heal.length ? `<ul>${heal.map(id => row(id, true)).join('')}</ul>` : '<p class="empty">없음</p>'}`;
         h += `<h3>열쇠 · 기록</h3>${keys.length ? `<ul>${keys.map(id => row(id, false)).join('')}</ul>` : '<p class="empty">없음</p>'}`;
         h += `<p class="muted">HP ${st.hp}/${st.maxHp}</p>`;
@@ -572,6 +593,10 @@
       }
       body.innerHTML = h;
       this.bindExport(body);
+      body.querySelectorAll('[data-equip]').forEach(b => b.addEventListener('click', () => {
+        if (g.busy) return;
+        if (g.equip(b.dataset.equip)) { this.toast(`${g.world.sc.items[b.dataset.equip].name}을(를) 들었다.`, 'note'); this.renderMenu(); }
+      }));
       body.querySelectorAll('[data-use]').forEach(b => b.addEventListener('click', () => {
         const r = HE.useHealItem(g.rules, b.dataset.use);
         if (r.ok) g.pt('heal', 'field');

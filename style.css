@@ -238,6 +238,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lv .exp { margin-left: 10px; }
 .keyitems { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .keyitems li { border: 1px solid var(--line); color: var(--amber); padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+.keyitems li.wpn { background: var(--amber); color: #15130f; border-color: var(--amber); }
+.menu-body em.held { font-style: normal; font-size: 0.85em; color: #8a5a16; }
 
 /* ---------------------------------------------------------------- 조작 패드 (터치 기기) */
 .pad { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: min(420px, 100%); }

@@ -67,6 +67,7 @@
         st.statPoints = st.lv - 1;
       }
       st.statPoints = st.statPoints || 0;
+      st.equip = st.equip || { melee: null, gun: null };
       HE.syncAtk(st);
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
@@ -439,7 +440,20 @@
       const def = this.world.sc.items[id];
       this.sfx('item');
       this.toast(`${def ? def.name : id} ×${n}`, 'item');
+      // 무기는 주우면 바로 든다 (근접은 새것으로 바꿔 들고, 메뉴 › 소지품이나 전투의 "바꾸기"로 되돌릴 수 있다)
+      if (def && def.kind === 'weapon') {
+        const eq = this.state.equip;
+        if (def.slot === 'melee' || !eq[def.slot]) { this.equip(id); this.toast(`${HE.josa(def.name, '을/를')} 손에 들었다.`, 'note'); }
+      }
       this.notify();
+    }
+
+    equip(id) {
+      const def = this.world.sc.items[id];
+      if (!def || def.kind !== 'weapon' || !this.rules.hasItem(id)) return false;
+      this.state.equip[def.slot] = id;
+      this.notify();
+      return true;
     }
 
     // 스크립트 밖(전투의 관찰 등)에서 단서를 남길 때
