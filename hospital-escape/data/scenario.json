@@ -146,7 +146,7 @@
       "name": "로쿠로쿠비",
       "source": "도리야마 세키엔 『화도백귀야행』(1776)",
       "image": "art/rokurokubi.png",
-      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬고 후광을 지움",
       "hp": 26,
       "atk": 5,
       "exp": 8
@@ -155,7 +155,7 @@
       "name": "온모라키",
       "source": "도리야마 세키엔 『금석화도속백귀』(1779)",
       "image": "art/onmoraki.png",
-      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
       "hp": 22,
       "atk": 6,
       "exp": 8
