@@ -259,27 +259,37 @@
     has: id => !!MONSTERS[id],
     // 시나리오의 그림을 읽어 임시 그림 대신 쓴다. 단일 파일 빌드는 HE_BUNDLE.images에 들어 있다.
     //   monsters.<id>.image          기본 정면 그림
-    //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula/imbalance)
+    //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula).
+    //                                배열이면 그 그림들 사이를 오가며 떨린다 (바포메트 imbalance)
     //   sprites.<model>.image        복도 빌보드 (worldH가 없으면 임시 그림의 키를 따른다)
     // 실패해도 게임은 임시 그림으로 계속된다.
     load(world, base) {
       const bundled = (root.HE_BUNDLE && root.HE_BUNDLE.images) || {};
       const sc = world.sc;
-      const jobs = [];
+      const jobs = [], flickers = [];
       const add = (key, path, maxH, extra) => jobs.push(
         fromImage(bundled[path] || `${base}/${path}`, maxH)
           .then(art => { cache[key] = Object.assign(art, extra); })
           .catch(e => console.warn(`그림 ${path}을 읽지 못해 임시 그림을 쓴다: ${e.message}`)));
       for (const [id, m] of Object.entries(sc.monsters || {})) {
         if (m.image) add('m:' + id, m.image, ART_H);
-        for (const [state, path] of Object.entries(m.images || {})) add(`m:${id}@${state}`, path, ART_H);
+        for (const [state, path] of Object.entries(m.images || {})) {
+          if (!Array.isArray(path)) { add(`m:${id}@${state}`, path, ART_H); continue; }
+          // 그림 여러 장: 그 사이를 점 단위로 오가며 떨린다 (바포메트 불균형 — 형체가 정해지지 않는다)
+          const parts = [];
+          path.forEach((p, i) => add(`m:${id}@${state}#${i}`, p, ART_H));
+          flickers.push(() => {
+            path.forEach((p, i) => { const a = cache[`m:${id}@${state}#${i}`]; if (a) parts.push(a); });
+            if (parts.length) cache[`m:${id}@${state}`] = { flicker: parts, w: parts[0].w, h: parts[0].h, data: parts[0].data, image: true };
+          });
+        }
       }
       for (const [model, sp] of Object.entries(sc.sprites || {})) {
         if (!sp.image) continue;
         const proc = this.sprite(model);
         add('s:' + model, sp.image, SPRITE_H, { worldH: sp.worldH || (proc && proc.worldH) || 0.9 });
       }
-      return Promise.all(jobs);
+      return Promise.all(jobs).then(() => { for (const f of flickers) f(); });
     },
   };
 

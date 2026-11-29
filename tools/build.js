@@ -19,7 +19,7 @@ const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
 const artPaths = [];
 for (const m of Object.values(sc.monsters || {})) {
   if (m.image) artPaths.push(m.image);
-  artPaths.push(...Object.values(m.images || {}));
+  for (const v of Object.values(m.images || {})) artPaths.push(...[].concat(v));   // 배열이면 여러 장
 }
 for (const sp of Object.values(sc.sprites || {})) if (sp.image) artPaths.push(sp.image);
 const images = {};

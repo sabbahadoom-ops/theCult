@@ -245,9 +245,10 @@ test('앞면이 정해진 오브젝트는 앞쪽에서만 조사된다', async (
   // 발전기 제어반(0,3)은 동쪽을 향한다: 남쪽(0,4)에서 북쪽을 보면 옆면
   assert.deepEqual(R.examineSpots('2F', 0, 3), [[1, 3, 'W']]);
   st.x = 0; st.y = 4; st.dir = 'N';
-  assert.equal(game.frontInfo(), 'side');
+  assert.equal(game.frontInfo(), null, '옆면에서는 힌트도 없다');
+  const before = ui.lines.length;
   await game.perform('examine');
-  assert.match(ui.lines.at(-1), /동쪽을 향해/);
+  assert.equal(ui.lines.length, before, '옆면에서 조사하면 아무 문구 없이 반응하지 않는다');
   assert.equal(R.hasFlag('power_on'), false);
   st.x = 1; st.y = 3; st.dir = 'W';
   assert.equal(game.frontInfo(), 'object');
@@ -588,4 +589,45 @@ test('대화에 응하는 NPC(approach)는 조사하는 동안 앞으로 다가�
   // approach가 없는 오브젝트(표본 병 등)는 움직이지 않는다
   const jars = Object.values(game.world.floors).flatMap(f => Object.values(f.def.events)).filter(ev => ev.object && ev.object.model === 'specimen_jar');
   assert.ok(jars.length && jars.every(ev => !ev.object.approach));
+});
+
+test('관찰로 알게 된 고유 규칙은 다음 전투에서도 처음부터 쓸 수 있다 (세이브에도 남는다)', async () => {
+  const { game } = newGame(13);
+  game.state.maxHp = game.state.hp = 999;
+  const firstCmds = [];
+  const look = b => { firstCmds.push(b.commands().map(c => c.type)); return { type: 'observe' }; };
+  const atk = () => ({ type: 'attack', target: 0 });
+  await kappaBattle(game, [look, atk, atk, atk, atk, atk, atk, atk, atk, atk]);
+  assert.ok(!firstCmds[0].includes('bow'), '단서도 관찰도 없으면 처음엔 인사가 없다');
+  assert.ok(game.rules.knowsMonster('kappa'));
+  // 다음 조우: 조우하자마자 인사
+  const second = [];
+  const peek = b => { second.push(b.commands().map(c => c.type)); return { type: 'bow' }; };
+  await kappaBattle(game, [peek, atk, atk, atk, atk, atk, atk, atk, atk, atk]);
+  assert.ok(second[0].includes('bow'));
+  const saved = JSON.parse(JSON.stringify(game.serialize()));
+  assert.equal(saved.known.kappa, true);
+});
+
+test('단서가 있으면 전투 시작·상태 변화 때 공략 팝업, 없으면 띄우지 않는다', async () => {
+  // 바포메트: 실험실 메모(know_solve_coagula)가 있으면 SOLVE 팁 → 3턴 뒤 COAGULA 팁
+  const { game, ui } = newGame(3);
+  game.state.maxHp = game.state.hp = 999;
+  game.rules.setFlag('know_solve_coagula');
+  const d = () => ({ type: 'defend' });
+  await bossBattle(game, [d, d, d, d]).catch(() => {});
+  assert.match(ui.tips[0], /^SOLVE/);
+  assert.ok(ui.tips.some(t => /^COAGULA: .*방어하거나/.test(t)), '의례를 모르면 방어 쪽 문구');
+  // 단서도 관찰도 없으면 팝업 없음
+  const g2 = newGame(3);
+  g2.game.state.maxHp = g2.game.state.hp = 999;
+  await bossBattle(g2.game, [d, d, d, d]).catch(() => {});
+  assert.equal((g2.ui.tips || []).length, 0);
+  // 갓파: 단서가 있으면 처음에 인사 팁, 인사 뒤 마름 팁
+  const g3 = newGame(13);
+  g3.game.rules.setFlag('know_kappa_plate');
+  const atk = () => ({ type: 'attack', target: 0 });
+  await kappaBattle(g3.game, [() => ({ type: 'bow' }), atk, atk, atk, atk, atk, atk, atk]);
+  assert.match(g3.ui.tips[0], /인사하면/);
+  assert.match(g3.ui.tips[1], /말랐다/);
 });

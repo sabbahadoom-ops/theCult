@@ -62,6 +62,8 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 문 열림: 일반 문·보안 문은 옆으로 미끄러지고, 엘리베이터 문·자동문은 가운데서 갈라진다. 열린 부분은 광선이 지나간다.
 - 오브젝트 `facing`이 있으면 앞면에만 무늬를 그리고 나머지 면은 민판으로 그린다. 앞면이 넓은 쪽이 되도록 상자를 돌린다.
 - 계단 칸(A·B 또는 `scene.type: "stairs"`)은 3D로도 계단으로 보인다: 들어오는 쪽(열린 경계)의 반대편 절반에, 올라가는 계단은 높이가 다른 상자 4단 + 그 위 천장의 검은 구멍, 내려가는 계단은 바닥의 검은 구멍(안쪽으로 갈수록 어두워지는 단과 노란 경고선)으로 그린다. 위·아래가 둘 다 있으면 좌우 반씩 나누고 난간을 두른다(`Renderer.buildStairs`). 카메라가 상자 안에 들어가면 그 상자는 그리지 않는다.
+  - 계단 상자는 칸 경계에서 0.012 안쪽으로 들인다. 벽과 같은 면에 있으면 옆 칸에서 벽 너머로 난간·디딤판이 줄무늬처럼 비친다 (Z 파이팅, 플레이 테스트에서 발견).
+  - 올라가는 계단이 닿는 앞 벽은 디딤판 폭만큼 맨 위 단 높이부터 천장까지 어두운 계단통 입구로 그리고, 안쪽에 위로 갈수록 흐려지는 디딤판 가장자리를 몇 줄 그어 위층으로 이어지게 보인다 (`hitWell`).
 
 ## 조명
 
@@ -103,11 +105,14 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파)와 `solveCoagula`(바포메트) (시나리오 README의 해당 절).
 - `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
 - `monsters.<id>.image`, `imageCredit`: 정면 그림(시나리오 폴더 기준 경로의 배경 투명 PNG)과 출처. 부팅 때 `HE.Art.load`가 기다리지 않고 읽어서 보스 크기(192px 높이)로 미리 부드럽게 줄여 둔다 (렌더러가 가까운 점으로 뽑아서 원본 크기로 두면 하프톤이 자글거린다). 읽기 전이나 실패하면 `art.js` 임시 그림. 단일 파일 빌드는 그림을 data URI로 `HE_BUNDLE.images`에 넣는다. 검증기는 파일이 있는지 본다.
-- `monsters.<id>.images.<상태>`: 고유 규칙의 상태별 그림. 규칙이 `artState(e)`로 상태 이름을 알려 주고(`plate`: `full`/`dry`, `solveCoagula`: `solve`/`coagula`/`imbalance`), 렌더러는 `HE.Art.monster(id, 상태)`로 그림을 고른다. 그림이 바뀌면 `SWAP_MS`(450ms) 동안 위상이 다른 BAYER 문턱으로 두 그림의 점을 나눠 찍어 섞는다.
+- `monsters.<id>.images.<상태>`: 고유 규칙의 상태별 그림. 규칙이 `artState(e)`로 상태 이름을 알려 주고(`plate`: `full`/`dry`, `solveCoagula`: `solve`/`coagula`/`imbalance`), 렌더러는 `HE.Art.monster(id, 상태)`로 그림을 고른다. 그림이 바뀌면 `SWAP_MS`(450ms) 동안 위상이 다른 BAYER 문턱으로 두 그림의 점을 나눠 찍어 섞는다. 값이 배열이면(`flicker`) 그 그림들의 섞는 비율을 시간에 따라 출렁이게 하고 이따금 옆으로 3px 튄다 (바포메트 불균형).
 - `sprites.<model>.image`, `worldH`: 복도 빌보드 그림. 렌더러는 빌보드를 붙잡아 두지 않고 매번 `HE.Art.sprite`에서 받는다 (그림이 나중에 읽혀도 바뀌게). 빌보드는 128px 높이로 줄여 둔다.
 - 이벤트 명령 `take`, `clearFlag`, `journal`.
 - `events.<글자>.scene`: 계단 장면 `{ type: "stairs", label, up, down }`. 값은 상태 문자열이나 `{if, then, else}`.
-- `object.facing`, `object.wrongSideText`: 앞면 방향과 다른 쪽에서 조사했을 때의 문구.
+- `monsters.<id>.behavior.<상태>.tip`: 규칙을 알 때(단서·관찰) 전투 시작과 상태가 바뀔 때 띄우는 공략 문구. 문자열이나 `{if, then, else}`. `Battle.tip(e)` → `ui.cluePop` (1인칭 화면 아래쪽 자막 자리, 4초, 같은 문구는 한 번만).
+- 관찰로 알게 된 몬스터 종류는 `state.known`에 남아 다음 전투에서도 규칙을 안다 (`Rules.knowsMonster`). 세이브에 들어간다.
+- 앞면이 없는 오브젝트를 열면 연 사람 쪽 면을 `state.objectFaces`에 남기고, 렌더러는 그 면에만 열린 구멍을 그린다 (나머지 면은 닫힌 모습).
+- `object.facing`: 앞면 방향. 옆·뒤에서 조사하면 아무 반응이 없다 (힌트·문구 없음 — 플레이 테스트 피드백으로 `wrongSideText`는 없앴다).
 - `object.approach`: 대화에 응하는 NPC 빌보드. 조사 이벤트가 도는 동안 `Game.approach`가 켜지고, 렌더러는 빌보드를 칸 가운데서 보는 쪽으로 0.6칸 당겨 그린다 (앞쪽 경계를 살짝 넘어, 발끝이 화면 높이의 86%·키 66% — 메가텐 대화 장면 비율). 플레이어와의 사이가 문이면 문 앞(0.47칸)까지만. 다가오고 물러나는 데 260ms (애니메이션을 끄면 바로). 화면 연출이라 저장하지 않는다.
 
 ## 몬스터 고유 규칙 (`HE.Behaviors`)

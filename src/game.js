@@ -344,10 +344,8 @@
       if (ch !== '#') {
         const o = this.rules.eventAt(st.floor, nx, ny);
         if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
-          if (!this.rules.examineAllowed(st.floor, nx, ny, d)) {
-            const obj = o.ev.object || {};
-            return this.say(obj.wrongSideText || `이쪽에서는 쓸 수 없다. 앞면이 ${HE.DIR_KO[obj.facing]}쪽을 향해 있다.`);
-          }
+          // 앞면이 정해진 오브젝트를 옆·뒤에서 조사하면 아무 반응이 없다 (문구 없이, 쓸 수 없다는 걸로 충분하다)
+          if (!this.rules.examineAllowed(st.floor, nx, ny, d)) return;
           this.sfx('examine');
           this.pt('examine', st.floor);
           if (!(o.ev.object || {}).approach) return this.runEvent(st.floor, o.letter);
@@ -396,9 +394,7 @@
       if (ch === '#') return null;
       if (ch !== '.' && ch !== 'D' && !this.rules.edgePassable(fl, ch, d)) return 'door';
       const o = this.rules.eventAt(st.floor, st.x + dx, st.y + dy);
-      if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
-        return this.rules.examineAllowed(st.floor, st.x + dx, st.y + dy, d) ? 'object' : 'side';
-      }
+      if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden' && this.rules.examineAllowed(st.floor, st.x + dx, st.y + dy, d)) return 'object';
       return null;
     }
 

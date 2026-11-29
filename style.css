@@ -121,6 +121,17 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .toast.note { color: var(--bone); border-left: 2px solid var(--amber); }
 @keyframes toast { 0% { opacity: 0; transform: translateX(8px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* 전투 단서 팝업: 1인칭 화면 아래쪽 자막 자리 (몬스터 머리·몸통을 가리지 않게) */
+.cluepop {
+  position: absolute; left: 3%; right: 3%; bottom: 3%; transform: translateY(4px);
+  font-size: clamp(11px, 2.1cqw, 15px); line-height: 1.4;
+  background: rgb(10 12 11 / 0.74); color: var(--bone); padding: 5px 10px 6px; border-left: 3px solid var(--amber);
+  border-radius: 2px; pointer-events: none;
+  opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.cluepop.show { opacity: 1; transform: none; }
+.cluepop small { font-family: var(--font-mono); font-size: 0.8em; letter-spacing: 0.2em; color: var(--amber); margin-right: 0.7em; }
+
 .enemies { position: absolute; top: 2.5%; left: 3%; right: 3%; display: flex; gap: 3%; justify-content: center; pointer-events: none; }
 .enemy { flex: 1; max-width: 44%; font-family: var(--font-mono); font-size: clamp(10px, 2cqw, 15px); text-shadow: 0 0 4px #000; }
 .enemy .name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

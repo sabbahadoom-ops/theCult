@@ -68,6 +68,7 @@
       this.hitLed = new Array(W);
       this.hitOut = new Uint8Array(W);
       this.hitAng = new Float32Array(W);
+      this.hitWell = new Float32Array(W);   // >0이면 계단통 입구: 맨 위 디딤판 높이(벽 높이 비율)
       this.floorId = null;
     }
 
@@ -134,15 +135,18 @@
         const fwd = HE.opposite(ent);
         const Fv = HE.DV[fwd], Rv = HE.DV[HE.turnDir(fwd, 1)];
         const cx = x + 0.5, cy = y + 0.5;
-        // 칸 안의 지역 좌표 (a: 안쪽 방향, b: 오른쪽 방향) 사각형 → 월드 AABB
+        // 칸 안의 지역 좌표 (a: 안쪽 방향, b: 오른쪽 방향) 사각형 → 월드 AABB.
+        // 칸 경계(±0.5)에서 살짝 안쪽으로 들인다: 벽과 같은 면에 있으면 옆 칸에서 벽 너머로 줄무늬처럼 비친다 (Z 파이팅)
+        const E = 0.012, cl = v => Math.max(-0.5 + E, Math.min(0.5 - E, v));
         const box = (a0, a1, b0, b1) => {
+          a0 = cl(a0); a1 = cl(a1); b0 = cl(b0); b1 = cl(b1);
           const xs = [], ys = [];
           for (const a of [a0, a1]) for (const b of [b0, b1]) { xs.push(cx + Fv[0] * a + Rv[0] * b); ys.push(cy + Fv[1] * a + Rv[1] * b); }
           return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cx: x, cy: y };
         };
         const upB = up && down ? [-0.5, 0] : [-0.5, 0.5];
         const downB = up && down ? [0, 0.5] : [-0.5, 0.5];
-        const info = { cx, cy, Fv, Rv, a0: A0, a1: A1, hole: down ? downB : null, opening: up ? upB : null };
+        const info = { cx, cy, Fv, Rv, fwd, topH: N * 0.14, a0: A0, a1: A1, hole: down ? downB : null, opening: up ? upB : null };
         this.stairAt[y * fl.w + x] = info;
         if (up) {
           const d = (A1 - A0) / N;
@@ -295,7 +299,7 @@
         const stepX = rx < 0 ? -1 : 1, stepY = ry < 0 ? -1 : 1;
         let sideX = rx < 0 ? (px - mx) * ddx : (mx + 1 - px) * ddx;
         let sideY = ry < 0 ? (py - my) * ddy : (my + 1 - py) * ddy;
-        let t = 30, tex = this.T.hospital_tile_a, side = 0, face = 0, led = null, u = 0, outdoor = 0;
+        let t = 30, tex = this.T.hospital_tile_a, side = 0, face = 0, led = null, u = 0, outdoor = 0, hitX = -1, hitY = -1, hitD = null;
         let darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : 0;
         for (let it = 0; it < 64; it++) {
           const xs = sideX < sideY;
@@ -321,14 +325,14 @@
               }
             }
             if (!pass) {
-              t = tt; tex = et; side = xs ? 0 : 1; led = this._led; u = uu;
+              t = tt; tex = et; side = xs ? 0 : 1; led = this._led; u = uu; hitX = mx; hitY = my; hitD = d;
               outdoor = this._glass && !fl.inBounds(nx, ny) ? 1 : 0;
               face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0;
               break;
             }
           }
           if (fl.isSolid(nx, ny)) {
-            t = tt; tex = this.wallTex(mx, my, d); side = xs ? 0 : 1; u = uAt(xs, tt, px, py, rx, ry);
+            t = tt; tex = this.wallTex(mx, my, d); side = xs ? 0 : 1; u = uAt(xs, tt, px, py, rx, ry); hitX = mx; hitY = my; hitD = d;
             face = ((mx * 4 + HE.dirIndex(d)) * 64 + my) | 0;
             break;
           }
@@ -348,6 +352,14 @@
         this.hitLed[sx] = led;
         this.hitOut[sx] = outdoor;
         this.hitAng[sx] = Math.atan2(ry, rx);
+        // 올라가는 계단이 닿는 앞 벽: 디딤판 폭 안쪽은 위층으로 이어지는 어두운 계단통 입구
+        let well = 0;
+        const si = hitD && fl.inBounds(hitX, hitY) ? this.stairAt[hitY * fw + hitX] : null;
+        if (si && si.opening && hitD === si.fwd) {
+          const b = (px + t * rx - si.cx) * si.Rv[0] + (py + t * ry - si.cy) * si.Rv[1];
+          if (b > si.opening[0] + 0.03 && b < si.opening[1] - 0.03) well = si.topH;
+        }
+        this.hitWell[sx] = well;
       }
     }
 
@@ -368,7 +380,20 @@
         const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(bot));
         const span = bot - top;
         if (this.hitOut[sx]) { this.drawOutdoor(sx, y0, y1, top, span, t); continue; }
+        const well = this.hitWell[sx];
+        const vWell = 1 - well;   // 이 높이(위에서부터 비율)보다 위가 계단통
         for (let y = y0; y <= y1; y++) {
+          if (well && (y - top) / span < vWell) {
+            // 위로 갈수록 멀어지고 어두워지는 디딤판 가장자리 몇 줄
+            const v = (y - top) / span, up = (vWell - v) / vWell;   // 0: 맨 위 디딤판 바로 위, 1: 천장
+            const k = Math.max(0, 1 - up * 1.25);
+            const edge = (Math.pow(up, 0.75) * 5) % 1 < 0.2 && k > 0.08;
+            const i = (y * W + sx) * 4;
+            const c = edge ? [176 * k, 150 * k, 66 * k] : [44 * k + 6, 44 * k + 6, 42 * k + 7];
+            px[i] = c[0] * this.mulR * fi + fr; px[i + 1] = c[1] * this.mulG * fi + fg; px[i + 2] = c[2] * this.mulB * fi + fb;
+            px[i + 3] = 255;
+            continue;
+          }
           const ty = Math.min(TS - 1, (((y - top) / span) * TS) | 0);
           const ti = (ty * TS + tx) * 4;
           const i = (y * W + sx) * 4;
@@ -509,7 +534,7 @@
           const dx = x + 0.5 - cam.x, dy = y + 0.5 - cam.y;
           const d2 = dx * dx + dy * dy;
           if (d2 > 144) continue;
-          list.push({ x, y, d2, L, obj: ev.object, state: R.objectState(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
+          list.push({ x, y, d2, L, obj: ev.object, state: R.objectState(fl.id, L), openFace: R.objectFace(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
         }
       }
       for (const b of this.decor) {
@@ -541,7 +566,7 @@
       this.drawAABB({
         x0: o.x + 0.5 - mw / 2, x1: o.x + 0.5 + mw / 2,
         y0: o.y + 0.5 - md / 2, y1: o.y + 0.5 + md / 2,
-        h: m.h, m, facing, open: o.state === 'open', dark: o.dark,
+        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark,
       }, cam, wire);
     }
 
@@ -582,6 +607,8 @@
         else u = (cam.x + t1 * rx - x0) / (x1 - x0);
         const faceDir = xAxis ? (rx > 0 ? 'W' : 'E') : (ry > 0 ? 'N' : 'S');
         const front = !facing || faceDir === facing;
+        // 열린 구멍은 한 면에만: 앞면이 정해졌으면 앞면, 아니면 연 사람 쪽 면 (나머지는 닫힌 모습)
+        const openHere = open && front && (!b.openFace || faceDir === b.openFace);
         const f = this.fog(t1, b.dark), fi = 1 - f;
         const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
         const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
@@ -609,7 +636,7 @@
         const span = yBot1 - yTop1;
         for (let y = ya; y <= yb; y++) {
           const v = (y - yTop1) / span;
-          const c = front ? faceColor(m, u, v, open) : backColor(m, u, v);
+          const c = front ? faceColor(m, u, v, openHere) : backColor(m, u, v);
           if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;
@@ -740,9 +767,18 @@
           alpha,
           flash: hitAge < 120,
         };
-        if (fx.prevArt) {
-          this.blitEnemy(fx.prevArt, slot, b => b >= swap);
-          this.blitEnemy(art, slot, b => b < swap);
+        if (art.flicker && !fx.prevArt) {
+          // 형체가 정해지지 않는다: 두 그림이 점 단위로 섞이는 비율이 계속 출렁이고, 이따금 옆으로 튄다
+          const [a, b2] = art.flicker;
+          const k = 0.5 + 0.36 * Math.sin(t / 150) + 0.12 * Math.sin(t / 47 + idx);
+          const jolt = (HE.hash3((t / 90) | 0, idx, 5) % 7 === 0) ? ((HE.hash3((t / 90) | 0, 3, 1) & 1) ? 3 : -3) : 0;
+          const s2 = Object.assign({}, slot, { cx: slot.cx + jolt });
+          this.blitEnemy(a, s2, v => v >= k);
+          this.blitEnemy(b2 || a, s2, v => v < k);
+        } else if (fx.prevArt) {
+          const prev = fx.prevArt.flicker ? fx.prevArt.flicker[0] : fx.prevArt, cur = art.flicker ? art.flicker[0] : art;
+          this.blitEnemy(prev, slot, b => b >= swap);
+          this.blitEnemy(cur, slot, b => b < swap);
         } else {
           this.blitEnemy(art, slot, null);
         }

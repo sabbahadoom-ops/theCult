@@ -8,7 +8,7 @@
 - ChatGPT 그림은 몸 안쪽 알파가 250 언저리이고 바깥에 옅은 얼룩이 있다 → 알파를 0/255 쪽으로 정리
 - 작은 부스러기를 지우고, 그림에 맞춰 여백을 자른 뒤 알파를 곱한 상태로 줄인다
 - 같은 GROUPS에 든 그림은 같은 틀로 잘라, 상태가 바뀌어 그림을 갈아 끼울 때 위치가 어긋나지 않게 한다
-- 바포메트 '불균형'은 굳은 그림의 왼쪽 반과 녹은 그림의 오른쪽 반을 찢어 붙여 만든다
+- 바포메트 '불균형'은 따로 그리지 않고, 게임이 녹음·굳음 두 그림 사이를 오가며 떨리게 그린다
 
 - HALOS에 든 그림은 머리 뒤 둥근 후광(원반)을 지운다 (방법은 cut_monsters.halo_mask와 같다)
 
@@ -94,34 +94,6 @@ def save(name, img):
     print(f'{path}  {img.shape[1]}x{img.shape[0]}  {os.path.getsize(path) // 1024}KB')
 
 
-def torn(left, right, gap=0.06, seed=7):
-    """left의 왼쪽 반과 right의 오른쪽 반을 들쭉날쭉한 세로 선으로 찢어 붙인다 (같은 크기의 RGB·알파 float).
-    찢긴 가장자리는 붉게 달아오른 빛을 띤다."""
-    (lr, la), (rr, ra) = left, right
-    h, w = la.shape
-    rng = np.random.default_rng(seed)
-    n = 70
-    knots = np.cumsum(rng.normal(0, w * 0.004, n)) + rng.normal(0, w * 0.012, n)   # 크게는 곧고 잘게 들쭉날쭉
-    knots -= knots.mean()
-    seam = w / 2 + np.interp(np.arange(h), np.linspace(0, h - 1, n), knots)
-    xs = np.arange(w)[None, :]
-    shift, dy = int(round(gap * w / 2)), int(h * 0.015)
-    move = lambda a, sx, sy: np.roll(np.roll(a, sx, 1), sy, 0)
-    halves = []
-    for rgb, al, side, sx, sy in ((lr, la, xs < seam[:, None], -shift, dy), (rr, ra, xs > seam[:, None], shift, -dy)):
-        a = al * side
-        # 찢긴 선에서 가까운 픽셀일수록 붉은빛
-        dist = np.abs(xs - seam[:, None])
-        glow = np.clip(1 - dist / (w * 0.025), 0, 1)[..., None] ** 2 * (a[..., None] > 0)
-        hot = rgb * (1 - glow * 0.75) + np.array([255, 96, 64], np.float32) * glow * 0.75
-        halves.append((move(hot, sx, sy), move(a, sx, sy)))
-    out_r, out_a = np.zeros_like(lr), np.zeros_like(la)
-    for c, a in halves:
-        out_r = np.where(a[..., None] > out_a[..., None], c, out_r)
-        out_a = np.maximum(out_a, a)
-    return out_r, out_a
-
-
 def main():
     loaded = {n: load(n) for n in ITEMS}
     boxes = {n: bbox(al) for n, (_, al) in loaded.items()}
@@ -133,15 +105,6 @@ def main():
         rgb, al = loaded[n]
         x0, y0, x1, y1 = boxes[n]
         save(n, resize(rgb[y0:y1, x0:x1], al[y0:y1, x0:x1], oh))
-    # 불균형: 굳음(왼쪽) + 녹음(오른쪽)
-    x0, y0, x1, y1 = boxes['baphomet-coagula']
-    cr, ca = loaded['baphomet-coagula']
-    sr, sa = loaded['baphomet-solve']
-    px, py = int((x1 - x0) * 0.05), int((y1 - y0) * 0.02)   # 반쪽을 옮길 자리 (밀려난 픽셀이 반대편으로 넘어가지 않게)
-    crop = lambda a: np.pad(a[y0:y1, x0:x1], [(py, py), (px, px)] + [(0, 0)] * (a.ndim - 2))
-    r, a = torn((crop(cr), crop(ca)), (crop(sr), crop(sa)))
-    bx0, by0, bx1, by1 = bbox(a)
-    save('baphomet-imbalance', resize(r[by0:by1, bx0:bx1], a[by0:by1, bx0:bx1], ITEMS['baphomet-coagula']))
 
 
 if __name__ == '__main__':

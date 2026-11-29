@@ -35,6 +35,7 @@ class MockUI {
     this.toasts = [];
   }
   async say(text) { this.lines.push(text); }
+  cluePop(text) { (this.tips = this.tips || []).push(text); }
   async choose(prompt, options, o = {}) {
     this.lines.push(`? ${prompt}`);
     for (let w = 0; w < this.want.length; w++) {

@@ -87,6 +87,13 @@
     stateLabel(e) { return e.beh && e.beh.label ? e.beh.label(this, e) : null; }
 
     log(text, kind) { return this.game.ui.battleLog(text, kind); }
+    // 단서(또는 관찰)로 규칙을 아는 몬스터는 지금 상태의 공략을 팝업으로 띄운다. 같은 문구는 한 번만.
+    tip(e) {
+      const text = e.beh && e.beh.tip ? e.beh.tip(this, e) : null;
+      if (!text || text === this.lastTip) return;
+      this.lastTip = text;
+      this.game.ui.cluePop && this.game.ui.cluePop(text);
+    }
     fx(kind, target) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target); }
 
     async hurtPlayer(e, base, text) {
@@ -104,6 +111,8 @@
       const names = this.enemies.map(e => e.name).join(', ');
       await this.log(this.boss ? `${HE.josa(names, '이/가')} 앞을 가로막는다!` : `${HE.josa(names, '이/가')} 나타났다!`);
       for (const t of this.introLines) await this.log(t, 'warn');
+      const tipped = new Set();
+      for (const e of this.enemies) if (!tipped.has(e.id)) { tipped.add(e.id); this.tip(e); }
       for (;;) {
         this.turn++;
         this.defending = false;
@@ -256,9 +265,11 @@
     },
     p(e) { return e.def.behavior; },
     artState(e) { return e.bs.phase; },   // 그림: monsters.<id>.images.solve / coagula / imbalance
+    tip(b, e) { const t = this.known(b, e) && this.phase(e).tip; return t ? b.rules.sceneValue(t) : null; },
     phase(e) { return this.p(e)[e.bs.phase]; },
     left(e) { return this.phase(e).turns - e.bs.t; },
-    known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || !!(k && b.rules.cond(k)); },
+    // 관찰한 적이 있는 종류(다른 전투 포함)이거나 단서가 있으면 안다
+    known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || b.rules.knowsMonster(e.id) || !!(k && b.rules.cond(k)); },
     label(b, e) {
       if (!this.known(b, e)) return null;
       return `${this.phase(e).label} · ${this.left(e)}턴`;
@@ -271,8 +282,10 @@
     },
     observe(b, e) {
       e.bs.observed = true;
+      b.rules.learnMonster(e.id);
       const ph = this.phase(e);
       e.bs.seen[e.bs.phase] = ph.observe;
+      b.tip(e);
       const lines = Object.keys(e.bs.seen).map(k => `${this.p(e)[k].label}: ${e.bs.seen[k]}`);
       journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: lines.join('\n') });
       return `${ph.observe} (${this.left(e)}턴 뒤 바뀔 것 같다)`;
@@ -295,6 +308,7 @@
         await b.log(r.text);
         if (e.bs.phase === 'coagula') {
           e.bs.phase = 'imbalance'; e.bs.t = 0; e.charging = false;
+          b.tip(e);
           await b.log(r.successText, 'good');
         } else {
           await b.log(e.bs.phase === 'imbalance' ? r.againText : r.failText, 'warn');
@@ -337,6 +351,7 @@
         s.phase = s.phase === 'solve' ? 'coagula' : 'solve';
         s.t = 0;
         await b.log(this.phase(e).desc, 'warn');   // 바뀌는 모습은 단서가 없어도 보인다
+        b.tip(e);
       }
     },
   };
@@ -348,7 +363,8 @@
     init(b, e) { e.bs = { dry: false, observed: false, bowed: false }; },
     p(e) { return e.def.behavior; },
     artState(e) { return e.bs.dry ? 'dry' : 'full'; },   // 그림: monsters.<id>.images.dry (full이 없으면 기본 그림)
-    known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || !!(k && b.rules.cond(k)); },
+    tip(b, e) { const t = this.known(b, e) && this.p(e)[e.bs.dry ? 'dry' : 'full'].tip; return t ? b.rules.sceneValue(t) : null; },
+    known(b, e) { const k = this.p(e).knowStates; return e.bs.observed || b.rules.knowsMonster(e.id) || !!(k && b.rules.cond(k)); },
     label(b, e) { return this.known(b, e) ? this.p(e)[e.bs.dry ? 'dry' : 'full'].label : null; },
     bowUnlocked(b) {
       return b.alive().some(x => x.beh === this && this.known(b, x));
@@ -359,7 +375,8 @@
       return [{ type: 'bow', label: p.bow.label || '인사' }];
     },
     observe(b, e) {
-      for (const x of b.alive()) if (x.beh === this) x.bs.observed = true;
+      for (const x of b.alive()) if (x.beh === this) { x.bs.observed = true; b.rules.learnMonster(x.id); }
+      b.tip(e);
       const p = this.p(e);
       journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.full.observe}\n${p.dry.observe}` });
       return p[e.bs.dry ? 'dry' : 'full'].observe;
@@ -379,6 +396,7 @@
           x.bs.dry = true; x.bs.bowed = true;
           await b.log(p.bow.spillText.replace('{name}', x.name), 'good');
         }
+        b.tip(targets[0]);
         return null;
       },
     },
@@ -410,14 +428,14 @@
     const plate = alive.find(e => e.beh === HE.Behaviors.plate && !e.bs.dry);
     if (plate && !opts.blind && st.hp >= st.maxHp * 0.4) {
       if (has('bow')) return { type: 'bow' };
-      if (!plate.bs.observed && !opts.noObserve) return { type: 'observe' };
+      if (!plate.beh.known(battle, plate) && !opts.noObserve) return { type: 'observe' };
     }
     if (st.hp < st.maxHp * 0.4 && heals.length) return { type: 'item', id: heals[0] };
     if (alive.some(e => e.charging)) return { type: 'defend' };
     if (boss && boss.bs && !opts.blind && boss.bs.phase === 'coagula') {
       if (has('ritual') && st.hp > 15) return { type: 'ritual' };
       if (st.hp < st.maxHp - 25 && heals.length) return { type: 'item', id: heals[heals.length - 1] };
-      return boss.bs.observed ? { type: 'defend' } : { type: 'observe' };
+      return boss.beh.known(battle, boss) ? { type: 'defend' } : { type: 'observe' };
     }
     alive.sort((a, b) => a.hp - b.hp);
     return { type: 'attack', target: battle.enemies.indexOf(alive[0]) };

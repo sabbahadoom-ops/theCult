@@ -242,6 +242,7 @@
     }
 
     async battleEnd(b, result) {
+      if (this.el.clue) this.el.clue.classList.remove('show');
       if (result === 'win') this.audio && this.audio.play('win');
       if (result === 'lose') this.audio && this.audio.play('death');
       await wait(result === 'lose' ? 700 : 150);
@@ -259,6 +260,26 @@
       this.el.toasts.appendChild(t);
       while (this.el.toasts.childElementCount > 4) this.el.toasts.firstChild.remove();
       setTimeout(() => t.remove(), 2500);
+    }
+
+    // 전투 중 단서 팝업: 1인칭 화면 위쪽 가운데, 몇 초 뒤 사라진다 (진행을 막지 않는다)
+    cluePop(text) {
+      let el = this.el.clue;
+      if (!el) {
+        el = this.el.clue = this.doc.createElement('div');
+        el.className = 'cluepop';
+        el.setAttribute('role', 'status');
+        this.el.stage.appendChild(el);
+      }
+      el.innerHTML = '';
+      const head = this.doc.createElement('small');
+      head.textContent = '단서';
+      el.append(head, this.doc.createTextNode(text));
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
+      clearTimeout(this.clueTimer);
+      this.clueTimer = setTimeout(() => el.classList.remove('show'), 4200);
     }
 
     flash(kind) {
@@ -328,7 +349,7 @@
       if (this.modal || !this.el.dialog.classList.contains('idle')) return;
       if (g && g.busy && g.anim) return;
       const f = g && g.state && !g.inBattle && !g.scene && !g.state.ended && this.el.map.hidden ? g.frontInfo() : null;
-      this.setText(f ? { door: '문이 있다 ▸ 조사', side: '앞면은 다른 쪽이다', object: '무언가 있다 ▸ 조사' }[f] : '', 'hint');
+      this.setText(f ? { door: '문이 있다 ▸ 조사', object: '무언가 있다 ▸ 조사' }[f] : '', 'hint');
     }
 
     // ---------------------------------------------------------------- 자동 지도

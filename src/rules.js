@@ -17,6 +17,8 @@
       objects: {},   // '층:글자' → 'open' | 'hidden'
       doors: {},     // '층:문번호' → true  (locked 문을 연 기록)
       journal: [],   // 단서 기록 [{ id, title, text, floor }]
+      known: {},     // 관찰해서 고유 규칙을 아는 몬스터 id → true
+      objectFaces: {}, // 앞면 없는 오브젝트를 연 면 '층:글자' → 방향
       visited: {},   // 층 → { 'x,y': 1 }
       steps: 0, battles: 0, encCooldown: 0,
       rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,
@@ -85,6 +87,12 @@
 
     objectState(floorId, letter) { return this.state.objects[`${floorId}:${letter}`] || null; }
     setObjectState(floorId, letter, v) { this.state.objects[`${floorId}:${letter}`] = v; }
+    // 관찰해서 고유 규칙을 알게 된 몬스터 종류 (다음 조우부터 바로 써먹는다)
+    knowsMonster(id) { return !!(this.state.known && this.state.known[id]); }
+    learnMonster(id) { (this.state.known = this.state.known || {})[id] = true; }
+    // 앞면이 정해지지 않은 오브젝트를 열었을 때 구멍이 나는 면 (연 사람 쪽). 화면용, 저장된다.
+    objectFace(floorId, letter) { return (this.state.objectFaces || {})[`${floorId}:${letter}`] || null; }
+    setObjectFace(floorId, letter, d) { (this.state.objectFaces = this.state.objectFaces || {})[`${floorId}:${letter}`] = d; }
 
     cond(c, ctx = {}) {
       if (c == null) return true;

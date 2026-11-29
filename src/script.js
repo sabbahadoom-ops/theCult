@@ -49,6 +49,8 @@
       R.setSelf(ctx.floor, ctx.letter, c.setSelf);
     } else if ('setObjectState' in c) {
       R.setObjectState(ctx.floor, ctx.letter, c.setObjectState);
+      // 열면 플레이어를 향한 면 하나만 열린다 (서랍·상자는 한쪽으로 열린다)
+      if (c.setObjectState === 'open' && game.state && !R.objectFace(ctx.floor, ctx.letter)) R.setObjectFace(ctx.floor, ctx.letter, HE.opposite(game.state.dir));
       game.onStateChange && game.onStateChange('object', c.setObjectState);
     } else if ('battle' in c) {
       const r = await game.battle(c.battle.enemies, !!c.battle.boss);

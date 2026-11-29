@@ -123,13 +123,15 @@
         "regenText": "{name}의 머리 접시에서 물이 반짝이더니 상처가 아문다.",
         "full": {
           "label": "접시: 물",
-          "observe": "머리 접시에 물이 찰랑거린다. 상처가 날 때마다 물이 반짝이며 아문다. 접시를 지키느라 고개를 꼿꼿이 세우고 있다. 마주 보고 고개를 숙이면… 따라 숙일까?"
+          "observe": "머리 접시에 물이 찰랑거린다. 상처가 날 때마다 물이 반짝이며 아문다. 접시를 지키느라 고개를 꼿꼿이 세우고 있다. 마주 보고 고개를 숙이면… 따라 숙일까?",
+          "tip": "인사하면 따라 숙이다 접시의 물을 쏟는다. 물이 있는 동안은 상처가 아문다."
         },
         "dry": {
           "label": "접시: 마름",
           "atkMult": 0.6,
           "damageMult": 1.3,
-          "observe": "접시가 말라 있다. 상처가 더는 아물지 않고, 움직임도 굼뜨다."
+          "observe": "접시가 말라 있다. 상처가 더는 아물지 않고, 움직임도 굼뜨다.",
+          "tip": "접시가 말랐다. 더는 아물지 않고 약해졌다 — 지금 공격."
         },
         "knowStates": {
           "flag": "know_kappa_plate"
@@ -173,11 +175,14 @@
       "name": "바포메트",
       "source": "엘리파스 레비 『고등 마술의 교리와 의식』(1856) 삽화",
       "image": "art/baphomet.png",
-      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄 / 상태별(solve·coagula): ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음, imbalance는 둘을 찢어 붙임",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄 / 상태별(solve·coagula): ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음, imbalance는 두 그림 사이를 오가며 떨림",
       "images": {
         "solve": "art/baphomet-solve.png",
         "coagula": "art/baphomet-coagula.png",
-        "imbalance": "art/baphomet-imbalance.png"
+        "imbalance": [
+          "art/baphomet-solve.png",
+          "art/baphomet-coagula.png"
+        ]
       },
       "hp": 120,
       "atk": 12,
@@ -192,7 +197,8 @@
           "chargeMult": 2.5,
           "chargeText": "녹아 흐르는 살이 날개 쪽으로 모여든다. 뿔 사이의 불꽃이 부풀어 오른다…",
           "releaseText": "불꽃이 쏟아져 내린다!",
-          "observe": "녹아 흐르는 살 사이로 칼이 들어갈 틈이 보인다. 지금은 공격이 먹힌다."
+          "observe": "녹아 흐르는 살 사이로 칼이 들어갈 틈이 보인다. 지금은 공격이 먹힌다.",
+          "tip": "SOLVE: 공격이 먹힌다. 힘을 모으면 다음 턴은 방어."
         },
         "coagula": {
           "label": "COAGULA",
@@ -204,7 +210,14 @@
           "absorbHeal": 5,
           "absorbBoost": 0.4,
           "absorbText": "칼날이 굳은 살에 박혔다가 빨려 들어간다. 그것이 조금 더 커졌다.",
-          "observe": "형체가 돌처럼 굳어 있다. 지금 베면 그대로 삼켜질 것 같다."
+          "observe": "형체가 돌처럼 굳어 있다. 지금 베면 그대로 삼켜질 것 같다.",
+          "tip": {
+            "if": {
+              "flag": "know_ritual"
+            },
+            "then": "COAGULA: 때리면 빨아들여 커진다. 지금 의례를 쓰면 형체가 찢어진다.",
+            "else": "COAGULA: 때리면 빨아들여 커진다. 방어하거나 관찰하며 버틴다."
+          }
         },
         "imbalance": {
           "label": "불균형",
@@ -213,7 +226,14 @@
           "idleText": "찢어진 형체가 녹지도 굳지도 못한 채 비틀거린다.",
           "hitText": "찢어진 틈으로 칼이 깊이 파고든다!",
           "damageMult": 2,
-          "observe": "녹지도 굳지도 못하고 찢어져 있다. 지금이라면 무엇이든 통할 것 같다."
+          "observe": "녹지도 굳지도 못하고 찢어져 있다. 지금이라면 무엇이든 통할 것 같다.",
+          "tip": {
+            "if": {
+              "item": "research_log"
+            },
+            "then": "불균형: 받는 피해 2배. 실험 기록 원본으로 지금 봉인할 수 있다.",
+            "else": "불균형: 움직이지 못하고 받는 피해 2배 — 몰아친다."
+          }
         },
         "knowStates": {
           "flag": "know_solve_coagula"
@@ -540,8 +560,7 @@
             "render": "stack",
             "model": "safe",
             "blocking": true,
-            "facing": "S",
-            "wrongSideText": "금고의 옆면이다. 다이얼은 남쪽을 향해 있다."
+            "facing": "S"
           },
           "do": [
             {
@@ -689,10 +708,10 @@
           },
           "do": [
             {
-              "text": "한쪽 벽이 유리다. 건너편은 격리실 3."
+              "text": "모니터에 감시 카메라 화면이 떠 있다. \"격리실 3\"."
             },
             {
-              "text": "방금 전까지 당신이 누워 있던 침대가 보인다."
+              "text": "방금 전까지 당신이 누워 있던 침대가 보인다. 풀린 가죽 끈이 침대 밑으로 늘어져 있다."
             }
           ]
         },
@@ -1580,8 +1599,7 @@
             "render": "stack",
             "model": "generator_panel",
             "blocking": true,
-            "facing": "E",
-            "wrongSideText": "제어반 옆면이다. 레버와 계기판은 동쪽을 향해 있다."
+            "facing": "E"
           },
           "do": [
             {
