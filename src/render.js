@@ -21,8 +21,8 @@
   // 상자 오브젝트 모양: w(x폭)·d(y폭)·h(벽 높이 대비) + 색 + 면 무늬
   const M = (w, d, h, side, top, face) => ({ w, d, h, side, top: top || side.map(c => Math.min(255, c * 1.15)), face: face || 'plain' });
   HE.MODELS = {
-    bed: M(0.62, 0.9, 0.34, [128, 134, 132], [206, 210, 202], 'frame'),
-    lab_desk: M(0.82, 0.56, 0.42, [112, 100, 84], [168, 158, 138], 'paper'),
+    bed: M(0.56, 0.9, 0.42, [128, 134, 132], [206, 210, 202], 'frame'),
+    lab_desk: M(0.82, 0.54, 0.46, [112, 100, 84], [168, 158, 138], 'paper'),
     safe: M(0.5, 0.5, 0.52, [64, 70, 74], null, 'dial'),
     cabinet: M(0.7, 0.46, 0.76, [148, 158, 152], null, 'drawers'),
     file_cabinet: M(0.5, 0.5, 0.8, [116, 124, 128], null, 'drawers'),
@@ -30,11 +30,11 @@
     locker: M(0.52, 0.5, 0.92, [104, 124, 146], null, 'slits'),
     terminal: M(0.5, 0.46, 0.66, [76, 82, 86], null, 'screen'),
     vending_machine: M(0.62, 0.56, 0.96, [150, 38, 36], null, 'glow'),
-    instrument_cart: M(0.56, 0.46, 0.5, [168, 174, 178], null, 'drawers'),
-    operating_table: M(0.5, 0.86, 0.42, [132, 138, 142], [166, 176, 180], 'frame'),
+    instrument_cart: M(0.48, 0.32, 0.5, [168, 174, 178], null, 'drawers'),
+    operating_table: M(0.4, 0.86, 0.46, [132, 138, 142], [166, 176, 180], 'frame'),
     generator_panel: M(0.72, 0.42, 0.9, [84, 96, 74], null, 'panel'),
     shelf: M(0.82, 0.42, 0.88, [124, 112, 92], null, 'shelves'),
-    reception_desk: M(0.92, 0.5, 0.46, [134, 112, 84], [160, 140, 110], 'plain'),
+    reception_desk: M(0.92, 0.42, 0.46, [134, 112, 84], [160, 140, 110], 'plain'),
     first_aid_box: M(0.42, 0.42, 0.56, [214, 214, 208], null, 'cross'),
     control_panel: M(0.76, 0.46, 0.62, [66, 76, 88], null, 'panel'),
     document_stack: M(0.6, 0.5, 0.3, [196, 190, 172], null, 'paper'),
@@ -691,11 +691,12 @@
           const v = (y - yTop1) / span;
           // 앞면 그림은 바깥에서 볼 때 왼쪽→오른쪽이 되게 (북·동쪽 면은 u가 반대로 흐른다)
           // 끝면 그림이 있으면 짧은 쪽 면(긴 쪽이 남북이면 남·북 면)에 그것을
-          const ft = b.texEnd && ((faceDir === 'N' || faceDir === 'S') === b.longY) ? b.texEnd : b.tex;
+          const endFace = (faceDir === 'N' || faceDir === 'S') === b.longY;
+          const ft = b.texEnd && endFace ? b.texEnd : b.texTop && endFace ? null : b.tex;   // 끝면 그림이 없는 낮은 물건의 끝면은 민 판
           // 앞면 그림은 어느 쪽에서 봐도 바로 읽히게 뒤집지만, 윗면이 있는 낮은 물건의 옆면은 뒤집지 않는다
           // (침대 머리가 옆면·윗면에서 같은 쪽에 오게 — 반대편에서 보면 거울에 비친 듯 보이는 게 맞다)
           const flip = (faceDir === 'N' || faceDir === 'E') && (ft === b.texEnd || !(b.texTop || b.texEnd));
-          const c = front ? (ft ? texFace(ft, m, flip ? 1 - u : u, v, openHere && !b.openTex, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
+          const c = front && (ft || !b.tex) ? (ft ? texFace(ft, m, flip ? 1 - u : u, v, openHere && !b.openTex, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
           if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;

@@ -19,11 +19,22 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 SRC = os.path.join(ROOT, 'art', 'source')
 OUT = os.path.join(ROOT, 'art')
 FACE_H = 192
+MAX_SIDE = 256
 
 SHEETS = {
     'objects-a.png': ['cabinet', 'locker', 'vending_machine', 'file_cabinet', 'safe', 'shelf'],
     'objects-b.png': ['generator_panel', 'control_panel', 'first_aid_box', 'payphone', 'terminal', 'fire_cabinet'],
     'objects-c.png': ['television', 'monitor', 'mirror'],
+    'objects-d.png': ['bed@top', 'bed', 'bed@end', 'operating_table@top', 'operating_table', 'operating_table@end'],
+    'objects-e.png': ['lab_desk@top', 'lab_desk', 'reception_desk@top', 'reception_desk', 'instrument_cart@top', 'instrument_cart'],
+}
+# 테두리와 이어지지 않은 바탕(침대 머리판 창살 사이, 카트 아래 칸)도 지우는 시트. 바탕색과 아주 가깝고 넓은 곳만
+HOLES = {'objects-d.png', 'objects-e.png'}
+
+# 잘라 낸 상자 안에서 다시 남길 부분 [왼, 위, 오른, 아래] (0~1). 윗면 그림에서 틀 밖으로 늘어진 끈·사슬을 빼고 바닥 면만 남긴다
+TRIM = {
+    'bed@top': (0, 0.03, 1, 0.87),
+    'operating_table@top': (0, 0.08, 1, 0.70),
 }
 
 # 연 뒤의 모습 (art/obj-<모델>-open.png): holes의 사각형 [x0, y0, x1, y1] (잘라 낸 그림의 점 좌표, 높이 FACE_H 기준)을
@@ -32,6 +43,12 @@ OPEN = {
     'fire_cabinet': {'holes': [(84, 26, 139, 58), (106, 26, 139, 154)], 'patch': (68, 22, 86, 50)},
 }
 # 메우는 색: 패치의 평균 색에서 아래로 갈수록 조금 어둡게 (유리 안쪽 그늘) + 패치의 잔무늬 → 반복 줄무늬 없이
+
+
+def save_small(img, path):
+    """256색 팔레트 PNG (알파 포함). 렌더러가 디더링·조명으로 다시 칠하므로 색 손실은 거의 안 보인다"""
+    im = Image.fromarray(img, 'RGBA').quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im.save(path, optimize=True)
 
 
 def make_open(name, img):
@@ -52,7 +69,7 @@ def make_open(name, img):
     fill = patch.reshape(-1, 3).mean(axis=0) * shade[..., None] + tiled * 0.8
     out = rgb * (1 - soft[..., None]) + fill * soft[..., None]
     path = os.path.join(OUT, f'obj-{name}-open.png')
-    Image.fromarray(np.dstack([np.clip(out, 0, 255).astype(np.uint8), img[..., 3]]), 'RGBA').save(path, optimize=True)
+    save_small(np.dstack([np.clip(out, 0, 255).astype(np.uint8), img[..., 3]]), path)
     print(f'{path}  (연 모습)')
 
 
@@ -67,6 +84,11 @@ def cut(sheet, names):
     for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
         if flood[y, x]: cv2.floodFill(flood, mask, (x, y), 2)
     fg = (flood != 2).astype(np.uint8)
+    if sheet in HOLES:
+        tight = (np.abs(rgb - bg).max(axis=2) < 7).astype(np.uint8)
+        n2, lab2, st2, _ = cv2.connectedComponentsWithStats(tight)
+        for k in range(1, n2):
+            if st2[k, cv2.CC_STAT_AREA] > 120: fg[lab2 == k] = 0
     fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(fg)
     tiles = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > h * w * 0.01]
@@ -77,19 +99,26 @@ def cut(sheet, names):
     row_h = h / 4
     rows.sort(key=lambda i: (round((stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT] / 2) / row_h), stats[i, cv2.CC_STAT_LEFT]))
     for name, i in zip(names, rows):
-        x, y, bw, bh = (stats[i, k] for k in (cv2.CC_STAT_LEFT, cv2.CC_STAT_TOP, cv2.CC_STAT_WIDTH, cv2.CC_STAT_HEIGHT))
+        x, y, bw, bh = (int(stats[i, k]) for k in (cv2.CC_STAT_LEFT, cv2.CC_STAT_TOP, cv2.CC_STAT_WIDTH, cv2.CC_STAT_HEIGHT))
+        if name in TRIM:
+            l, t, r, b = TRIM[name]
+            x, y, bw, bh = x + round(bw * l), y + round(bh * t), round(bw * (r - l)), round(bh * (b - t))
         al = (lab[y:y + bh, x:x + bw] == i).astype(np.float32)
         al = cv2.GaussianBlur(al, (0, 0), 0.7)
         al = np.clip((al - 0.35) / 0.4, 0, 1)
         crop = rgb[y:y + bh, x:x + bw].astype(np.float32)
-        ow = max(1, round(bw * FACE_H / bh))
-        pre = cv2.resize(crop * al[..., None], (ow, FACE_H), interpolation=cv2.INTER_AREA)
-        a = cv2.resize(al, (ow, FACE_H), interpolation=cv2.INTER_AREA)
+        # 높이 FACE_H, 단 긴 변은 MAX_SIDE까지 (윗면처럼 비스듬히만 보이는 넓은 그림은 작게 — 빌드 용량)
+        oh = FACE_H
+        ow = max(1, round(bw * oh / bh))
+        if ow > MAX_SIDE: ow, oh = MAX_SIDE, max(1, round(bh * MAX_SIDE / bw))
+        if '@top' in name: ow, oh = max(1, ow // 2), max(1, oh // 2)
+        pre = cv2.resize(crop * al[..., None], (ow, oh), interpolation=cv2.INTER_AREA)
+        a = cv2.resize(al, (ow, oh), interpolation=cv2.INTER_AREA)
         col = np.where(a[..., None] > 1e-3, pre / np.maximum(a[..., None], 1e-3), 0)
         img = np.dstack([np.clip(col, 0, 255), np.clip(a * 255, 0, 255)]).astype(np.uint8)
         path = os.path.join(OUT, f'obj-{name.replace("@", "-")}.png')   # 'bed@top' → obj-bed-top.png
-        Image.fromarray(img, 'RGBA').save(path, optimize=True)
-        print(f'{path}  {ow}x{FACE_H}  (비율 {bw / bh:.2f})  {os.path.getsize(path) // 1024}KB')
+        save_small(img, path)
+        print(f'{path}  {ow}x{oh}  (비율 {bw / bh:.2f})  {os.path.getsize(path) // 1024}KB')
         if name in OPEN: make_open(name, img)
 
 

@@ -569,6 +569,33 @@
     "mirror": {
       "image": "art/obj-mirror.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "bed": {
+      "image": "art/obj-bed.png",
+      "end": "art/obj-bed-end.png",
+      "top": "art/obj-bed-top.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "operating_table": {
+      "image": "art/obj-operating_table.png",
+      "end": "art/obj-operating_table-end.png",
+      "top": "art/obj-operating_table-top.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "lab_desk": {
+      "image": "art/obj-lab_desk.png",
+      "top": "art/obj-lab_desk-top.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "reception_desk": {
+      "image": "art/obj-reception_desk.png",
+      "top": "art/obj-reception_desk-top.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "instrument_cart": {
+      "image": "art/obj-instrument_cart.png",
+      "top": "art/obj-instrument_cart-top.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
   "encounterTables": {
