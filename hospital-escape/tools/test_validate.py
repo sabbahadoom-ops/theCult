@@ -186,5 +186,41 @@ class CoordinateTest(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual([L for _, L, _, _ in path if L in ('desk', 'fuse', 'locker')], ['desk', 'fuse', 'locker'])
 
+
+class RegionsTest(unittest.TestCase):
+    """연결 영역 압축(Regions)이 예전 BFS와 같은 답을 내는지: 모든 칸, 여러 상태, 일방통행 문 포함."""
+
+    def check(self, root, states):
+        g = V.Game(root)
+        for st in states:
+            for fid, fl in g.floors.items():
+                for y in range(fl.h):
+                    for x in range(fl.w):
+                        if fl.cell(x, y) == 'X' or g.blocking(fl, x, y, st): continue
+                        p = (fid, x, y)
+                        fwd = g.bfs([p], st)
+                        self.assertEqual(set(g.reach(p, st)), fwd, p)
+                        self.assertEqual(set(g.mutual(p, st)), fwd & g.bfs_back(p, st), p)
+
+    def test_hospital_412(self):
+        with open(os.path.join(V.ROOT, 'data', 'scenario.json'), encoding='utf-8') as f: sc = json.load(f)
+        everything = V.State(items={k: 1 for k in sc['items']}, flags=set(sc.get('flags', {})))
+        self.check(V.ROOT, [V.State(), everything])
+
+    def test_oneway_door(self):
+        # 일방통행 문: 왼쪽 → 오른쪽만. reach는 다르고 mutual은 갈라진다
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['floors']['T']['doors'] = {'1': {'type': 'oneway', 'pass': 'E'}}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            self.check(root, [V.State()])
+            st = V.State()
+            self.assertIn(('T', 2, 1), g.reach(('T', 1, 1), st))
+            self.assertNotIn(('T', 1, 1), g.reach(('T', 2, 1), st))
+            self.assertNotIn(('T', 2, 1), g.mutual(('T', 1, 1), st))
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

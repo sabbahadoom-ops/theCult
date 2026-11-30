@@ -117,18 +117,100 @@ class Floor:
 
 
 class State:
-    """아이템(개수), 플래그, 이벤트 자기 상태, 숨겨진 오브젝트. 바꿀 때는 copy() 뒤에."""
-    __slots__ = ('items', 'flags', 'selfs', 'hidden')
+    """아이템(개수), 플래그, 이벤트 자기 상태, 숨겨진 오브젝트. 바꿀 때는 copy() 뒤에.
+    copy() 직후에만 고치고 그 뒤로는 바꾸지 않는다 (key·통행 키를 처음 물을 때 계산해 둔다)."""
+    __slots__ = ('items', 'flags', 'selfs', 'hidden', '_key', '_pk')
 
     def __init__(self, items=None, flags=None, selfs=None, hidden=None):
         self.items = dict(items or {})
         self.flags, self.selfs, self.hidden = set(flags or ()), set(selfs or ()), set(hidden or ())
+        self._key = self._pk = None
 
     def copy(self):
         return State(self.items, self.flags, self.selfs, self.hidden)
 
     def key(self):
-        return (tuple(sorted(self.items.items())), frozenset(self.flags), frozenset(self.selfs), frozenset(self.hidden))
+        if self._key is None:
+            self._key = (tuple(sorted(self.items.items())), frozenset(self.flags), frozenset(self.selfs), frozenset(self.hidden))
+        return self._key
+
+
+class Regions:
+    """한 통행 상태에서의 칸 그래프 (층마다, 진입 불가·막는 오브젝트 칸 제외)를 강연결 요소로 압축한 것.
+    reach(p)  = p에서 갈 수 있는 칸   (= 예전 bfs([p]))
+    mutual(p) = p와 서로 오갈 수 있는 칸 (= 예전 bfs([p]) & bfs_back(p))
+    일방통행 문이 없으면 연결 요소 하나가 곧 강연결 요소다."""
+
+    def __init__(self, game, st):
+        nodes, succ = [], {}
+        for fid, fl in game.floors.items():
+            for y in range(fl.h):
+                for x in range(fl.w):
+                    if fl.cell(x, y) == 'X' or game.blocking(fl, x, y, st): continue
+                    nodes.append((fid, x, y))
+        node_set = set(nodes)
+        for c in nodes:
+            fid, x, y = c
+            fl = game.floors[fid]
+            out = []
+            for d, (dx, dy) in DIRS.items():
+                n = (fid, x + dx, y + dy)
+                if n in node_set and game.edge_ok(fl, x, y, d, st): out.append(n)
+            succ[c] = out
+        # Tarjan (반복형)
+        index, low, comp = {}, {}, {}
+        stack, on_stack, comps = [], set(), []
+        counter = 0
+        for root in nodes:
+            if root in index: continue
+            work = [(root, 0)]
+            while work:
+                v, i = work[-1]
+                if i == 0:
+                    index[v] = low[v] = counter; counter += 1
+                    stack.append(v); on_stack.add(v)
+                if i < len(succ[v]):
+                    work[-1] = (v, i + 1)
+                    w = succ[v][i]
+                    if w not in index: work.append((w, 0))
+                    elif w in on_stack: low[v] = min(low[v], index[w])
+                    continue
+                work.pop()
+                if work:
+                    u = work[-1][0]
+                    low[u] = min(low[u], low[v])
+                if low[v] == index[v]:
+                    cid, members = len(comps), []
+                    while True:
+                        w = stack.pop(); on_stack.discard(w)
+                        comp[w] = cid; members.append(w)
+                        if w == v: break
+                    comps.append(frozenset(members))
+        self.comp, self.comps = comp, comps
+        self.dag = [set() for _ in comps]
+        for v, ws in succ.items():
+            for w in ws:
+                if comp[v] != comp[w]: self.dag[comp[v]].add(comp[w])
+        self._reach = {}
+
+    def has(self, pos): return pos in self.comp
+
+    def mutual(self, pos): return self.comps[self.comp[pos]]
+
+    def reach(self, pos):
+        cid = self.comp[pos]
+        r = self._reach.get(cid)
+        if r is None:
+            if not self.dag[cid]:
+                r = self.comps[cid]
+            else:
+                seen, todo = {cid}, [cid]
+                while todo:
+                    for n in self.dag[todo.pop()]:
+                        if n not in seen: seen.add(n); todo.append(n)
+                r = frozenset().union(*(self.comps[c] for c in seen))
+            self._reach[cid] = r
+        return r
 
 
 class Game:
@@ -142,6 +224,49 @@ class Game:
             self.floors[fid] = Floor(fid, lines, fdef)
         self.root = root
         self.errors = []
+        # 통행 상태를 정하는 것: 맵에 놓인 조건부 문(locked·powered·shutter)과 막는 오브젝트
+        self.cond_doors, self.blocking_objs = [], set()
+        for fid, fl in self.floors.items():
+            used = set(fl.edge_door.values())
+            for row in fl.g[0::2]:
+                used.update(ch for ch in row[1::2] if ch.isdigit())
+            for row in fl.g[1::2]:
+                used.update(ch for ch in row[0::2] if ch.isdigit())
+            for did in sorted(used):
+                door = fl.d.get('doors', {}).get(did)
+                if door and door.get('type') not in ('blocked', 'oneway'):
+                    self.cond_doors.append((fid, door.get('requires')))
+            for L, ev in fl.d['events'].items():
+                o = ev.get('object')
+                if o and o.get('blocking'): self.blocking_objs.add((fid, L))
+        self._regions, self._spots = {}, {}
+
+    # ---------------------------------------------------------------- 통행 상태별 캐시
+    def passkey(self, st):
+        """칸 사이를 오갈 수 있는지를 정하는 상태만 뽑은 키. 이것이 같으면 칸 그래프가 같다."""
+        if st._pk is None:
+            doors = tuple(c is None or self.cond(c, st, fid, None) for fid, c in self.cond_doors)
+            st._pk = (doors, frozenset(h for h in st.hidden if h in self.blocking_objs))
+        return st._pk
+
+    def regions(self, st):
+        """이 상태의 칸 그래프를 강연결 요소(서로 오갈 수 있는 칸 묶음)로 압축한 것 (캐시)."""
+        k = self.passkey(st)
+        r = self._regions.get(k)
+        if r is None:
+            if len(self._regions) > 512: self._regions.clear(); self._spots.clear()
+            r = self._regions[k] = Regions(self, st)
+        return r
+
+    def reach(self, pos, st):
+        """pos에서 걸어서 갈 수 있는 칸들 (pos 포함)."""
+        r = self.regions(st)
+        return r.reach(pos) if r.has(pos) else frozenset(self.bfs([pos], st))
+
+    def mutual(self, pos, st):
+        """pos와 서로 오갈 수 있는 칸들 (pos 포함)."""
+        r = self.regions(st)
+        return r.mutual(pos) if r.has(pos) else frozenset(self.bfs([pos], st) & self.bfs_back(pos, st))
 
     # ---------------------------------------------------------------- conditions / commands
     def cond(self, c, st, fid, letter):
@@ -253,7 +378,14 @@ class Game:
         return seen
 
     def event_spots(self, fl, L, ev, st):
-        """이 이벤트를 일으키려고 서 있어야 하는 칸들."""
+        """이 이벤트를 일으키려고 서 있어야 하는 칸들. 통행 상태가 같으면 같으므로 캐시한다."""
+        k = (self.passkey(st), fl.id, L)
+        spots = self._spots.get(k)
+        if spots is None:
+            spots = self._spots[k] = self._event_spots(fl, L, ev, st)
+        return spots
+
+    def _event_spots(self, fl, L, ev, st):
         spots = []
         facing = (ev.get('object') or {}).get('facing')   # 앞면이 정해진 오브젝트는 그쪽 이웃 칸에서만 조사
         for (x, y) in fl.anchors.get(L, []):
@@ -278,7 +410,7 @@ class Game:
         changed = True
         while changed:
             changed = False
-            mutual = self.bfs([pos], st) & self.bfs_back(pos, st)
+            mutual = self.mutual(pos, st)
             for fid, fl in self.floors.items():
                 for L, ev in fl.d['events'].items():
                     if not any(c in mutual for c in self.event_spots(fl, L, ev, st)): continue
@@ -300,8 +432,8 @@ class Game:
         while frontier and len(seen) < limit:
             s, p, path = frontier.popleft()
             s, path = self.closure(s, p, path)
-            reach = self.bfs([p], s)
-            mutual = reach & self.bfs_back(p, s)
+            reach = self.reach(p, s)
+            mutual = self.mutual(p, s)
             key = (s.key(), min(mutual))
             if key in seen: continue
             seen.add(key)
@@ -473,12 +605,15 @@ def main():
     print('== 갇힘 검사')
     bad, cache = set(), {}
     for st, reach in nodes:
-        for cell in reach:
-            mutual = frozenset(g.bfs([cell], st) & g.bfs_back(cell, st))
+        done = set()
+        for cell in sorted(reach):
+            if cell in done: continue
+            mutual = g.mutual(cell, st)   # 서로 오갈 수 있는 칸끼리는 결과가 같다
+            done |= mutual
             key = (st.key(), min(mutual))
             if key not in cache:
                 cache[key] = g.search(cell, st)[0]
-            if not cache[key]: bad.add(cell)
+            if not cache[key]: bad |= mutual & reach
     if bad:
         print(f'  ✗ 엔딩까지 갈 수 없게 되는 칸 {len(bad)}곳: ' + ', '.join(f'{f}({x},{y})' for f, x, y in sorted(bad)[:20]))
     else:
