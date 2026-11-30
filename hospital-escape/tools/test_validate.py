@@ -137,6 +137,26 @@ class ValidatorTest(unittest.TestCase):
                 'T 떠도는 것 bad: 인카운트 표 none가 없음',
             ])
 
+    def test_item_bags_done_and_topics(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([{'journal': {'id': 'j1', 'topic': 'm', 'title': 't', 'text': 'x'}},
+                           {'journal': {'id': 'j2', 'topic': 'nope', 'title': 't', 'text': 'x'}}])
+            sc['monsters'] = {'m': {'name': 'M'}}
+            sc['journalTopics'] = [{'id': 'm', 'monster': 'm'}, {'id': 'x', 'monster': 'ghost'}]
+            sc['items'] = {'key': {'name': 'K', 'kind': 'key', 'doneWhen': {'all': [{'item': 'key'}, {'door': 'T:1'}]}},
+                           'b': {'name': 'B', 'kind': 'key', 'bag': 'pocket'}}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                '아이템 key: doneWhen의 문 T:1가 잠긴 문이 아님',
+                '아이템 b: bag pocket은 equip/use/key 중 하나여야 함',
+                '단서 주제 x: 몬스터 ghost 정의가 없음',
+                'T a: 단서 j2의 주제 nope가 journalTopics에 없음',
+            ])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

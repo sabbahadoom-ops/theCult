@@ -330,7 +330,8 @@
       this.el.exp.textContent = st.exp;
       this.el.compass.textContent = HE.DIR_KO[st.dir];
       const items = game.world.sc.items;
-      const keys = Object.keys(st.items).filter(id => items[id] && items[id].kind === 'key');
+      // 위 팔찌: 든 무기와 아직 쓸 데가 남은 중요한 것만 (소모품·다 쓴 열쇠는 메뉴에서)
+      const keys = Object.keys(st.items).filter(id => items[id] && HE.itemBag(items[id]) === 'key' && !game.rules.itemDone(id));
       // 든 무기 (총은 남은 탄)
       const arms = [];
       const melee = HE.weapon(game.rules, 'melee'), gun = HE.weapon(game.rules, 'gun');
@@ -354,6 +355,7 @@
       }
       this.refreshPlate();
       this.refreshHint();
+      this.refreshJournalBadge();
       if (!this.el.map.hidden) HE.drawAutomap(this.el.map, game);
       if (!this.el.menu.hidden && this.menuTab === 'status') this.renderMenu();
     }
@@ -539,38 +541,131 @@
     }
     closeMenu() { this.el.menu.hidden = true; this.confirmTitle = false; }
 
+    // 단서 탭: 악마별 도감(기본) 또는 시간순. 새 단서가 있는 주제는 펼쳐서 보여 주고, 보여 준 것은 읽은 것으로 친다.
+    //   만나기(싸워 보기) 전의 악마는 이름 대신 journalTopics.unknown(예: '목이 긴 누나')과 흐린 실루엣
+    journalHtml() {
+      const g = this.game, st = g.state, sc = g.world.sc, R = g.rules;
+      const list = st.journal || [];
+      if (!list.length) return '<p class="empty">아직 기록한 단서가 없다. 문서와 흔적을 조사하면 여기에 남는다.</p>';
+      this.openTopics = this.openTopics || new Set();
+      const view = this.journalView || 'topic';
+      const defs = sc.journalTopics || [];
+      const topicName = t => {
+        const d = defs.find(x => x.id === t);
+        if (!d) return '그 밖의 기록';
+        const met = !d.monster || R.metMonster(d.monster);
+        return met ? (d.name || (sc.monsters[d.monster] || {}).name || t) : (d.unknown || '알 수 없는 것');
+      };
+      const entry = (j, withTopic) => `<li${j.unread ? ' class="unread"' : ''}><div class="jh"><span class="jt">${esc(j.title)}</span>${j.unread ? '<span class="new">새</span>' : ''}${withTopic ? `<span class="jf">${esc(topicName(HE.journalTopic(g.world, j)))}</span>` : ''}${j.floor ? `<span class="jf">${esc(j.floor)}</span>` : ''}</div><p>${esc(j.text)}</p></li>`;
+      let h = subtabs('journal', [['topic', '악마별'], ['time', '시간순']], view);
+      if (view === 'time') {
+        h += `<ul class="journal">${list.slice().reverse().map(j => entry(j, true)).join('')}</ul>`;
+        for (const j of list) j.unread = false;
+        this.refreshJournalBadge();
+        return h;
+      }
+      const groups = new Map();
+      list.forEach((j, i) => { const t = HE.journalTopic(g.world, j); if (!groups.has(t)) groups.set(t, { items: [], last: 0 }); const gr = groups.get(t); gr.items.push(j); gr.last = i; });
+      // 최근에 단서가 붙은 주제가 위로
+      for (const [t, gr] of [...groups.entries()].sort((a, b) => b[1].last - a[1].last)) {
+        const unread = gr.items.filter(j => j.unread).length;
+        const open = unread > 0 || this.openTopics.has(t);
+        const d = defs.find(x => x.id === t);
+        const thumb = d && d.monster ? this.thumb(d.monster, R.metMonster(d.monster)) : '<span class="th none">?</span>';
+        h += `<details class="dossier" data-topic="${esc(t)}"${open ? ' open' : ''}><summary>${thumb}<span class="dn">${esc(topicName(t))}</span><span class="dc">단서 ${gr.items.length}${unread ? ` · <b>새 단서 ${unread}</b>` : ''}</span></summary>`
+          + `<ul class="journal">${gr.items.map(j => entry(j)).join('')}</ul></details>`;
+        if (open) { this.openTopics.add(t); for (const j of gr.items) j.unread = false; }
+      }
+      this.refreshJournalBadge();
+      return h;
+    }
+
+    // 단서 도감의 작은 그림: 만났으면 정면 그림, 아니면 흐린 실루엣 (그림이 나중에 읽히면 다시 만든다)
+    thumb(id, met) {
+      if (!HE.Art || !this.doc.createElement) return '';
+      const art = met ? HE.Art.monster(id) : HE.Art.silhouette(id);
+      const key = `${id}:${met ? 1 : 0}`;
+      this.thumbs = this.thumbs || {};
+      const c = this.thumbs[key];
+      if (!c || c.src !== art) {
+        const S = 44, cv = this.doc.createElement('canvas');
+        cv.width = S; cv.height = S;
+        const g2 = cv.getContext('2d');
+        let srcCanvas = art.canvas;
+        if (!srcCanvas) {   // 실루엣: 알파만 있다 → 회색으로 칠한다
+          srcCanvas = this.doc.createElement('canvas');
+          srcCanvas.width = art.w; srcCanvas.height = art.h;
+          const sg = srcCanvas.getContext('2d'), im = sg.createImageData(art.w, art.h);
+          for (let i = 0; i < art.w * art.h; i++) { im.data[i * 4] = 92; im.data[i * 4 + 1] = 88; im.data[i * 4 + 2] = 104; im.data[i * 4 + 3] = art.data[i * 4 + 3] * 0.85; }
+          sg.putImageData(im, 0, 0);
+        }
+        const k = Math.min(S / srcCanvas.width, S / srcCanvas.height);
+        const w = srcCanvas.width * k, hh = srcCanvas.height * k;
+        g2.imageSmoothingEnabled = true;
+        g2.drawImage(srcCanvas, (S - w) / 2, S - hh, w, hh);
+        let url = '';
+        try { url = cv.toDataURL('image/png'); } catch (e) { /* 그림을 읽을 수 없으면 비워 둔다 */ }
+        this.thumbs[key] = { src: art, url };
+      }
+      const u = this.thumbs[key].url;
+      return u ? `<img class="th" src="${u}" alt="">` : '<span class="th none">?</span>';
+    }
+
+    // 메뉴의 '단서' 탭 버튼에 새 단서 점
+    refreshJournalBadge() {
+      const st = this.game && this.game.state;
+      const n = st ? (st.journal || []).filter(j => j.unread).length : 0;
+      if (n === this.jBadge) return;
+      this.jBadge = n;
+      const b = this.el.menuTabs.querySelector('[data-tab="journal"]');
+      if (b) b.innerHTML = n ? `단서 <span class="dot" aria-label="새 단서 ${n}개">●</span>` : '단서';
+    }
+
     renderMenu() {
       const g = this.game, st = g.state, sc = g.world.sc;
       for (const b of this.el.menuTabs.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === this.menuTab));
       const body = this.el.menuBody;
       let h = '';
       if (this.menuTab === 'items') {
-        const ids = Object.keys(st.items);
-        const heal = ids.filter(id => sc.items[id] && sc.items[id].kind === 'heal');
-        const arms = ids.filter(id => sc.items[id] && (sc.items[id].kind === 'weapon' || sc.items[id].kind === 'ammo'));
-        const keys = ids.filter(id => sc.items[id] && !['heal', 'weapon', 'ammo'].includes(sc.items[id].kind));
-        const row = (id, usable) => {
+        // 장비 / 소모품 / 중요한 것 — 한 화면에 다 늘어놓지 않는다
+        const bags = { equip: [], use: [], key: [] };
+        for (const id of Object.keys(st.items)) if (sc.items[id]) bags[HE.itemBag(sc.items[id])].push(id);
+        const sub = this.itemTab || 'equip';
+        h += subtabs('item', [['equip', '장비'], ['use', '소모품', bags.use.length], ['key', '중요한 것', bags.key.filter(id => !g.rules.itemDone(id)).length]], sub);
+        const row = (id, right, extraClass) => {
           const it = sc.items[id];
-          const desc = it.desc || (it.heal === 'full' ? 'HP 전부 회복. 쓰러질 때 자동으로 사용된다.' : `HP ${it.heal} 회복.`);
-          return `<li class="item"><span class="nm">${esc(it.name)}</span><span class="ct">×${st.items[id]}${usable ? ` <button type="button" class="use" data-use="${esc(id)}" ${st.hp >= st.maxHp || g.busy ? 'disabled' : ''}>사용</button>` : ''}</span><span class="ds">${esc(desc)}</span></li>`;
+          const desc = it.desc || (it.heal === 'full' ? 'HP 전부 회복. 쓰러질 때 자동으로 사용된다.' : it.heal ? `HP ${it.heal} 회복.` : '');
+          return `<li class="item${extraClass ? ' ' + extraClass : ''}"><span class="nm">${esc(it.name)}</span><span class="ct">${right}</span>${desc ? `<span class="ds">${esc(desc)}</span>` : ''}</li>`;
         };
-        const eq = st.equip || {};
-        const armRow = id => {
-          const it = sc.items[id];
-          const held = eq[it.slot] === id;
-          const kind = it.kind === 'ammo' ? '' : `${HE.typeName(g.rules, it.type)} · 위력 ${it.power}${it.slot === 'gun' ? ' (사격)' : ''}`;
-          const btn = it.kind === 'weapon' ? (held ? '<em class="held">들고 있음</em>' : ` <button type="button" class="use" data-equip="${esc(id)}" ${g.busy ? 'disabled' : ''}>들기</button>`) : `×${st.items[id]}`;
-          return `<li class="item"><span class="nm">${esc(it.name)}</span><span class="ct">${btn}</span><span class="ds">${esc([kind, it.desc].filter(Boolean).join(' — '))}</span></li>`;
-        };
-        h += `<h3>무기</h3>${arms.length ? `<ul>${arms.map(armRow).join('')}</ul>` : '<p class="empty">맨손 (타격 · 위력 0)</p>'}`;
-        h += `<h3>회복</h3>${heal.length ? `<ul>${heal.map(id => row(id, true)).join('')}</ul>` : '<p class="empty">없음</p>'}`;
-        h += `<h3>열쇠 · 기록</h3>${keys.length ? `<ul>${keys.map(id => row(id, false)).join('')}</ul>` : '<p class="empty">없음</p>'}`;
-        h += `<p class="muted">HP ${st.hp}/${st.maxHp}</p>`;
+        if (sub === 'equip') {
+          const eq = st.equip || {};
+          const melee = HE.weapon(g.rules, 'melee'), gun = HE.weapon(g.rules, 'gun');
+          const spec = w => `${HE.typeName(g.rules, w.type)} · 위력 ${w.power || 0}`;
+          h += `<div class="slots">
+            <div class="slot" title="${esc(melee.desc || '')}"><span class="sl">근접</span><b>${esc(melee.name)}</b><span class="ds">${esc(spec(melee))}</span></div>
+            <div class="slot"><span class="sl">사격</span>${gun
+              ? `<b>${esc(gun.name)}</b><span class="ds">${esc(spec(gun))} · ${esc(sc.items[gun.ammo] ? sc.items[gun.ammo].name : '탄')} ×${g.rules.count(gun.ammo)}</span>`
+              : '<b class="none">없음</b><span class="ds">쏠 것을 찾으면 여기에 든다</span>'}</div>
+          </div>`;
+          const spare = bags.equip.filter(id => sc.items[id].kind === 'weapon' && eq[sc.items[id].slot] !== id);
+          const loose = bags.equip.filter(id => sc.items[id].kind === 'ammo' && !(gun && gun.ammo === id));
+          if (spare.length || loose.length) {
+            h += `<h3>바꿔 들 수 있는 것</h3><ul>${spare.map(id => row(id, `<button type="button" class="use" data-equip="${esc(id)}" ${g.busy ? 'disabled' : ''}>들기</button>`)).join('')}${loose.map(id => row(id, `×${st.items[id]}`)).join('')}</ul>`;
+          }
+        } else if (sub === 'use') {
+          h += bags.use.length ? `<ul>${bags.use.map(id => {
+            const it = sc.items[id];
+            const btn = it.kind === 'heal' ? ` <button type="button" class="use" data-use="${esc(id)}" ${st.hp >= st.maxHp || g.busy ? 'disabled' : ''}>사용</button>` : ' <em class="held">전투에서</em>';
+            return row(id, `×${st.items[id]}${btn}`);
+          }).join('')}</ul>` : '<p class="empty">없음</p>';
+          h += `<p class="muted">HP ${st.hp}/${st.maxHp} · 전투 중에는 "아이템" 명령으로 쓴다.</p>`;
+        } else {
+          const active = bags.key.filter(id => !g.rules.itemDone(id)), done = bags.key.filter(id => g.rules.itemDone(id));
+          h += active.length ? `<ul>${active.map(id => row(id, st.items[id] > 1 ? `×${st.items[id]}` : '')).join('')}</ul>` : '<p class="empty">없음</p>';
+          if (done.length) h += `<details class="done"><summary>다 쓴 것 ${done.length}</summary><ul>${done.map(id => row(id, '', 'spent')).join('')}</ul></details>`;
+        }
       } else if (this.menuTab === 'journal') {
-        const list = (st.journal || []).slice().reverse();
-        h += list.length
-          ? `<ul class="journal">${list.map(j => `<li><span class="jt">${esc(j.title)}</span>${j.floor ? `<span class="jf">${esc(j.floor)}</span>` : ''}<p>${esc(j.text)}</p></li>`).join('')}</ul>`
-          : '<p class="empty">아직 기록한 단서가 없다. 문서와 흔적을 조사하면 여기에 남는다.</p>';
+        h += this.journalHtml();
       } else if (this.menuTab === 'status') {
         const next = HE.PLAYER.expTable[st.lv];
         const fl = g.world.floors[st.floor];
@@ -619,6 +714,21 @@
       }
       body.innerHTML = h;
       this.bindExport(body);
+      body.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => {
+        const [k, v] = b.dataset.sub.split(':');
+        if (k === 'item') this.itemTab = v; else this.journalView = v;
+        this.renderMenu();
+      }));
+      body.querySelectorAll('details[data-topic]').forEach(d => d.addEventListener('toggle', () => {
+        const t = d.dataset.topic;
+        this.openTopics = this.openTopics || new Set();
+        if (d.open) {
+          this.openTopics.add(t);
+          // 펼쳐 본 주제의 단서는 읽은 것으로 (표시는 다음에 그릴 때 사라진다)
+          for (const j of g.state.journal || []) if (HE.journalTopic(g.world, j) === t) j.unread = false;
+          this.refreshJournalBadge();
+        } else this.openTopics.delete(t);
+      }));
       body.querySelectorAll('[data-equip]').forEach(b => b.addEventListener('click', () => {
         if (g.busy) return;
         if (g.equip(b.dataset.equip)) { this.toast(`${g.world.sc.items[b.dataset.equip].name}을(를) 들었다.`, 'note'); this.renderMenu(); }
@@ -682,6 +792,12 @@
       }
       return false;
     }
+  }
+
+  // 메뉴 안의 작은 탭 (소지품: 장비/소모품/중요한 것, 단서: 악마별/시간순). n은 옆에 작게 붙는 개수
+  function subtabs(kind, list, cur) {
+    return `<div class="subtabs" role="tablist">${list.map(([k, l, n]) =>
+      `<button type="button" role="tab" data-sub="${kind}:${k}" aria-selected="${k === cur}">${esc(l)}${n ? ` <small>${n}</small>` : ''}</button>`).join('')}</div>`;
   }
 
   function esc(s) {

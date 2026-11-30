@@ -280,6 +280,7 @@ class Game:
         s = self.sc['start']; fl = self.floors[s['floor']]
         if fl.cell(s['x'], s['y']) == 'X': self.errors.append('시작 위치가 진입 불가 칸')
         self.check_wanderers()
+        self.check_items_and_topics()
         arts = []
         for mid, m in self.sc.get('monsters', {}).items():
             if not isinstance(m, dict): continue
@@ -291,6 +292,39 @@ class Game:
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
+
+    def check_items_and_topics(self):
+        """소지품 칸(bag)·다 쓴 조건(doneWhen의 door)·단서 주제(journal topic, journalTopics)"""
+        mons = self.sc.get('monsters', {})
+        for iid, it in self.sc.get('items', {}).items():
+            if not isinstance(it, dict): continue
+            if it.get('bag') not in (None, 'equip', 'use', 'key'):
+                self.errors.append(f'아이템 {iid}: bag {it["bag"]}은 equip/use/key 중 하나여야 함')
+            def doors(c):
+                if isinstance(c, dict):
+                    if 'door' in c: yield c['door']
+                    for v in c.values(): yield from doors(v)
+                elif isinstance(c, list):
+                    for v in c: yield from doors(v)
+            for ref in doors(it.get('doneWhen')):
+                fid, _, key = str(ref).partition(':')
+                door = self.floors.get(fid) and self.floors[fid].d['doors'].get(key)
+                if not door or door.get('type') != 'locked':
+                    self.errors.append(f'아이템 {iid}: doneWhen의 문 {ref}가 잠긴 문이 아님')
+        topics = {t.get('id') for t in self.sc.get('journalTopics', [])}
+        for t in self.sc.get('journalTopics', []):
+            if t.get('monster') and t['monster'] not in mons:
+                self.errors.append(f'단서 주제 {t.get("id")}: 몬스터 {t["monster"]} 정의가 없음')
+
+        def walk(cmds, where):
+            for c in cmds:
+                if 'journal' in c and c['journal'].get('topic') and c['journal']['topic'] not in topics:
+                    self.errors.append(f'{where}: 단서 {c["journal"].get("id")}의 주제 {c["journal"]["topic"]}가 journalTopics에 없음')
+                if 'if' in c: walk(c['then'], where); walk(c.get('else', []), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o['do'], where)
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
 
     def check_wanderers(self):
         """떠도는 악마(floors.<id>.wanderers): 몬스터·표, 나타나는 칸, 범위, 순찰 지점 (src/wander.js)"""

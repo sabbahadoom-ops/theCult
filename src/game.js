@@ -72,6 +72,7 @@
       st.statPoints = st.statPoints || 0;
       st.equip = st.equip || { melee: null, gun: null };
       st.wanderers = st.wanderers || {};
+      st.met = st.met || {};
       HE.syncAtk(st);
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
@@ -530,6 +531,7 @@
       this.inBattle = b;
       this.audio && this.audio.setMood(boss ? 'boss' : 'battle');
       this.pt('battleStart', this.state.floor, enemies, boss, this.state.hp);
+      for (const id of enemies) this.rules.meetMonster(id);
       let r;
       try {
         r = await b.run();

@@ -72,17 +72,33 @@
     "hairpin": {
       "name": "머리핀",
       "kind": "key",
-      "desc": "구부러진 머리핀. 간단한 자물쇠라면 딸 수 있을 것 같다."
+      "desc": "구부러진 머리핀. 간단한 자물쇠라면 딸 수 있을 것 같다.",
+      "doneWhen": {
+        "door": "4F:1"
+      }
     },
     "nurse_key": {
       "name": "간호사실 열쇠",
       "kind": "key",
-      "desc": "3층 간호사실 열쇠."
+      "desc": "3층 간호사실 열쇠.",
+      "doneWhen": {
+        "door": "3F:3"
+      }
     },
     "card_lv1": {
       "name": "보안 카드키 Lv1",
       "kind": "key",
-      "desc": "병동 출입용."
+      "desc": "병동 출입용.",
+      "doneWhen": {
+        "all": [
+          {
+            "door": "3F:1"
+          },
+          {
+            "door": "3F:2"
+          }
+        ]
+      }
     },
     "card_lv2": {
       "name": "보안 카드키 Lv2",
@@ -113,7 +129,8 @@
     "incense": {
       "name": "선향",
       "kind": "key",
-      "desc": "가는 향 묶음. 온모라키 앞에서 피우면 넋을 달랠 수 있다."
+      "desc": "가는 향 묶음. 온모라키 앞에서 피우면 넋을 달랠 수 있다.",
+      "bag": "use"
     },
     "iv_pole": {
       "name": "부러진 링거대",
@@ -208,7 +225,7 @@
         }
       },
       "silhouette": {
-        "h": 0.5
+        "h": 0.66
       }
     },
     "rokurokubi": {
@@ -252,7 +269,7 @@
         }
       },
       "silhouette": {
-        "h": 0.98
+        "h": 1.0
       }
     },
     "onmoraki": {
@@ -300,8 +317,8 @@
         }
       },
       "silhouette": {
-        "h": 0.55,
-        "lift": 0.3
+        "h": 0.72,
+        "lift": 0.24
       }
     },
     "guard": {
@@ -345,7 +362,7 @@
         }
       },
       "silhouette": {
-        "h": 0.9
+        "h": 1.0
       }
     },
     "baphomet": {
@@ -482,6 +499,33 @@
       ]
     ]
   },
+  "journalTopics": [
+    {
+      "id": "kappa",
+      "monster": "kappa",
+      "unknown": "젖은 것"
+    },
+    {
+      "id": "rokurokubi",
+      "monster": "rokurokubi",
+      "unknown": "목이 긴 누나"
+    },
+    {
+      "id": "onmoraki",
+      "monster": "onmoraki",
+      "unknown": "새 우는 소리"
+    },
+    {
+      "id": "guard",
+      "monster": "guard",
+      "unknown": "경비원"
+    },
+    {
+      "id": "baphomet",
+      "monster": "baphomet",
+      "unknown": "4층에서 나온 것"
+    }
+  ],
   "flags": {
     "nurse_met": {
       "scope": "global",
@@ -789,6 +833,7 @@
             {
               "journal": {
                 "id": "solve_coagula",
+                "topic": "baphomet",
                 "title": "실험 기록 07의 메모",
                 "text": "현현체는 녹아 흐르는 상태(SOLVE)와 돌처럼 굳는 상태(COAGULA)를 일정한 주기로 오간다."
               }
@@ -842,6 +887,7 @@
             {
               "journal": {
                 "id": "kappa_rules",
+                "topic": "kappa",
                 "title": "피험체 07 관리 수칙",
                 "text": "1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것."
               }
@@ -899,6 +945,7 @@
                               {
                                 "journal": {
                                   "id": "seal_method",
+                                  "topic": "baphomet",
                                   "title": "실험 기록 원본",
                                   "text": "찢어진 현현체는 소환에 쓴 그릇의 이름으로 다시 묶을 수 있다. 그릇: 피험체 412."
                                 }
@@ -1502,6 +1549,7 @@
             {
               "journal": {
                 "id": "child_drawing",
+                "topic": "rokurokubi",
                 "title": "301호 아이의 그림",
                 "text": "목이 긴 누나와 빨간 상자(소화전함) 속 도끼. 소화전함 열쇠는 곰인형 배 속에 — 곰인형은 휴게실 소파에."
               }
@@ -1539,6 +1587,7 @@
                 {
                   "journal": {
                     "id": "nurse_testimony",
+                    "topic": "baphomet",
                     "title": "간호사의 증언",
                     "text": "4층에서 나온 것들은 굳어 있을 때 공격하면 오히려 더 커진다. 경비원들이 그렇게 당했다."
                   }
@@ -1562,6 +1611,7 @@
                 {
                   "journal": {
                     "id": "head_nurse",
+                    "topic": "onmoraki",
                     "title": "수간호사의 향",
                     "text": "수간호사는 밤마다 2층에서 향을 피웠다. 사물함은 2층, 열쇠는 3층 동쪽 병동 약제실 선반. 그 뒤로 2층에서 새 우는 소리."
                   }
@@ -1807,6 +1857,7 @@
             {
               "journal": {
                 "id": "rokurokubi_chart",
+                "topic": "rokurokubi",
                 "title": "야간 관찰 기록",
                 "text": "목이 늘어나 있는 동안 몸통은 잠든 듯 움직이지 않는다. 몸을 흔들어 깨우면(치면) 목이 되돌아온다. 늘어난 머리가 내려오기 전에."
               }
@@ -2127,6 +2178,7 @@
                     {
                       "journal": {
                         "id": "fire_axe",
+                        "topic": "rokurokubi",
                         "title": "소방도끼",
                         "text": "베기. 늘어나는 목(로쿠로쿠비)은 둔기는 흘려보내지만 날붙이에는 약하다는 그림이었다."
                       }
@@ -2478,6 +2530,7 @@
                               {
                                 "journal": {
                                   "id": "nailgun",
+                                  "topic": "onmoraki",
                                   "title": "네일건",
                                   "text": "사격. 못이 있어야 쏜다. 날아다니는 것(온모라키)에게는 휘두르는 것보다 쏘는 게 낫다."
                                 }
@@ -2517,6 +2570,7 @@
                     {
                       "journal": {
                         "id": "nailgun",
+                        "topic": "onmoraki",
                         "title": "네일건",
                         "text": "사격. 못이 있어야 쏜다. 날아다니는 것(온모라키)에게는 휘두르는 것보다 쏘는 게 낫다."
                       }
@@ -2639,6 +2693,7 @@
             {
               "journal": {
                 "id": "ritual_words",
+                "topic": "baphomet",
                 "title": "수술실 바닥의 원",
                 "text": "원 안에 SOLVE와 COAGULA. '굳었을 때 원의 말을 거꾸로 읊으면 형체가 찢어진다.' 원 가장자리의 숫자 0413."
               }
@@ -2688,6 +2743,7 @@
                     {
                       "journal": {
                         "id": "incense_note",
+                        "topic": "onmoraki",
                         "title": "선향 묶음의 쪽지",
                         "text": "수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. (온모라키 — 공양받지 못한 넋)"
                       }
@@ -2744,6 +2800,7 @@
                 {
                   "journal": {
                     "id": "guard_code",
+                    "topic": "guard",
                     "title": "경비 교대 암호",
                     "text": "\"남은 별은 셋.\" 경비원에게 대면 같은 편으로 알고 비켜 준다."
                   }
@@ -3337,6 +3394,7 @@
                           {
                             "journal": {
                               "id": "lobby_circle",
+                              "topic": "baphomet",
                               "title": "경비실의 붉은 스위치",
                               "text": "로비 바닥의 원은 '의식용' 조명으로 빛나고 있었다. 스위치를 내려 빛을 껐다."
                             }

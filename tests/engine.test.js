@@ -356,7 +356,42 @@ test('journal / take / clearFlag 명령', async () => {
   ], { floor: '4F', letter: 'a' });
   assert.equal(R.count('bandage'), 2);
   assert.equal(R.hasFlag('power_on'), false);
-  assert.deepEqual(game.state.journal, [{ id: 'x', title: '제목', text: '고친 내용', floor: '4F' }]);
+  assert.deepEqual(game.state.journal, [{ id: 'x', title: '제목', text: '고친 내용', floor: '4F', topic: null, unread: true }]);
+});
+
+test('소지품 칸과 다 쓴 열쇠, 단서 주제와 만나기 전 이름', async () => {
+  const { game } = newGame();
+  const R = game.rules, sc = world.sc;
+  assert.deepEqual(['iv_pole', 'nails', 'bandage', 'incense', 'hairpin', 'research_log'].map(id => HE.itemBag(sc.items[id])),
+    ['equip', 'equip', 'use', 'use', 'key', 'key']);
+  R.give('hairpin');
+  assert.equal(R.itemDone('hairpin'), false);
+  game.state.doors['4F:1'] = true;
+  assert.equal(R.itemDone('hairpin'), true, '격리실 문을 땄으면 머리핀은 다 썼다');
+  R.give('card_lv1'); game.state.doors['3F:1'] = true;
+  assert.equal(R.itemDone('card_lv1'), false, '카드키 Lv1은 문 두 개를 다 열어야');
+  game.state.doors['3F:2'] = true;
+  assert.equal(R.itemDone('card_lv1'), true);
+  // 단서 주제: 시나리오의 topic, 예전 세이브(topic 없음)는 같은 id의 시나리오 단서에서, 관찰 기록은 몬스터 id
+  assert.equal(HE.journalTopic(world, { id: 'kappa_rules' }), 'kappa');
+  assert.equal(HE.journalTopic(world, { id: 'observe_onmoraki' }), 'onmoraki');
+  assert.equal(HE.journalTopic(world, { id: 'mystery' }), 'other');
+  const ids = new Set(sc.journalTopics.map(t => t.id));
+  const topics = [];
+  const walk = cmds => { for (const c of cmds || []) { if (c.journal) topics.push(c.journal.topic); walk(c.then); walk(c.else); if (c.choice) c.choice.options.forEach(o => walk(o.do)); } };
+  for (const f of Object.values(world.floors)) for (const ev of Object.values(f.def.events)) walk(ev.do);
+  assert.ok(topics.length >= 14 && topics.every(t => ids.has(t)), '모든 단서에 주제가 있다');
+  // 싸워 봐야 이름이 밝혀진다
+  assert.equal(R.metMonster('kappa'), false);
+  game.ui.battleCommand = async b => { b.enemies.forEach(e => { e.hp = 0; }); return { type: 'defend' }; };
+  await game.battle(['kappa'], false);
+  assert.equal(R.metMonster('kappa'), true);
+  // 같은 내용으로 다시 기록하면 '새' 표시를 되살리지 않는다
+  R.addJournal({ id: 'y', title: 't', text: 'a' }); game.state.journal[0].unread = false;
+  R.addJournal({ id: 'y', title: 't', text: 'a' });
+  assert.equal(game.state.journal.find(j => j.id === 'y').unread, false);
+  R.addJournal({ id: 'y', title: 't', text: 'b' });
+  assert.equal(game.state.journal.find(j => j.id === 'y').unread, true);
 });
 
 test('실험실 책상을 조사하면 단서가 기록되고 상태를 알게 된다', async () => {

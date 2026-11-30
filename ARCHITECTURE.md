@@ -87,7 +87,8 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 떠도는 적 | 실루엣(시험, 기본) / 랜덤 인카운트 절반·기본·두 배 / 끔 (설정, 또는 주소 `?enc=symbol` · `?enc=0` · `#enc-half`). 비교 실험용 | `Game.encMode`, `Game.encounterRate` |
 | 전투 메시지 | 빠름/보통/느림/누를 때까지 | `HE.logDelay` |
 | 4층 세이브 | 격리실 기록 단말기 (회복 없음). 3층·1층은 회복하는 세이브 | `scenario.json` 4F `l` |
-| 단서 기록 | `journal` 명령으로 남기고 메뉴 "단서" 탭에서 다시 읽는다. 메뉴의 세이브 관리는 "세이브" 탭 | `src/ui.js` |
+| 단서 기록 | `journal` 명령으로 남기고 메뉴 "단서" 탭에서 다시 읽는다. 악마별 도감(접히는 카드, 최근에 단서가 붙은 악마가 위)과 시간순 보기. 새 단서는 "새" 표시와 탭의 붉은 점, 펼쳐 보면 읽은 것으로. 싸워 보기 전의 악마는 이름 대신 `journalTopics.unknown`과 흐린 실루엣. 메뉴의 세이브 관리는 "세이브" 탭 | `src/ui.js` `journalHtml`, `HE.journalTopic` |
+| 소지품 | 장비(근접·사격 두 칸 + 바꿔 들 것) / 소모품 / 중요한 것으로 나눈 작은 탭. 다 쓴 열쇠(`items.<id>.doneWhen`)는 "다 쓴 것"으로 접고, 위 팔찌에는 든 무기와 아직 쓸 데가 남은 중요한 것만 | `src/ui.js`, `HE.itemBag`, `Rules.itemDone` |
 | 아드레날린 `revive` | 쓰러지는 순간 자동으로 사용해서 HP 전부 회복 | `Battle.tryRevive` |
 | 도주 | 고정 전투에서 도망치면 그 이벤트는 끝나지 않은 상태로 남는다(다시 밟으면 재전투) | `script.js` |
 | 랜덤 인카운트 | 전투 직후 4걸음은 인카운트 없음. step 이벤트 칸에서는 굴리지 않음. 겹친 구역은 순서대로 굴려 첫 번째로 걸린 것 | `Game.arrive` |

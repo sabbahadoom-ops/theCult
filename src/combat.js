@@ -406,7 +406,7 @@
       e.bs.seen[e.bs.phase] = ph.observe;
       b.tip(e);
       const lines = Object.keys(e.bs.seen).map(k => `${this.p(e)[k].label}: ${e.bs.seen[k]}`);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: lines.join('\n') });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: lines.join('\n') });
       return `${ph.observe} (${this.left(e)}턴 뒤 바뀔 것 같다)`;
     },
     onHit(b, e, dmg) {
@@ -498,7 +498,7 @@
       for (const x of b.alive()) if (x.beh === this) { x.bs.observed = true; b.rules.learnMonster(x.id); }
       b.tip(e);
       const p = this.p(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.full.observe}\n${p.dry.observe}` });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: `${p.full.observe}\n${p.dry.observe}` });
       return p[e.bs.dry ? 'dry' : 'full'].observe;
     },
     onHit(b, e, dmg) {
@@ -564,7 +564,7 @@
       learnAll(b, this);
       b.tip(e);
       const p = this.p(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.coiled.observe}\n${p.stretched.observe}` });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: `${p.coiled.observe}\n${p.stretched.observe}` });
       return this.st(e).observe;
     },
     onHit(b, e, dmg) {
@@ -614,7 +614,7 @@
     observe(b, e) {
       learnAll(b, this);
       b.tip(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
       return this.p(e).normal.observe;
     },
     actions: {
@@ -643,7 +643,7 @@
     observe(b, e) {
       learnAll(b, this);
       b.tip(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
       return this.p(e).normal.observe;
     },
     async act(b, e) {
