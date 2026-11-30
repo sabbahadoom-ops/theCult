@@ -176,5 +176,15 @@ class CoordinateTest(unittest.TestCase):
             self.assertIn(part, joined)
 
 
+    def test_arch_clinic_passes(self):
+        """건축 변환기 출력(tests/fixtures/arch-clinic, node tools/arch/export.js로 만든 것)이 검증기를 통과한다."""
+        g = V.Game(os.path.abspath(os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'arch-clinic')))
+        g.static_checks()
+        self.assertEqual(g.errors, [])
+        s = g.sc['start']
+        ok, path, _ = g.search((s['floor'], s['x'], s['y']), V.State())
+        self.assertTrue(ok)
+        self.assertEqual([L for _, L, _, _ in path if L in ('desk', 'fuse', 'locker')], ['desk', 'fuse', 'locker'])
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

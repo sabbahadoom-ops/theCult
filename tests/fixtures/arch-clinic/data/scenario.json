@@ -1,0 +1,662 @@
+{
+  "_generated": {
+    "note": "자동 생성 파일 — 직접 고치지 말 것. building/building.original.json과 data/scenario.base.json을 고친 뒤 node tools/arch/export.js로 다시 만든다.",
+    "building": "clinic_001",
+    "schemaVersion": 1,
+    "source": {
+      "by": "hand",
+      "note": "변환기 테스트용. 지하가 지상보다 넓고(지하 확장형), 2층은 좁아지며(셋백) 로비 위가 비어 있다(아트리움)."
+    }
+  },
+  "title": "새벽 의원 (건축 변환기 테스트)",
+  "version": "fixture",
+  "intro": [
+    "건축 데이터 변환기 테스트용 건물. 1층 원무과 책상 → 기록실 → 지하 기록 보관실 → 2층 병실 B."
+  ],
+  "biomes": {
+    "hospital": {
+      "wallTextures": [
+        "hospital_tile_a",
+        "hospital_tile_stained",
+        "hospital_tile_cracked",
+        "hospital_tile_bloodstain"
+      ],
+      "variantWeights": [
+        70,
+        15,
+        10,
+        5
+      ],
+      "floorTexture": "hospital_linoleum",
+      "ceilingTexture": "hospital_ceiling_panel",
+      "doorTextures": {
+        "D": "hospital_door",
+        "locked": "hospital_door_security",
+        "shutter": "hospital_shutter"
+      },
+      "fogColor": "#0c0f0e",
+      "fogDistance": 5,
+      "tint": "#d8e0d8",
+      "wallSideShade": 0.82,
+      "flicker": 0.08,
+      "inkColor": "#1c2420",
+      "darkZone": {
+        "fogDistance": 1.6,
+        "fogColor": "#000000"
+      }
+    }
+  },
+  "items": {
+    "records_key": {
+      "name": "기록실 열쇠",
+      "kind": "key",
+      "desc": "1층 기록실 열쇠."
+    },
+    "ward_key": {
+      "name": "병실 B 열쇠",
+      "kind": "key",
+      "desc": "2층 격리 병실 열쇠."
+    }
+  },
+  "flags": {
+    "power_on": {
+      "scope": "global",
+      "desc": "기록실 배전반 (엘리베이터 전원)"
+    }
+  },
+  "damageTypes": {},
+  "monsters": {},
+  "sprites": {},
+  "encounterTables": {},
+  "start": {
+    "floor": "1F",
+    "x": 4,
+    "y": 5,
+    "dir": "N"
+  },
+  "floors": {
+    "2F": {
+      "title": "2층 병동",
+      "map": "maps/2F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "door_ward_b": {
+          "type": "locked",
+          "requires": {
+            "item": "ward_key"
+          },
+          "lockedText": "격리 병실 문이 잠겨 있다.",
+          "openText": "열쇠로 병실 B 문을 열었다.",
+          "edge": [
+            3,
+            3,
+            "N"
+          ]
+        }
+      },
+      "rooms": [
+        {
+          "name": "린넨실",
+          "rect": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "병실 A",
+          "no": "201",
+          "rect": [
+            2,
+            0,
+            4,
+            1
+          ]
+        },
+        {
+          "name": "병실 B",
+          "no": "202",
+          "note": "격리 병실",
+          "rect": [
+            2,
+            3,
+            5,
+            5
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            1,
+            1
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "내려간다 — 1F 1층 로비·외래",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "1F",
+                          "at": "stairs_w",
+                          "dir": "S"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "elev": {
+          "trigger": "step",
+          "at": [
+            5,
+            1
+          ],
+          "kind": "elevator",
+          "label": "엘리베이터",
+          "mark": "E",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "2F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev",
+                      "dir": "S"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 들어오지 않는다."
+                }
+              ]
+            }
+          ]
+        },
+        "bed": {
+          "trigger": "step",
+          "at": [
+            4,
+            4
+          ],
+          "do": [
+            {
+              "text": "빈 침대 위에 의원 설계 도면이 펼쳐져 있다."
+            },
+            {
+              "ending": "escape"
+            }
+          ]
+        }
+      }
+    },
+    "1F": {
+      "title": "1층 로비·외래",
+      "map": "maps/1F.txt",
+      "biome": "hospital",
+      "lighting": {
+        "tint": "#c8d4e6"
+      },
+      "doors": {
+        "door_records": {
+          "type": "locked",
+          "requires": {
+            "item": "records_key"
+          },
+          "lockedText": "기록실 문이 잠겨 있다.",
+          "openText": "열쇠로 기록실 문을 열었다.",
+          "edge": [
+            8,
+            1,
+            "S"
+          ]
+        }
+      },
+      "rooms": [
+        {
+          "name": "원무과",
+          "no": "101",
+          "rect": [
+            0,
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "name": "진료실",
+          "no": "102",
+          "rect": [
+            4,
+            0,
+            6,
+            1
+          ]
+        },
+        {
+          "name": "기록실",
+          "no": "103",
+          "rect": [
+            8,
+            0,
+            9,
+            1
+          ]
+        },
+        {
+          "name": "약국",
+          "rect": [
+            0,
+            3,
+            1,
+            5
+          ]
+        },
+        {
+          "name": "로비",
+          "rect": [
+            2,
+            3,
+            7,
+            5
+          ]
+        },
+        {
+          "name": "창고",
+          "rect": [
+            8,
+            3,
+            9,
+            3
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            3,
+            1
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "up": "open",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "올라간다 — 2F 2층 병동",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "2F",
+                          "at": "stairs_w",
+                          "dir": "S"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "내려간다 — B1 지하 창고·기계실",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "B1",
+                          "at": "stairs_w",
+                          "dir": "S"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "elev": {
+          "trigger": "step",
+          "at": [
+            7,
+            1
+          ],
+          "kind": "elevator",
+          "label": "엘리베이터",
+          "mark": "E",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "2F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev",
+                      "dir": "S"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 들어오지 않는다."
+                }
+              ]
+            }
+          ]
+        },
+        "lift": {
+          "trigger": "step",
+          "at": [
+            9,
+            4
+          ],
+          "kind": "elevator",
+          "label": "화물 리프트",
+          "mark": "L",
+          "do": [
+            {
+              "elevatorMenu": [
+                {
+                  "floor": "1F",
+                  "at": "lift",
+                  "dir": "N"
+                },
+                {
+                  "floor": "B1",
+                  "at": "lift",
+                  "dir": "W"
+                }
+              ]
+            }
+          ]
+        },
+        "desk": {
+          "trigger": "examine",
+          "at": [
+            1,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "reception_desk",
+            "blocking": true,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "taken"
+                }
+              },
+              "then": [
+                {
+                  "text": "원무과 책상 서랍에서 열쇠를 찾았다."
+                },
+                {
+                  "give": "records_key"
+                },
+                {
+                  "setSelf": "taken"
+                }
+              ],
+              "else": [
+                {
+                  "text": "서랍은 비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "fuse": {
+          "trigger": "examine",
+          "at": [
+            9,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "generator_panel",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "setFlag": "power_on"
+                },
+                {
+                  "text": "배전반 차단기를 올렸다. 엘리베이터가 깨어나는 소리."
+                }
+              ],
+              "else": [
+                {
+                  "text": "차단기는 올라가 있다."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "B1": {
+      "title": "지하 창고·기계실",
+      "map": "maps/B1.txt",
+      "biome": "hospital",
+      "lighting": {
+        "tint": "#d6c9b0",
+        "fogDistance": 4
+      },
+      "doors": {},
+      "rooms": [
+        {
+          "name": "창고",
+          "rect": [
+            0,
+            0,
+            3,
+            2
+          ]
+        },
+        {
+          "name": "기계실",
+          "rect": [
+            5,
+            0,
+            7,
+            2
+          ]
+        },
+        {
+          "name": "펌프실",
+          "rect": [
+            9,
+            0,
+            11,
+            2
+          ]
+        },
+        {
+          "name": "기록 보관실",
+          "rect": [
+            0,
+            4,
+            4,
+            7
+          ]
+        },
+        {
+          "name": "하역장",
+          "rect": [
+            5,
+            4,
+            9,
+            7
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            4,
+            2
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "up": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "올라간다 — 1F 1층 로비·외래",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "1F",
+                          "at": "stairs_w",
+                          "dir": "S"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "lift": {
+          "trigger": "step",
+          "at": [
+            10,
+            5
+          ],
+          "kind": "elevator",
+          "label": "화물 리프트",
+          "mark": "L",
+          "do": [
+            {
+              "elevatorMenu": [
+                {
+                  "floor": "1F",
+                  "at": "lift",
+                  "dir": "N"
+                },
+                {
+                  "floor": "B1",
+                  "at": "lift",
+                  "dir": "W"
+                }
+              ]
+            }
+          ]
+        },
+        "locker": {
+          "trigger": "examine",
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "taken"
+                }
+              },
+              "then": [
+                {
+                  "text": "사물함 안쪽에 '202' 꼬리표가 붙은 열쇠."
+                },
+                {
+                  "give": "ward_key"
+                },
+                {
+                  "setSelf": "taken"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

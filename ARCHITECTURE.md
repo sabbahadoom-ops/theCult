@@ -31,8 +31,9 @@ src/
   ui.js         대사창·선택지·전투 명령·토스트·메뉴·타이틀/게임 오버/엔딩 카드
   input.js      키보드·터치 패드
   main.js       부팅
-tests/          node --test 단위·진행 테스트, e2e/ 브라우저 종단 테스트
+tests/          node --test 단위·진행 테스트, e2e/ 브라우저 종단 테스트, fixtures/ 테스트용 시나리오
 tools/build.js  단일 HTML 빌드 (dist/)
+tools/arch/     건축 데이터 → 엔진 시나리오 변환기 (개발 도구, 게임에 들어가지 않음. 아래 "건축 데이터와 변환기")
 hospital-escape/ 시나리오 (README, 맵, scenario.json, validate.py, render_preview.py)
 ```
 
@@ -207,6 +208,25 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 다른 시나리오 폴더도 검사할 수 있다: `python3 hospital-escape/tools/validate.py <폴더>`. 미리보기도 `python3 hospital-escape/tools/render_preview.py <폴더> [출력.png]`.
 - 검증기와 봇은 "클리어할 수 있는가"만 확인한다. "처음 하는 사람이 클리어할 수 있는가"는 사람이 해 봐야 안다.
 
+## 건축 데이터와 변환기 (`tools/arch/`)
+
+건물의 정상 구조를 의미 데이터(공간·개구부·수직 코어·입구)로 적고, 엔진 맵과 `scenario.json`은 거기서 내보낸다. 형식은 `docs/building_schema_v1.md`, 배경은 `docs/theCult_procedural_architecture_design.md`(Phase A).
+
+```
+<시나리오>/building/building.original.json   건축 원본 (사람이 고친다)
+<시나리오>/data/scenario.base.json           시나리오 층: 아이템·이벤트·문 규칙·코어 조건 (사람이 고친다)
+   ↓ node tools/arch/export.js <시나리오>     (--check: 쓰지 않고 최신인지만 확인)
+<시나리오>/maps/<층>.txt, data/scenario.json, previews/building.svg   (직접 고치지 않는다)
+```
+
+- `building.js`: 읽기·검사. 벽은 적지 않고 공간 경계에서 저절로 생긴다. 경계 문자는 `ArchFloor.edgeChar` 하나로 정하고, 입구에서의 연결 검사와 내보내기가 같이 쓴다. 코어 정렬(정차 칸 + 층 origin = 건물 좌표), 건너뛴 층의 샤프트 자리, 도착 방향, 입구가 바깥으로 나 있는지 등을 오류로 잡는다.
+- `export-engine.js`: ASCII 기하 + 좌표 배치. 코어 정차 칸마다 계단(바로 위·아래 층) / 엘리베이터(정차 층 전부) 이벤트, 이름 있는 공간은 `rooms`, 시나리오 층의 문 규칙은 개구부 id로 `edge`를 채운다. 같은 입력이면 출력이 바이트 단위로 같다.
+- `plan-svg.js`: 건물 좌표 평면도. 모든 층을 같은 틀에 그려서 origin 차이와 코어 정렬이 보인다.
+- `export.js`: CLI. 결과를 엔진(`src/core.js`, `src/map.js`)으로 다시 읽어 확인한다. 진행 검사는 `validate.py <시나리오>`.
+- 좌표: x 동쪽, y 남쪽(엔진과 같음), 사각형 `{x,y,w,h}`. 엔진 `rooms.rect`의 `[x0,y0,x1,y1]`로는 내보낼 때만 바꾼다.
+- 아직 엔진에 없는 것은 근사하고 경고한다: `void`(아트리움) → 진입 불가 칸. 실내 유리는 엔진이 간유리로 그려서 아트리움 너머 아래층은 보이지 않는다.
+- 예시와 테스트: `tests/fixtures/arch-clinic/` (B1 12×8 · 1F 10×6 · 2F 6×6, origin이 서로 다름, 계단·엘리베이터·화물 리프트, 아트리움), `tests/arch.test.js`, `test_validate.py`의 `test_arch_clinic_passes`.
+
 ## 테스트
 
 ```
@@ -216,6 +236,7 @@ node tests/e2e/playthrough.e2e.js --touch  # 휴대폰 화면에서 조작 패�
 npm run e2e:build   # 같은 테스트를 dist/ 단일 파일 빌드로
 node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 채로 (약 2분)
 npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 + 검증기 자체 테스트
+npm run arch -- <시나리오 폴더>   # 건축 데이터 → maps/·data/scenario.json·previews/building.svg (--check로 최신 확인)
 ```
 
 ## 새 시나리오 추가

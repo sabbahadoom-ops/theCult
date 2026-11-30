@@ -1,0 +1,107 @@
+// 건물 좌표 평면도 SVG. 층마다 한 칸(패널)씩, 높은 층부터. 모든 패널이 같은 건물 좌표 틀을 써서
+// 층마다 다른 origin·size와 수직 코어 정렬이 눈으로 보인다. 벽·문·창은 엔진 맵과 같은 규칙(edgeChar).
+'use strict';
+
+const { DV } = require('./building');
+
+const CELL = 26, PAD = 18, TITLE = 40, GAP = 14, LEGEND = 50;
+const FILL = { room: '#f3ead7', corridor: '#e4e0d6', stairs: '#93c7a0', elevator: '#93b6dc', solid: '#55585a', empty: '#8a8a8a' };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function planSvg(model) {
+  const fls = model.floors.slice().sort((a, b) => b.elevation - a.elevation);
+  const minX = Math.min(...fls.map(f => f.origin.x)), minY = Math.min(...fls.map(f => f.origin.y));
+  const maxX = Math.max(...fls.map(f => f.origin.x + f.w)), maxY = Math.max(...fls.map(f => f.origin.y + f.h));
+  const BW = (maxX - minX) * CELL, BH = (maxY - minY) * CELL;
+  const panelH = TITLE + BH + GAP;
+  const W = Math.max(BW + PAD * 2, 340), H = PAD + panelH * fls.length + LEGEND;
+  const out = [];
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="'Noto Sans KR','Nanum Gothic',sans-serif">`);
+  out.push('<defs><pattern id="void" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#9aa" stroke-width="2"/></pattern></defs>');
+  out.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
+  const coreAt = {};
+  for (const c of model.cores) for (const s of c.stops) coreAt[`${s.floor}:${s.x},${s.y}`] = c;
+  const entAt = {};
+  for (const e of model.entrances) entAt[`${e.inside.floor}:${e.inside.x},${e.inside.y}`] = e;
+
+  fls.forEach((fl, pi) => {
+    const top = PAD + pi * panelH;
+    const ox = PAD + (fl.origin.x - minX) * CELL, oy = top + TITLE + (fl.origin.y - minY) * CELL;
+    const px = x => ox + x * CELL, py = y => oy + y * CELL;
+    out.push(`<text x="${PAD}" y="${top + 16}" font-size="15" font-weight="bold" fill="#222">${esc(fl.id)}  ${esc(fl.name)}</text>`);
+    out.push(`<text x="${PAD}" y="${top + 32}" font-size="11" fill="#666">elevation ${fl.elevation}m · origin (${fl.origin.x},${fl.origin.y}) · ${fl.w}×${fl.h}</text>`);
+    // 건물 좌표 틀
+    out.push(`<rect x="${PAD}" y="${top + TITLE}" width="${BW}" height="${BH}" fill="#f7f7f5" stroke="#d4d4d0"/>`);
+    for (let gx = 1; gx < maxX - minX; gx++) out.push(`<line x1="${PAD + gx * CELL}" y1="${top + TITLE}" x2="${PAD + gx * CELL}" y2="${top + TITLE + BH}" stroke="#ececea"/>`);
+    for (let gy = 1; gy < maxY - minY; gy++) out.push(`<line x1="${PAD}" y1="${top + TITLE + gy * CELL}" x2="${PAD + BW}" y2="${top + TITLE + gy * CELL}" stroke="#ececea"/>`);
+    // 칸
+    for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+      const k = fl.kind(x, y);
+      if (k === 'outside') continue;
+      const fill = k === 'void' ? 'url(#void)' : k === 'space' ? FILL[fl.space(x, y).type] : FILL[k];
+      out.push(`<rect x="${px(x)}" y="${py(y)}" width="${CELL}" height="${CELL}" fill="${fill}"/>`);
+    }
+    // 경계: 통행 칸에 닿은 것만
+    const seg = (x, y, d) => {
+      const [dx, dy] = DV[d];
+      if (!fl.passable(x, y) && !fl.passable(x + dx, y + dy)) return;
+      const ch = fl.edgeChar(x, y, d);
+      if (ch === '.' && !fl.opening(x, y, d)) return;
+      let x1, y1, x2, y2;
+      if (d === 'E') { x1 = x2 = px(x + 1); y1 = py(y); y2 = py(y + 1); }
+      if (d === 'S') { y1 = y2 = py(y + 1); x1 = px(x); x2 = px(x + 1); }
+      if (d === 'W') { x1 = x2 = px(x); y1 = py(y); y2 = py(y + 1); }
+      if (d === 'N') { y1 = y2 = py(y); x1 = px(x); x2 = px(x + 1); }
+      if (ch === '#') out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>`);
+      else if (ch === 'G') out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#4f9fd6" stroke-width="4"/>`);
+      else if (ch === 'D') {
+        out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1d" stroke-width="3"/>`);
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, v = x1 === x2;
+        out.push(`<rect x="${v ? mx - 3 : mx - 8}" y="${v ? my - 8 : my - 3}" width="${v ? 6 : 16}" height="${v ? 16 : 6}" fill="#9a6a34"/>`);
+      } else out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="3 3"/>`);
+    };
+    for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+      seg(x, y, 'E'); seg(x, y, 'S');
+      if (x === 0) seg(x, y, 'W');
+      if (y === 0) seg(x, y, 'N');
+    }
+    // 공간 이름 (첫 사각형 가운데)
+    for (const sp of fl.spaces) {
+      if (sp.type === 'solid' || sp.type === 'stairs' || sp.type === 'elevator') continue;
+      const r = sp.rects[0];
+      out.push(`<text x="${px(r.x + r.w / 2)}" y="${py(r.y + r.h / 2) + 4}" font-size="10" fill="#444" text-anchor="middle">${esc(sp.name || sp.id)}</text>`);
+    }
+    // 코어 정차 칸
+    for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+      const c = coreAt[`${fl.id}:${x},${y}`];
+      if (!c) continue;
+      const mark = c.mark || (c.type === 'elevator' ? 'E' : 'S');
+      out.push(`<text x="${px(x + 0.5)}" y="${py(y + 0.5) + 5}" font-size="13" font-weight="bold" fill="#fff" text-anchor="middle">${esc(mark)}</text>`);
+      out.push(`<text x="${px(x + 0.5)}" y="${py(y) - 2}" font-size="8" fill="#333" text-anchor="middle">${esc(c.id)}</text>`);
+    }
+    // 입구: 안쪽을 가리키는 삼각형
+    for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+      const e = entAt[`${fl.id}:${x},${y}`];
+      if (!e) continue;
+      const [dx, dy] = DV[e.inside.dir];
+      const cx = px(x + 0.5), cy = py(y + 0.5);
+      const tip = [cx + dx * 8, cy + dy * 8], l = [cx - dx * 6 + dy * 6, cy - dy * 6 - dx * 6], r = [cx - dx * 6 - dy * 6, cy - dy * 6 + dx * 6];
+      out.push(`<polygon points="${tip.join(',')} ${l.join(',')} ${r.join(',')}" fill="#e07b00"/>`);
+    }
+  });
+  // 범례
+  let ly = H - LEGEND + 14, lx = PAD;
+  const legend = [['방', FILL.room], ['복도', FILL.corridor], ['계단', FILL.stairs], ['엘리베이터', FILL.elevator], ['막힘', FILL.solid], ['void', 'url(#void)'], ['공간 없음', FILL.empty]];
+  for (const [label, fill] of legend) {
+    const w = 16 + [...label].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2fff ? 11 : 6.5), 0) + 12;
+    if (lx + w > W - PAD) { lx = PAD; ly += 17; }
+    out.push(`<rect x="${lx}" y="${ly - 9}" width="12" height="12" fill="${fill}" stroke="#bbb"/>`);
+    out.push(`<text x="${lx + 16}" y="${ly + 1}" font-size="11" fill="#444">${esc(label)}</text>`);
+    lx += w;
+  }
+  out.push(`<text x="${PAD}" y="${ly + 18}" font-size="11" fill="#444">갈색 문 · 파랑 창 · 점선 트인 경계 · 주황 ▲ 입구 · S/E 코어</text>`);
+  out.push('</svg>');
+  return out.join('\n') + '\n';
+}
+
+module.exports = { planSvg };
