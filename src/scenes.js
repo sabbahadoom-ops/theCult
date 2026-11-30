@@ -143,34 +143,97 @@
   }
 
   // 막힌 상태
+  const isDoor = st => st === 'welded' || st === 'chain';
   function obstacle(g, xa, xb, dir, state, rng) {
     if (!state || state === 'open') return;
-    const xm = (xa + xb) / 2;
-    if (state === 'rubble') {
-      for (let i = 0; i < 30; i++) {
-        const x = xa + (xb - xa) * rng(), z = Z0 + (2 + rng() * 3) * RUN;
-        const y = slope(dir, z) + rng() * 0.2, sz = 0.04 + rng() * 0.08;
-        face(g, [[x - sz, y - sz * 0.5, z], [x + sz * 0.7, y - sz, z], [x + sz, y + sz * 0.4, z], [x - sz * 0.3, y + sz, z]], [150, 144, 134], 0.5 + rng() * 0.5);
-      }
-      line(g, [xa + 0.05, slope(dir, Z0 + 2.5 * RUN) + 0.3, Z0 + 2.5 * RUN], [xb - 0.05, slope(dir, Z0 + 4.5 * RUN) + 0.05, Z0 + 4.5 * RUN], [70, 60, 50], 3);
-      return;
+    if (state === 'rubble') return rubble(g, xa, xb, dir, rng);
+    if (state === 'shutter') return shutter(g, xa, xb, dir);
+    return endDoor(g, xa, xb, dir, state);
+  }
+
+  // 무너진 천장 잔해: 계단 가운데쯤 쌓인 흙더미 위에 콘크리트 덩어리·천장판·철근·부러진 보 (먼 것부터)
+  function rubble(g, xa, xb, dir, rng) {
+    const zc = Z0 + 3.4 * RUN, sp = 2.4 * RUN, xm = (xa + xb) / 2, hw = (xb - xa) / 2;
+    const mound = (x, z) => { const u = (z - zc) / sp, v = (x - xm) / hw; return Math.max(0, 0.36 * (1 - u * u) * (1 - 0.45 * v * v)); };
+    const items = [];
+    // 흙더미: z 방향 단면을 겹쳐 덩어리처럼
+    for (let k = 0; k <= 10; k++) {
+      const z = zc + sp - (2 * sp) * k / 10;
+      const pts = [];
+      for (let t = 0; t <= 8; t++) { const x = xa + (xb - xa) * t / 8; pts.push([x, slope(dir, z) + mound(x, z), z]); }
+      items.push({ z, draw: () => face(g, [[xb, slope(dir, z) - 0.02, z], [xa, slope(dir, z) - 0.02, z]].concat(pts), [128, 124, 116], 0.92) });
     }
-    if (state === 'shutter') {
-      const z = Z0 + 1.5 * RUN, yb = treadY(dir, 1), yt = dir > 0 ? yb + 0.9 : FY + 0.75;
-      face(g, [[xa, yb, z], [xb, yb, z], [xb, yt, z], [xa, yt, z]], [122, 126, 128], 1);
-      for (let y = yb; y < yt; y += 0.05) line(g, [xa, y, z], [xb, y, z], [60, 62, 64], 0.8);
-      return;
+    // 콘크리트 덩어리
+    for (let n = 0; n < 34; n++) {
+      const x = xa + 0.04 + (xb - xa - 0.08) * rng(), z = zc + (rng() * 2 - 1) * sp * 0.85;
+      const base = slope(dir, z) + mound(x, z) * (0.4 + rng() * 0.6);
+      const r = 0.03 + rng() * 0.07, c = 0.75 + rng() * 0.4, ang = rng() * 6.28;
+      items.push({ z, draw: () => {
+        const pts = [];
+        for (let t = 0; t < 6; t++) { const a = ang + t * 1.047, rr = r * (0.7 + 0.5 * ((t * 37 + n) % 5) / 4); pts.push([x + Math.cos(a) * rr, base + Math.sin(a) * rr * 0.75 + r * 0.4, z]); }
+        face(g, pts, [158, 156, 148], c);
+        face(g, [pts[3], pts[4], pts[5], [x, base + r * 0.25, z]], [158, 156, 148], c * 0.62);   // 아래쪽 그늘
+      } });
     }
-    // welded / chain: 계단 끝 층참 벽의 비상문
-    const y = dir > 0 ? YI : YD, z = ZFAR - 0.002, dw = 0.17;
-    face(g, [[xm - dw, y, z], [xm + dw, y, z], [xm + dw, y + 0.5, z], [xm - dw, y + 0.5, z]], [98, 104, 104], 1.1);
-    face(g, [[xm - dw * 0.5, y + 0.53, z], [xm + dw * 0.5, y + 0.53, z], [xm + dw * 0.5, y + 0.59, z], [xm - dw * 0.5, y + 0.59, z]], [40, 160, 80], 1.4);
+    // 떨어진 천장판 (비스듬히 걸친 밝은 판)
+    for (let n = 0; n < 3; n++) {
+      const x = xa + 0.1 + (xb - xa - 0.25) * rng(), z = zc + (rng() - 0.5) * sp, y = slope(dir, z) + mound(x, z) * 0.8;
+      const w = 0.14 + rng() * 0.06;
+      items.push({ z: z - 0.01, draw: () => {
+        const q = [[x, y, z], [x + w, y + 0.06, z + 0.04], [x + w - 0.02, y + 0.13, z - 0.02], [x - 0.02, y + 0.07, z - 0.06]];
+        face(g, q, [204, 200, 188], 1.05);
+        line(g, q[0], q[2], [150, 146, 136], 0.8); line(g, q[1], q[3], [150, 146, 136], 0.8);
+      } });
+    }
+    items.sort((a, b) => b.z - a.z).forEach(it => it.draw());
+    // 휜 철근과 부러진 보 (맨 앞)
+    for (let n = 0; n < 5; n++) {
+      const x = xa + 0.08 + (xb - xa - 0.16) * rng(), z = zc + (rng() - 0.5) * sp, y = slope(dir, z) + mound(x, z);
+      const p1 = [x, y, z], p2 = [x + (rng() - 0.5) * 0.1, y + 0.12 + rng() * 0.1, z - 0.03], p3 = [p2[0] + (rng() - 0.5) * 0.14, p2[1] + 0.05, z - 0.06];
+      line(g, p1, p2, [132, 74, 40], 1.4, 1.1); line(g, p2, p3, [132, 74, 40], 1.4, 1.1);
+    }
+    const za = zc - sp * 0.7, zb = zc + sp * 0.6;
+    const ya = slope(dir, za) + 0.32, yb = slope(dir, zb) + 0.06;
+    face(g, [[xa + 0.02, ya, za], [xb - 0.06, yb, zb], [xb - 0.06, yb + 0.07, zb], [xa + 0.02, ya + 0.07, za]], [146, 144, 136], 1);
+    face(g, [[xa + 0.02, ya - 0.03, za], [xb - 0.06, yb - 0.03, zb], [xb - 0.06, yb, zb], [xa + 0.02, ya, za]], [146, 144, 136], 0.6);
+  }
+
+  // 셔터: 두 번째 단 위에 문 높이로. 양옆 가이드 레일, 위 셔터 박스, 아래 경고띠
+  function shutter(g, xa, xb, dir) {
+    const z = Z0 + 2 * RUN - 0.006, yb = treadY(dir, 1), yt = yb + 0.6;
+    face(g, [[xa, yb, z], [xb, yb, z], [xb, yt, z], [xa, yt, z]], [126, 130, 132], 1);
+    for (let y = yb + 0.04; y < yt; y += 0.036) line(g, [xa, y, z], [xb, y, z], [70, 72, 74], 0.7);
+    for (let t = 0; t < 10; t++) {   // 아래 경고띠
+      const x0 = xa + (xb - xa) * t / 10, x1 = xa + (xb - xa) * (t + 1) / 10;
+      face(g, [[x0, yb, z - 0.001], [x1, yb, z - 0.001], [x1, yb + 0.035, z - 0.001], [x0, yb + 0.035, z - 0.001]], t % 2 ? [30, 30, 28] : [214, 182, 60], 1);
+    }
+    for (const x of [xa, xb - 0.03]) face(g, [[x, yb, z - 0.004], [x + 0.03, yb, z - 0.004], [x + 0.03, yt + 0.08, z - 0.004], [x, yt + 0.08, z - 0.004]], [60, 62, 64], 1);
+    face(g, [[xa, yt, z - 0.006], [xb, yt, z - 0.006], [xb, yt + 0.09, z - 0.006], [xa, yt + 0.09, z - 0.006]], [96, 98, 100], 1);   // 셔터 박스
+    face(g, [[xa, yt + 0.09, z - 0.006], [xb, yt + 0.09, z - 0.006], [xb, yt + 0.09, z + 0.08], [xa, yt + 0.09, z + 0.08]], [80, 82, 84], 1);
+  }
+
+  // 계단 끝 층참을 막는 벽과 문 (용접 / 쇠사슬)
+  function endDoor(g, xa, xb, dir, state) {
+    const y = dir > 0 ? YI : YD, z = ZEND + 0.3, xm = (xa + xb) / 2, dw = 0.2, dh = 0.64;
+    const lit = 1.55;   // 멀어도 보이게 비상등 아래 밝게
+    face(g, [[xa, y, z], [xb, y, z], [xb, TOP, z], [xa, TOP, z]], C.wall, 1.15);
+    face(g, [[xa, y, z], [xb, y, z], [xb, y + 0.24, z], [xa, y + 0.24, z]], C.dado, 1.15);
+    face(g, [[xm - dw - 0.025, y, z - 0.002], [xm + dw + 0.025, y, z - 0.002], [xm + dw + 0.025, y + dh + 0.03, z - 0.002], [xm - dw - 0.025, y + dh + 0.03, z - 0.002]], [60, 64, 64], lit);   // 문틀
+    face(g, [[xm - dw, y, z - 0.004], [xm + dw, y, z - 0.004], [xm + dw, y + dh, z - 0.004], [xm - dw, y + dh, z - 0.004]], [104, 112, 112], lit);
+    face(g, [[xm + dw * 0.55, y + dh * 0.45, z - 0.006], [xm + dw * 0.85, y + dh * 0.45, z - 0.006], [xm + dw * 0.85, y + dh * 0.5, z - 0.006], [xm + dw * 0.55, y + dh * 0.5, z - 0.006]], [190, 190, 180], lit);  // 손잡이
+    face(g, [[xm - 0.09, y + dh + 0.06, z - 0.004], [xm + 0.09, y + dh + 0.06, z - 0.004], [xm + 0.09, y + dh + 0.13, z - 0.004], [xm - 0.09, y + dh + 0.13, z - 0.004]], [40, 190, 90], 2.2);  // 비상구 표시등
+    const zf = z - 0.008, P1 = (u, v) => [xm + dw * u, y + dh * v, zf];
     if (state === 'welded') {
-      for (const [a, b] of [[[xm - dw, y, z], [xm - dw, y + 0.5, z]], [[xm + dw, y, z], [xm + dw, y + 0.5, z]], [[xm - dw, y + 0.25, z], [xm + dw, y + 0.25, z]]]) line(g, a, b, [220, 130, 40], 2, 1.3);
+      for (const [a, b] of [[P1(-1, 0.02), P1(-1, 0.98)], [P1(1, 0.02), P1(1, 0.98)], [P1(-1, 0.98), P1(1, 0.98)]]) line(g, a, b, [255, 150, 50], 3.2, 1.6);
+      for (let t = 0; t < 6; t++) line(g, P1(-1 + t * 0.4, 0.5 + (t % 2) * 0.08), P1(-0.8 + t * 0.4, 0.5 - (t % 2) * 0.08), [255, 190, 90], 2, 1.6);   // 문짝을 가로지른 용접 띠
+      face(g, [P1(-0.9, 0.4), P1(0.9, 0.4), P1(0.9, 0.6), P1(-0.9, 0.6)], [70, 60, 50], lit);   // 덧댄 철판
+      for (let t = 0; t < 6; t++) line(g, P1(-0.9 + t * 0.36, 0.42), P1(-0.9 + t * 0.36 + 0.18, 0.58), [255, 170, 70], 1.6, 1.6);
     } else {
-      line(g, [xm - dw, y + 0.08, z], [xm + dw, y + 0.42, z], [176, 176, 166], 2.4, 1.2);
-      line(g, [xm + dw, y + 0.08, z], [xm - dw, y + 0.42, z], [176, 176, 166], 2.4, 1.2);
-      face(g, [[xm - 0.03, y + 0.2, z], [xm + 0.03, y + 0.2, z], [xm + 0.03, y + 0.28, z], [xm - 0.03, y + 0.28, z]], [196, 164, 60], 1.1);
+      line(g, P1(-1.05, 0.15), P1(1.05, 0.85), [210, 210, 196], 3.4, 1.5);
+      line(g, P1(1.05, 0.15), P1(-1.05, 0.85), [210, 210, 196], 3.4, 1.5);
+      line(g, P1(0.4, 0.48), P1(1.05, 0.48), [210, 210, 196], 3.4, 1.5);   // 손잡이에 감긴 사슬
+      face(g, [P1(-0.18, 0.36), P1(0.18, 0.36), P1(0.18, 0.56), P1(-0.18, 0.56)], [214, 176, 60], lit * 1.1);   // 자물쇠
+      line(g, P1(-0.1, 0.56), P1(-0.1, 0.66), [190, 190, 180], 2, 1.5); line(g, P1(0.1, 0.56), P1(0.1, 0.66), [190, 190, 180], 2, 1.5); line(g, P1(-0.1, 0.66), P1(0.1, 0.66), [190, 190, 180], 2, 1.5);
     }
   }
 
@@ -196,7 +259,7 @@
     // 층참 오른쪽 앞에 서서 왼쪽 앞으로 비스듬히 본다 (계단의 옆모습과 머리 위 위층 계단이 보이게)
     // 눈높이는 사람 키 (1인칭 화면보다 높게): 내려가는 계단이 층참 모서리 뒤로 숨지 않게
     cam = Object.assign({ x: 0.16, y: 0.2, z: -0.42, yaw: 0.24, hz: H * 0.36, f: 112 }, s.cam || {});
-    if (!down) cam = Object.assign({ x: 0.0, y: 0.2, z: -0.5, yaw: 0.44, hz: H * 0.38, f: 112 }, s.cam || {});    // 올라가기만: 오른쪽은 창고 벽
+    if (!down) cam = Object.assign({ x: 0.1, y: 0.2, z: -0.55, yaw: 0.52, hz: H * 0.38, f: 108 }, s.cam || {});    // 올라가기만: 오른쪽은 창고 벽
     if (!up) cam = Object.assign({ x: -0.16, y: 0.16, z: -0.32, yaw: -0.36, hz: H * 0.3, f: 128 }, s.cam || {});   // 내려가기만: 오른쪽 아래를 본다
     const bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, 'rgb(10, 11, 10)'); bg.addColorStop(1, 'rgb(4, 5, 4)');
@@ -232,8 +295,9 @@
     } else {
       closed(XM, XR);
     }
-    if (up) {
+    if (up && !isDoor(up)) {
       // 머리 위: 위 중간 층참 밑면과 앞 모서리, 거기서 되돌아 올라오는 위층 계단의 밑면 (창고 벽 뒤는 가려진다)
+      // (계단 끝이 문으로 막혀 있으면 위층으로 이어지지 않으므로 없다)
       const zLim = down ? ZEND : ZW;
       const soffitY = z => YI - SLAB + (YTOP - YI) * (ZEND - z) / (ZEND - Z0);
       if (down) {
