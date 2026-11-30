@@ -6,7 +6,7 @@
 출력:   art/obj-<모델>.png                    배경 투명, 높이 FACE_H
 
 - 바탕은 테두리에서 이어진 회색만 지운다 (물건 안쪽의 회색 — 유리·종이 — 은 남는다). 다리 사이 틈은 투명해진다
-- 타일은 위 줄부터 왼쪽→오른쪽 순서로 SHEETS의 모델 이름에 붙인다
+- 타일은 위 줄부터 왼쪽→오른쪽 순서로 SHEETS의 모델 이름에 붙인다. '모델@top'·'모델@end'는 윗면·끝면 그림 (낮은 물건)
 - 게임은 그림의 가로세로 비율대로 상자 폭을 정한다 (render.js drawBox). 그래서 비율을 맞춰 자르지 않아도 된다
 - OPEN에 적은 모델은 연 뒤의 모습도 만든다 (지울 자리를 빈 곳의 무늬로 메운다)
 """
@@ -87,7 +87,7 @@ def cut(sheet, names):
         a = cv2.resize(al, (ow, FACE_H), interpolation=cv2.INTER_AREA)
         col = np.where(a[..., None] > 1e-3, pre / np.maximum(a[..., None], 1e-3), 0)
         img = np.dstack([np.clip(col, 0, 255), np.clip(a * 255, 0, 255)]).astype(np.uint8)
-        path = os.path.join(OUT, f'obj-{name}.png')
+        path = os.path.join(OUT, f'obj-{name.replace("@", "-")}.png')   # 'bed@top' → obj-bed-top.png
         Image.fromarray(img, 'RGBA').save(path, optimize=True)
         print(f'{path}  {ow}x{FACE_H}  (비율 {bw / bh:.2f})  {os.path.getsize(path) // 1024}KB')
         if name in OPEN: make_open(name, img)

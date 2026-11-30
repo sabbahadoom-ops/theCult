@@ -594,11 +594,15 @@
       const openTex = A && o.state === 'open' ? A.face(o.obj.model + '@open') : null;
       const tex = openTex || (A ? A.face(o.obj.model) : null);
       let fw = m.w, fd = mount && mount.d != null ? mount.d : m.d;
-      if (tex) {
+      // 낮은 물건(침대·수술대·책상): 옆면 그림 + 끝면(faces.<model>.end)·윗면(.top) 그림. 크기는 모델 그대로 두고 그림을 늘려 붙인다
+      const texEnd = tex && !facing && A ? A.face(o.obj.model + '@end') : null;
+      const texTop = tex && A ? A.face(o.obj.model + '@top') : null;
+      const longY = m.d > m.w;   // 긴 쪽이 남북이면 동서 면이 옆면
+      if (tex && !texEnd && !texTop) {
         fw = Math.max(0.28, Math.min(0.92, (m.h - z0) * 2 * HW * tex.w / tex.h));   // h는 벽 높이 비율, 벽 높이는 칸 폭의 2·HW
         if (!facing) fd = fw;
-        m = tex.model || (tex.model = Object.assign({}, m, { side: tex.side, top: tex.side.map(c => Math.min(255, c * 1.12)) }));
       }
+      if (tex) m = tex.model || (tex.model = Object.assign({}, m, { side: tex.side, top: tex.side.map(c => Math.min(255, c * 1.12)) }));
       // 앞면이 정해진 오브젝트는 앞면이 넓은 쪽이 되게 돌린다
       const sideways = facing === 'E' || facing === 'W';
       const mw = sideways ? fd : fw, md = sideways ? fw : fd;
@@ -612,6 +616,7 @@
         x0: cx - mw / 2, x1: cx + mw / 2,
         y0: cy - md / 2, y1: cy + md / 2,
         h: m.h, z0, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark, tex, openTex: !!openTex,
+        texEnd, texTop, longY,
       }, cam, wire);
     }
 
@@ -669,7 +674,10 @@
           for (let y = ya; y <= yb; y++) {
             const tt = -zTop * F / (y + 0.5 - HZ);
             const wxp = cam.x + rx * tt, wyp = cam.y + ry * tt;
-            const c = topColor(m, (wxp - x0) / (x1 - x0), (wyp - y0) / (y1 - y0), open, facing);
+            const tu = (wxp - x0) / (x1 - x0), tv = (wyp - y0) / (y1 - y0);
+            // 윗면 그림: 가로가 긴 쪽, 세로가 짧은 쪽 (옆면 그림 바로 위에서 내려다본 모습)
+            const c = b.texTop ? topTexColor(b.texTop, b.longY ? tv : tu, b.longY ? 1 - tu : tv) : topColor(m, tu, tv, open, facing);
+            if (!c) continue;
             const ff = this.fog(tt, b.dark), ffi = (1 - ff) * 1.05;
             const i = (y * W + sx) * 4;
             px[i] = c[0] * this.mulR * ffi + fog[0] * ff;
@@ -682,7 +690,12 @@
         for (let y = ya; y <= yb; y++) {
           const v = (y - yTop1) / span;
           // 앞면 그림은 바깥에서 볼 때 왼쪽→오른쪽이 되게 (북·동쪽 면은 u가 반대로 흐른다)
-          const c = front ? (b.tex ? texFace(b.tex, m, faceDir === 'N' || faceDir === 'E' ? 1 - u : u, v, openHere && !b.openTex, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
+          // 끝면 그림이 있으면 짧은 쪽 면(긴 쪽이 남북이면 남·북 면)에 그것을
+          const ft = b.texEnd && ((faceDir === 'N' || faceDir === 'S') === b.longY) ? b.texEnd : b.tex;
+          // 앞면 그림은 어느 쪽에서 봐도 바로 읽히게 뒤집지만, 윗면이 있는 낮은 물건의 옆면은 뒤집지 않는다
+          // (침대 머리가 옆면·윗면에서 같은 쪽에 오게 — 반대편에서 보면 거울에 비친 듯 보이는 게 맞다)
+          const flip = (faceDir === 'N' || faceDir === 'E') && (ft === b.texEnd || !(b.texTop || b.texEnd));
+          const c = front ? (ft ? texFace(ft, m, flip ? 1 - u : u, v, openHere && !b.openTex, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
           if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;
@@ -1130,6 +1143,14 @@
   function texFace(tex, m, uu, v, open, u) {
     if (open && faceColor(m, u, v, true) === OUT) return OUT;
     const tx = Math.min(tex.w - 1, (uu * tex.w) | 0), ty = Math.min(tex.h - 1, (v * tex.h) | 0);
+    const i = (ty * tex.w + tx) * 4;
+    if (tex.data[i + 3] < 128) return null;
+    return [tex.data[i], tex.data[i + 1], tex.data[i + 2]];
+  }
+
+  // 윗면 그림 (투명한 곳은 뒤가 비친다)
+  function topTexColor(tex, uu, vv) {
+    const tx = Math.min(tex.w - 1, Math.max(0, (uu * tex.w) | 0)), ty = Math.min(tex.h - 1, Math.max(0, (vv * tex.h) | 0));
     const i = (ty * tex.w + tx) * 4;
     if (tex.data[i + 3] < 128) return null;
     return [tex.data[i], tex.data[i + 1], tex.data[i + 2]];
