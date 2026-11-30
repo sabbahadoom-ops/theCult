@@ -118,6 +118,7 @@
           this.noise(t, 0.5, 'lowpass', 900, 0.3);
           break;
         case 'hit': this.noise(t, 0.09, 'highpass', 1400, 0.3); this.tone(t, 200, 0.08, 'square', 0.06, 90); break;
+        case 'crit': this.noise(t, 0.14, 'highpass', 1100, 0.45); this.tone(t, 320, 0.12, 'square', 0.09, 70); this.tone(t + 0.05, 900, 0.1, 'triangle', 0.06, 300); break;   // 급소·약점
         case 'hurt': this.tone(t, 60, 0.25, 'sine', 0.45); this.noise(t, 0.15, 'lowpass', 600, 0.35); break;
         case 'heal': this.tone(t, 440, 0.4, 'sine', 0.1, 880); break;
         case 'win': [392, 523, 659].forEach((f, i) => this.tone(t + i * 0.1, f, 0.5, 'triangle', 0.08)); break;

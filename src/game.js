@@ -393,10 +393,27 @@
           return;
         }
       }
+      // 서 있는 칸의 벽 그림(소화전함·공중전화 …)을 마주 보고 있으면 그것
+      const wall = this.wallObjectAhead();
+      if (wall) {
+        this.sfx('examine');
+        this.pt('examine', st.floor);
+        await this.runEvent(st.floor, wall.letter);
+        if (!st.ended) await this.companionSay(`event:${st.floor}:${wall.letter}`);
+        return;
+      }
       // 서 있는 칸이 계단·엘리베이터면 다시 이용
       const here = this.rules.eventAt(st.floor, st.x, st.y);
       if (here && here.ev.trigger === 'step' && 'ABE'.includes(here.letter)) return this.runEvent(st.floor, here.letter);
       this.toast('특별한 것은 없다.');
+    }
+
+    // 서 있는 칸에 벽 그림 오브젝트(render "wall")가 있고 그 벽을 마주 보고 있으면 그 오브젝트
+    wallObjectAhead() {
+      const st = this.state;
+      const o = this.rules.objectAt(st.floor, st.x, st.y);
+      if (!o || o.obj.render !== 'wall' || !o.obj.facing || HE.opposite(o.obj.facing) !== st.dir) return null;
+      return o.ev.trigger === 'examine' ? o : null;
     }
 
     // 다가오는 NPC 연출의 진행도 0(제자리)~1(앞쪽 경계). 렌더러가 매 프레임 묻는다.
@@ -447,6 +464,7 @@
       const d = st.dir;
       const [dx, dy] = HE.DV[d];
       const ch = fl.edge(st.x, st.y, d);
+      if (this.wallObjectAhead()) return 'object';
       if (ch === '#') return null;
       if (ch !== '.' && ch !== 'D' && !this.rules.edgePassable(fl, ch, d)) return 'door';
       const o = this.rules.eventAt(st.floor, st.x + dx, st.y + dy);

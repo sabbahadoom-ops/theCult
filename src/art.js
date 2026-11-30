@@ -345,7 +345,7 @@
       }
       for (const [model, fc] of Object.entries(sc.faces || {})) {
         if (fc.image) add('f:' + model, fc.image, FACE_H);
-        for (const k of ['open', 'end', 'top']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면, 윗면
+        for (const k of ['open', 'end']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면
       }
       for (const [model, sp] of Object.entries(sc.sprites || {})) {
         if (!sp.image) continue;

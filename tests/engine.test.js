@@ -1156,3 +1156,22 @@ test('간호사 동행: 조사·층·전투에 한마디씩 (한 번만), 전투
   assert.ok(healed > 0 && healed < 12, `12번 중 ${healed}번 회복`);
   assert.ok(ui.toasts.some(t => t.startsWith('간호사: ') && /HP \+\d+/.test(t)));
 });
+
+test('벽 그림 오브젝트: 칸은 지나갈 수 있고, 칸 안에서 벽을 마주 보거나 앞 칸에서 조사할 수 있다', async () => {
+  const { game, ui } = newGame();
+  const st = game.state;
+  // 3F 소화전함 (5,0) 앞면 남쪽 → 북쪽 벽에 붙은 그림
+  st.floor = '3F'; game.rules = new HE.Rules(world, st);
+  assert.equal(game.rules.isBlockingCell('3F', 5, 0), false, '칸을 막지 않는다');
+  st.x = 5; st.y = 0; st.dir = 'N';
+  assert.equal(game.frontInfo(), 'object');
+  await game.perform('examine');
+  assert.ok(ui.lines.some(l => l.includes('소화전함')), '칸 안에서 벽을 보고 조사');
+  ui.lines.length = 0;
+  st.dir = 'S';
+  assert.equal(game.wallObjectAhead(), null, '등지고 있으면 아니다');
+  // 앞 칸에서 북쪽을 보고 조사해도 된다
+  st.x = 5; st.y = 1; st.dir = 'N';
+  await game.perform('examine');
+  assert.ok(ui.lines.some(l => l.includes('소화전함')));
+});

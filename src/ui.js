@@ -235,11 +235,26 @@
       });
     }
 
-    battleFx(kind, target) {
-      const t = now();
-      if (kind === 'hit') { this.renderer && this.renderer.enemyEffect('hit', target, t); this.audio && this.audio.play('hit'); }
-      if (kind === 'kill') { this.renderer && this.renderer.enemyEffect('kill', target, t); }
-      if (kind === 'hurt') { this.flash('hurt'); this.shake(); this.audio && this.audio.play('hurt'); }
+    // 전투 연출: 맞힐 때는 무기에 따라 베인 자국·충격·불꽃(렌더러) + 피해 숫자, 맞을 때는 할퀸 자국·붉은 테두리·흔들림 + 피해 숫자
+    battleFx(kind, target, info = {}) {
+      const t = now(), R = this.renderer;
+      if (kind === 'hit') {
+        R && R.enemyEffect('hit', target, t, info);
+        this.audio && this.audio.play(info.crit || info.tag === 'weak' ? 'crit' : 'hit');
+        if (info.dmg != null) this.pop(target, info.crit ? `급소! ${info.dmg}` : info.tag === 'weak' ? `약점! ${info.dmg}` : String(info.dmg),
+          'dmg' + (info.crit ? ' crit' : '') + (info.tag === 'weak' ? ' weak' : '') + (info.tag === 'resist' ? ' resist' : ''));
+        if (info.crit || info.tag === 'weak') this.shake();
+      }
+      if (kind === 'miss') this.pop(target, '빗나감', 'miss');
+      if (kind === 'absorb') { R && R.enemyEffect('absorb', target, t); this.pop(target, '흡수', 'absorb'); this.audio && this.audio.play('hit'); }
+      if (kind === 'kill') { R && R.enemyEffect('kill', target, t); }
+      if (kind === 'hurt') {
+        this.flash('hurt'); this.shake(info.special ? 'big' : null);
+        R && R.screenEffect('claw', t, info);
+        this.audio && this.audio.play('hurt');
+        if (info.dmg != null) this.pop(null, `-${info.dmg}`, 'hurt' + (info.special ? ' big' : ''));
+      }
+      if (kind === 'dodge') this.pop(null, '회피', 'dodge');
       if (kind === 'heal') { this.flash('heal'); this.audio && this.audio.play('heal'); }
       this.renderEnemies();
       this.update(this.game);
@@ -293,10 +308,25 @@
       requestAnimationFrame(() => { f.className = 'flash'; });
     }
 
-    shake() {
+    shake(kind) {
       if (this.options && !this.options.anim) return;
       const s = this.el.stage;
-      s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake');
+      s.classList.remove('shake', 'big'); void s.offsetWidth; s.classList.add('shake');
+      if (kind === 'big') s.classList.add('big');
+    }
+
+    // 전투 화면 위에 잠깐 떠오르는 글자 (피해 숫자 · 빗나감 · 회피). target: 적 번호, null이면 나(화면 아래쪽)
+    pop(target, text, cls) {
+      const s = this.el.stage;
+      if (!s || !this.doc.createElement) return;
+      const el = this.doc.createElement('div');
+      el.className = 'pop ' + (cls || '');
+      el.textContent = text;
+      const n = this.battle ? this.battle.enemies.length : 1;
+      if (target == null) { el.style.left = '50%'; el.style.top = '62%'; }
+      else { el.style.left = `${((target + 0.5) / n) * 100}%`; el.style.top = '28%'; }
+      s.appendChild(el);
+      setTimeout(() => el.remove(), 900);
     }
 
     fade(on) {

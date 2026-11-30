@@ -43,19 +43,13 @@
     mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
     fire_cabinet: M(0.62, 0.24, 0.82, [168, 40, 34], null, 'firebox'),
   };
-  // 벽에 붙이는 것 (앞면이 정해진 오브젝트만): back — 뒤쪽 벽에 바짝, d — 두께, z0 — 바닥에서 띄운 높이 (h는 윗변 높이)
-  const MOUNTS = {
-    fire_cabinet: { back: true, d: 0.14, z0: 0.1, h: 0.9 },
-    payphone: { back: true, d: 0.18, z0: 0.1, h: 0.94 },
-    first_aid_box: { back: true, d: 0.12, z0: 0.36, h: 0.84 },
-    generator_panel: { back: true, d: 0.22, z0: 0.04, h: 0.94 },
-    control_panel: { back: true },
-    terminal: { back: true, d: 0.4 },
-    television: { back: true },
-    monitor: { back: true, d: 0.4 },
-    mirror: { back: true, d: 0.06, z0: 0.22, h: 0.9 },
+  // 벽에 그린 그림 (object.render "wall"): 칸은 비워 두고 뒤쪽 벽 면에 붙인다 (고전 DRPG의 벽 장식처럼).
+  //   z0 — 바닥에서 띄운 높이, h — 윗변 높이 (벽 높이 비율). 폭은 그림 비율대로
+  const WALL = {
+    fire_cabinet: { z0: 0.1, h: 0.9 }, payphone: { z0: 0.1, h: 0.94 }, first_aid_box: { z0: 0.36, h: 0.84 },
+    mirror: { z0: 0.22, h: 0.9 }, generator_panel: { z0: 0.04, h: 0.94 }, television: { z0: 0.38, h: 0.8 },
+    monitor: { z0: 0.34, h: 0.78 }, control_panel: { z0: 0, h: 0.62 }, terminal: { z0: 0.26, h: 0.8 },
   };
-  for (const [k, v] of Object.entries(MOUNTS)) HE.MODELS[k] = Object.assign({}, HE.MODELS[k], { mount: v }, v.h ? { h: v.h } : {});
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
   const STEP_MODEL = { side: [122, 122, 116], top: [158, 158, 150], face: 'step' };
   const RAIL_MODEL = { side: [44, 46, 48], top: [70, 72, 74], face: 'rail' };
@@ -74,6 +68,7 @@
       this.mode = 'raycast';
       this.dither = true;
       this.enemyFx = [];
+      this.screenFx = [];   // 전투 중 화면 전체 연출 (맞았을 때 할퀸 자국)
       // 세로줄별 광선 결과
       this.zbuf = new Float32Array(W);
       this.top = new Float32Array(W);
@@ -87,6 +82,8 @@
       this.hitOut = new Uint8Array(W);
       this.hitAng = new Float32Array(W);
       this.hitWell = new Float32Array(W);   // >0이면 계단통 입구: 맨 위 디딤판 높이(벽 높이 비율)
+      this.hitCell = new Int32Array(W);     // 광선이 닿은 벽 면: (칸 번호 × 4 + 방향), 없으면 -1 (벽 그림 찾기용)
+      this.decals = new Map();
       this.floorId = null;
     }
 
@@ -129,6 +126,13 @@
         for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) if (R.inZone(z, x, y)) this.floorKind[y * fl.w + x] = this.T.floor_puddle;
       }
       this.darkGrid = new Uint8Array(fl.w * fl.h);
+      // 벽 그림: render "wall"인 오브젝트는 그 칸의 뒤쪽 벽 면(앞면 방향의 반대)에 붙는다
+      this.decals = new Map();
+      for (const [L, ev] of Object.entries(fl.def.events)) {
+        const o = ev.object;
+        if (!o || o.render !== 'wall' || !o.facing) continue;
+        for (const [x, y] of fl.anchors[L] || []) this.decals.set((y * fl.w + x) * 4 + HE.dirIndex(HE.opposite(o.facing)), { L, model: o.model });
+      }
       this.fogN = HE.hexToRgb(this.L.fogColor);
       this.fogD = HE.hexToRgb(this.L.darkZone.fogColor);
       this.tint = HE.hexToRgb(this.L.tint).map(c => c / 255);
@@ -283,7 +287,7 @@
         this.drawWalls();
         this.drawObjects(fl, cam, t);
       }
-      if (game.inBattle) this.drawEnemies(game.inBattle, t);
+      if (game.inBattle) { this.drawEnemies(game.inBattle, t); this.drawBattleFx(t); }
       this.postProcess();
       this.ctx.putImageData(this.img, 0, 0);
     }
@@ -370,6 +374,7 @@
         this.hitLed[sx] = led;
         this.hitOut[sx] = outdoor;
         this.hitAng[sx] = Math.atan2(ry, rx);
+        this.hitCell[sx] = hitD && fl.inBounds(hitX, hitY) ? (hitY * fw + hitX) * 4 + HE.dirIndex(hitD) : -1;
         // 올라가는 계단이 닿는 앞 벽: 디딤판 폭 안쪽은 위층으로 이어지는 어두운 계단통 입구
         let well = 0;
         const si = hitD && fl.inBounds(hitX, hitY) ? this.stairAt[hitY * fw + hitX] : null;
@@ -400,6 +405,22 @@
         if (this.hitOut[sx]) { this.drawOutdoor(sx, y0, y1, top, span, t); continue; }
         const well = this.hitWell[sx];
         const vWell = 1 - well;   // 이 높이(위에서부터 비율)보다 위가 계단통
+        // 벽 그림 (소화전함·공중전화 …): 벽 면 가운데에 그림 비율대로, z0~h 높이에
+        let dtex = null, du = 0, vt = 0, vb = 0;
+        const decal = this.hitCell[sx] >= 0 ? this.decals.get(this.hitCell[sx]) : null;
+        if (decal && HE.Art && HE.Art.face) {
+          const os = this.game.rules.objectState(this.fl.id, decal.L);
+          if (os !== 'hidden') {
+            dtex = (os === 'open' && HE.Art.face(decal.model + '@open')) || HE.Art.face(decal.model);
+            if (dtex) {
+              const wd = WALL[decal.model] || { z0: 0.25, h: 0.8 };
+              const wf = Math.min(0.96, (wd.h - wd.z0) * 2 * HW * dtex.w / dtex.h);
+              du = (this.hitU[sx] - (0.5 - wf / 2)) / wf;
+              if (du < 0 || du >= 1) dtex = null;
+              else { vt = 1 - wd.h; vb = 1 - wd.z0; }
+            }
+          }
+        }
         for (let y = y0; y <= y1; y++) {
           if (well && (y - top) / span < vWell) {
             // 위로 갈수록 멀어지고 어두워지는 디딤판 가장자리 몇 줄
@@ -415,6 +436,18 @@
           const ty = Math.min(TS - 1, (((y - top) / span) * TS) | 0);
           const ti = (ty * TS + tx) * 4;
           const i = (y * W + sx) * 4;
+          if (dtex) {
+            const v = (y - top) / span;
+            if (v >= vt && v < vb) {
+              const dy = Math.min(dtex.h - 1, (((v - vt) / (vb - vt)) * dtex.h) | 0);
+              const di = (dy * dtex.w + ((du * dtex.w) | 0)) * 4;
+              if (dtex.data[di + 3] >= 128) {
+                px[i] = dtex.data[di] * mr + fr; px[i + 1] = dtex.data[di + 1] * mg + fg; px[i + 2] = dtex.data[di + 2] * mb + fb;
+                px[i + 3] = 255;
+                continue;
+              }
+            }
+          }
           if (led && tx >= 47 && tx <= 52 && ty >= 26 && ty <= 31) {
             px[i] = led[0] * (fi * 0.7 + 0.3) + fr; px[i + 1] = led[1] * (fi * 0.7 + 0.3) + fg; px[i + 2] = led[2] * (fi * 0.7 + 0.3) + fb;
           } else {
@@ -576,47 +609,43 @@
       for (const o of this.collectObjects(fl, cam)) {
         if (o.wander) this.drawWanderer(o, cam);
         else if (o.box) this.drawAABB(o.box, cam);
+        else if (o.obj.render === 'wall') continue;                    // 벽 그림은 drawWalls에서
         else if (o.obj.render === 'billboard') this.drawBillboard(o, cam);
-        else this.drawBox(o, cam);
+        else if (!this.drawFaceSprite(o, cam)) this.drawBox(o, cam);    // 그림이 있으면 그림, 없으면 색 상자
       }
     }
 
-    // 오브젝트 상자: 모델 크기와 앞면 방향으로 상자를 만든다
+    // 그림이 있는 물건(scenario faces)은 늘 카메라를 보는 그림으로 (고전 DRPG처럼 — 칸 이동이라 언제나 정면에서 본다).
+    // 보는 방향에 따라 그림을 고른다: 끝면 그림(faces.<model>.end)이 있으면 긴 쪽을 따라 볼 때는 끝면.
+    // 옆면은 서쪽·북쪽에서 볼 때 그대로, 반대쪽에서 볼 때 좌우를 뒤집는다 (침대 머리가 늘 같은 쪽에)
+    drawFaceSprite(o, cam) {
+      const A = HE.Art;
+      if (!A || !A.face) return false;
+      const model = o.obj.model;
+      const front = (o.state === 'open' && A.face(model + '@open')) || A.face(model);
+      if (!front) return false;
+      const m = HE.MODELS[model] || DEFAULT_MODEL;
+      const end = A.face(model + '@end');
+      const look = Math.abs(cam.fx) > Math.abs(cam.fy) ? (cam.fx > 0 ? 'E' : 'W') : (cam.fy > 0 ? 'S' : 'N');
+      const longY = m.d > m.w, alongY = look === 'N' || look === 'S';
+      let img = front, flip = false;
+      if (end && longY === alongY) img = end;
+      else if (end) flip = longY ? look === 'W' : look === 'S';
+      this.drawBillboard(o, cam, false, Object.assign(img, { worldH: m.h }), flip);
+      return true;
+    }
+
+    // 오브젝트 상자 (그림이 없는 것): 모델 크기와 앞면 방향으로 상자를 만든다
     drawBox(o, cam, wire) {
-      let m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
+      const m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
       const facing = o.obj.facing || null;
-      const mount = facing ? m.mount : null;
-      const z0 = mount && mount.z0 || 0;
-      // 앞면 그림(scenario faces)이 있으면 그 비율대로 앞면 폭을 정한다 (높이는 모델 그대로).
-      // 앞면이 정해지지 않은 오브젝트는 네 면이 다 앞면이라 바닥을 정사각형으로. 옆면 색은 그림 가장자리 색.
-      // 연 상태의 그림(faces.<model>.open)이 있으면 그것 (소화전함: 도끼가 빠진 모습)
-      const A = !wire && HE.Art && HE.Art.face ? HE.Art : null;
-      const openTex = A && o.state === 'open' ? A.face(o.obj.model + '@open') : null;
-      const tex = openTex || (A ? A.face(o.obj.model) : null);
-      let fw = m.w, fd = mount && mount.d != null ? mount.d : m.d;
-      // 낮은 물건(침대·수술대·책상): 옆면 그림 + 끝면(faces.<model>.end)·윗면(.top) 그림. 크기는 모델 그대로 두고 그림을 늘려 붙인다
-      const texEnd = tex && !facing && A ? A.face(o.obj.model + '@end') : null;
-      const texTop = tex && A ? A.face(o.obj.model + '@top') : null;
-      const longY = m.d > m.w;   // 긴 쪽이 남북이면 동서 면이 옆면
-      if (tex && !texEnd && !texTop) {
-        fw = Math.max(0.28, Math.min(0.92, (m.h - z0) * 2 * HW * tex.w / tex.h));   // h는 벽 높이 비율, 벽 높이는 칸 폭의 2·HW
-        if (!facing) fd = fw;
-      }
-      if (tex) m = tex.model || (tex.model = Object.assign({}, m, { side: tex.side, top: tex.side.map(c => Math.min(255, c * 1.12)) }));
       // 앞면이 정해진 오브젝트는 앞면이 넓은 쪽이 되게 돌린다
       const sideways = facing === 'E' || facing === 'W';
-      const mw = sideways ? fd : fw, md = sideways ? fw : fd;
-      // 벽에 붙이는 것은 뒤쪽 벽에 바짝 (겹쳐 깜빡이지 않게 조금 띄운다)
-      let cx = o.x + 0.5, cy = o.y + 0.5;
-      if (mount && mount.back) {
-        const [dx, dy] = HE.DV[facing], off = 0.5 - fd / 2 - 0.012;
-        cx -= dx * off; cy -= dy * off;
-      }
+      const mw = sideways ? m.d : m.w, md = sideways ? m.w : m.d;
       this.drawAABB({
-        x0: cx - mw / 2, x1: cx + mw / 2,
-        y0: cy - md / 2, y1: cy + md / 2,
-        h: m.h, z0, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark, tex, openTex: !!openTex,
-        texEnd, texTop, longY,
+        x0: o.x + 0.5 - mw / 2, x1: o.x + 0.5 + mw / 2,
+        y0: o.y + 0.5 - md / 2, y1: o.y + 0.5 + md / 2,
+        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark,
       }, cam, wire);
     }
 
@@ -624,7 +653,7 @@
     drawAABB(b, cam, wire) {
       const { x0, x1, y0, y1, m, facing, open } = b;
       if (cam.x > x0 && cam.x < x1 && cam.y > y0 && cam.y < y1) return; // 카메라가 안에 있으면 그리지 않는다
-      const zTop = -HW + b.h * 2 * HW, zBot = -HW + (b.z0 || 0) * 2 * HW;
+      const zTop = -HW + b.h * 2 * HW;
       const px = this.px;
       const fog = b.dark ? this.fogD : this.fogN;
       // 화면 가로 범위 (네 모서리 투영)
@@ -661,7 +690,7 @@
         const openHere = open && front && (!b.openFace || faceDir === b.openFace);
         const f = this.fog(t1, b.dark), fi = 1 - f;
         const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
-        const yTop1 = HZ - zTop * F / t1, yBot1 = HZ - zBot * F / t1;   // 벽에 건 것은 바닥에서 떠 있다 (z0)
+        const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
         if (wire) {
           this.plot(sx, yTop1, t1); this.plot(sx, yBot1, t1);
           if (zTop < 0) this.plot(sx, HZ - zTop * F / t2, t2);
@@ -674,10 +703,7 @@
           for (let y = ya; y <= yb; y++) {
             const tt = -zTop * F / (y + 0.5 - HZ);
             const wxp = cam.x + rx * tt, wyp = cam.y + ry * tt;
-            const tu = (wxp - x0) / (x1 - x0), tv = (wyp - y0) / (y1 - y0);
-            // 윗면 그림: 가로가 긴 쪽, 세로가 짧은 쪽 (옆면 그림 바로 위에서 내려다본 모습)
-            const c = b.texTop ? topTexColor(b.texTop, b.longY ? tv : tu, b.longY ? 1 - tu : tv) : topColor(m, tu, tv, open, facing);
-            if (!c) continue;
+            const c = topColor(m, (wxp - x0) / (x1 - x0), (wyp - y0) / (y1 - y0), open, facing);
             const ff = this.fog(tt, b.dark), ffi = (1 - ff) * 1.05;
             const i = (y * W + sx) * 4;
             px[i] = c[0] * this.mulR * ffi + fog[0] * ff;
@@ -690,13 +716,7 @@
         for (let y = ya; y <= yb; y++) {
           const v = (y - yTop1) / span;
           // 앞면 그림은 바깥에서 볼 때 왼쪽→오른쪽이 되게 (북·동쪽 면은 u가 반대로 흐른다)
-          // 끝면 그림이 있으면 짧은 쪽 면(긴 쪽이 남북이면 남·북 면)에 그것을
-          const endFace = (faceDir === 'N' || faceDir === 'S') === b.longY;
-          const ft = b.texEnd && endFace ? b.texEnd : b.texTop && endFace ? null : b.tex;   // 끝면 그림이 없는 낮은 물건의 끝면은 민 판
-          // 앞면 그림은 어느 쪽에서 봐도 바로 읽히게 뒤집지만, 윗면이 있는 낮은 물건의 옆면은 뒤집지 않는다
-          // (침대 머리가 옆면·윗면에서 같은 쪽에 오게 — 반대편에서 보면 거울에 비친 듯 보이는 게 맞다)
-          const flip = (faceDir === 'N' || faceDir === 'E') && (ft === b.texEnd || !(b.texTop || b.texEnd));
-          const c = front && (ft || !b.tex) ? (ft ? texFace(ft, m, flip ? 1 - u : u, v, openHere && !b.openTex, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
+          const c = front ? faceColor(m, u, v, openHere) : backColor(m, u, v);
           if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;
@@ -706,8 +726,8 @@
       }
     }
 
-    drawBillboard(o, cam, wire) {
-      const spr = this.sprite(o.obj.model);
+    drawBillboard(o, cam, wire, sprite, flip) {
+      const spr = sprite || this.sprite(o.obj.model);
       if (!spr) return this.drawBox(o, cam, wire);
       const dx = o.x + 0.5 - cam.x, dy = o.y + 0.5 - cam.y;
       // 평소에는 칸 가운데. object.approach인 NPC는 조사(대화)하는 동안 앞쪽 경계를 살짝 넘어
@@ -727,8 +747,9 @@
       const ya = Math.max(0, Math.ceil(topY)), yb = Math.min(H - 1, Math.floor(bottom));
       for (let sx = xa; sx <= xb; sx++) {
         if (depth >= this.zbuf[sx]) continue;
-        const u = (sx + 0.5 - (sc - wScreen / 2)) / wScreen;
+        let u = (sx + 0.5 - (sc - wScreen / 2)) / wScreen;
         if (u < 0 || u >= 1) continue;
+        if (flip) u = 0.9999 - u;
         const tx = (u * spr.w) | 0;
         for (let y = ya; y <= yb; y++) {
           const ty = Math.min(spr.h - 1, (((y - topY) / hScreen) * spr.h) | 0);
@@ -939,10 +960,11 @@
         const slot = {
           maxH: battle.boss ? 192 : n > 1 ? 146 : 166,
           maxW: W / n - 10,
-          cx: W * (idx + 0.5) / n + (hitAge < 260 ? Math.sin(hitAge / 18) * 5 * (1 - hitAge / 260) : 0),
+          cx: W * (idx + 0.5) / n + (hitAge < 320 ? Math.sin(hitAge / 16) * (fx.hitInfo && (fx.hitInfo.crit || fx.hitInfo.tag === 'weak') ? 10 : 6) * (1 - hitAge / 320) : 0),
           bottom: H - 4 + Math.sin(t / 700 + idx * 2) * 2,
           alpha,
-          flash: hitAge < 120,
+          flash: hitAge < 90,
+          geo: fx.geo = fx.geo || {},
         };
         if (art.flicker && !fx.prevArt) {
           // 형체가 정해지지 않는다: 두 그림이 점 단위로 섞이는 비율이 계속 출렁이고, 이따금 옆으로 튄다
@@ -969,6 +991,7 @@
       const scale = Math.min(slot.maxH / art.h, slot.maxW / art.w);
       const dw = art.w * scale, dh = art.h * scale;
       const left = slot.cx - dw / 2, top = slot.bottom - dh;
+      if (slot.geo) Object.assign(slot.geo, { cx: slot.cx, top, w: dw, h: dh });   // 타격 연출 자리
       const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + dw));
       const ya = Math.max(0, Math.floor(top)), yb = Math.min(H - 1, Math.ceil(top + dh));
       for (let y = ya; y <= yb; y++) {
@@ -988,13 +1011,121 @@
       }
     }
 
-    enemyEffect(kind, idx, t) {
+    enemyEffect(kind, idx, t, info) {
       const fx = this.enemyFx[idx] = this.enemyFx[idx] || {};
-      if (kind === 'hit') fx.hitAt = t;
+      if (kind === 'hit') { fx.hitAt = t; fx.hitInfo = info || {}; }
+      if (kind === 'absorb') fx.absorbAt = t;
       if (kind === 'kill') fx.killAt = t;
     }
 
-    resetEnemyFx() { this.enemyFx = []; }
+    resetEnemyFx() { this.enemyFx = []; this.screenFx = []; }
+
+    // 화면 전체 연출: claw — 내가 맞았을 때 대각선으로 할퀸 붉은 자국과 붉은 테두리 (주술 강공격이면 더 굵고 많이)
+    screenEffect(kind, t, info) { this.screenFx.push({ kind, t0: t, info: info || {} }); }
+
+    // ---------------------------------------------------------------- 전투 연출 (점 단위로 그린다)
+    drawBattleFx(t) {
+      const ease = k => 1 - (1 - k) * (1 - k);
+      // 적에게 맞힌 자국: 베기 — 대각선 섬광 두 줄, 타격 — 방사형 충격선과 퍼지는 고리, 사격 — 작은 폭발과 튀는 불꽃
+      this.enemyFx.forEach(fx => {
+        if (!fx || !fx.geo || fx.geo.w == null) return;
+        const g = fx.geo, cx = g.cx, cy = g.top + g.h * 0.42, R = Math.max(18, Math.min(g.w, g.h) * 0.42);
+        if (fx.hitAt != null) {
+          const age = t - fx.hitAt, info = fx.hitInfo || {};
+          if (age < 420) {
+            const draw = Math.min(1, age / 110), fade = age < 140 ? 1 : 1 - (age - 140) / 280;
+            const hot = info.tag === 'weak' || info.crit;
+            const core = [255, 252, 240], glow = hot ? [255, 160, 50] : [200, 220, 255];
+            const big = hot ? 1.35 : 1;
+            if (info.type === 'slash') {
+              for (const [ox, oy] of [[0, 0], [8, -10]]) {
+                const x0 = cx - R * 0.9 * big + ox, y0 = cy - R * 0.8 * big + oy, x1 = cx + R * 0.9 * big + ox, y1 = cy + R * 0.8 * big + oy;
+                const xe = x0 + (x1 - x0) * ease(draw), ye = y0 + (y1 - y0) * ease(draw);
+                this.stroke(x0, y0, xe, ye, 7 * big, glow, 0.35 * fade);
+                this.stroke(x0, y0, xe, ye, 2.6 * big, core, 0.95 * fade);
+              }
+            } else if (info.type === 'shot' || info.mode === 'gun') {
+              const r = 4 + ease(draw) * 7 * big;
+              this.disc(cx, cy, r, glow, 0.55 * fade);
+              this.disc(cx, cy, r * 0.5, core, 0.95 * fade);
+              for (let k = 0; k < 9; k++) {
+                const a = k * 0.7 + (fx.hitAt % 7), d0 = 6 + age * 0.05, d1 = d0 + 6 + age * 0.06;
+                this.stroke(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0, cx + Math.cos(a) * d1, cy + Math.sin(a) * d1, 1.6, [255, 220, 140], 0.9 * fade);
+              }
+            } else {
+              const r0 = 5 + age * 0.04, r1 = r0 + 10 * big + age * 0.05;
+              for (let k = 0; k < 12; k++) {
+                const a = k * Math.PI / 6 + 0.2;
+                this.stroke(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, 2.4 * big, core, 0.9 * fade);
+              }
+              this.ring(cx, cy, 6 + ease(Math.min(1, age / 260)) * R * 0.9 * big, 2, glow, 0.7 * fade);
+            }
+            // 급소·약점: 한순간 화면 전체가 하얗게
+            if (hot && age < 60) this.tintAll([255, 255, 240], 0.35 * (1 - age / 60));
+          }
+        }
+        if (fx.absorbAt != null) {
+          const age = t - fx.absorbAt;
+          if (age < 500) this.ring(cx, cy, R * 1.2 * (1 - age / 500) + 4, 3, [190, 130, 255], 0.8 * (1 - age / 500));
+        }
+      });
+      // 내가 맞았을 때: 할퀸 자국 + 붉은 테두리
+      this.screenFx = this.screenFx.filter(f => t - f.t0 < 520);
+      for (const f of this.screenFx) {
+        if (f.kind !== 'claw') continue;
+        const age = t - f.t0, sp = f.info.special;
+        const draw = ease(Math.min(1, age / 130)), fade = age < 160 ? 1 : 1 - (age - 160) / 360;
+        const n = sp ? 4 : 3, wdt = sp ? 6 : 4.2;
+        for (let k = 0; k < n; k++) {
+          const off = (k - (n - 1) / 2) * 26;
+          const x0 = W * 0.72 + off, y0 = H * 0.14, x1 = W * 0.3 + off, y1 = H * 0.86;
+          const xe = x0 + (x1 - x0) * draw, ye = y0 + (y1 - y0) * draw;
+          this.stroke(x0, y0, xe, ye, wdt * 2.2, [90, 0, 0], 0.5 * fade);
+          this.stroke(x0, y0, xe, ye, wdt, [235, 50, 36], 0.95 * fade);
+        }
+        this.vignette([200, 20, 16], (sp ? 0.6 : 0.42) * fade);
+      }
+    }
+
+    // 점 버퍼에 굵은 선 (둥근 붓을 선을 따라 찍는다)
+    stroke(x0, y0, x1, y1, w, c, a) {
+      if (a <= 0) return;
+      const len = Math.hypot(x1 - x0, y1 - y0), steps = Math.max(1, Math.ceil(len / 1.2));
+      for (let i = 0; i <= steps; i++) this.disc(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps, w / 2, c, a, true);
+    }
+    // 원을 칠한다. soft면 가장자리를 흐리게. 같은 점을 여러 번 칠해도 너무 진해지지 않게 덮어쓰기 쪽으로 섞는다
+    disc(cx, cy, r, c, a, soft) {
+      const px = this.px;
+      const xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(W - 1, Math.ceil(cx + r));
+      const ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(H - 1, Math.ceil(cy + r));
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / Math.max(0.5, r);
+        if (d > 1) continue;
+        const k = a * (soft ? Math.min(1, (1 - d) * 2.2) : 1);
+        const i = (y * W + x) * 4;
+        px[i] += (c[0] - px[i]) * k; px[i + 1] += (c[1] - px[i + 1]) * k; px[i + 2] += (c[2] - px[i + 2]) * k;
+      }
+    }
+    ring(cx, cy, r, w, c, a) {
+      const n = Math.max(12, Math.ceil(r * 1.2));
+      for (let i = 0; i < n; i++) this.disc(cx + Math.cos(i / n * 2 * Math.PI) * r, cy + Math.sin(i / n * 2 * Math.PI) * r, w / 2, c, a, true);
+    }
+    tintAll(c, a) {
+      const px = this.px;
+      for (let i = 0; i < px.length; i += 4) { px[i] += (c[0] - px[i]) * a; px[i + 1] += (c[1] - px[i + 1]) * a; px[i + 2] += (c[2] - px[i + 2]) * a; }
+    }
+    // 화면 가장자리를 물들인다 (가운데로 갈수록 옅게)
+    vignette(c, a) {
+      if (a <= 0) return;
+      const px = this.px, band = 46;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const d = Math.min(x, y, W - 1 - x, H - 1 - y);
+        if (d >= band) { x = Math.max(x, W - band - 1); continue; }
+        const k = a * Math.pow(1 - d / band, 1.6);
+        const i = (y * W + x) * 4;
+        px[i] += (c[0] - px[i]) * k; px[i + 1] += (c[1] - px[i + 1]) * k; px[i + 2] += (c[2] - px[i + 2]) * k;
+      }
+    }
 
     // 마지막 한 번: 디더링 또는 화면 필터 (설정 › 화면 필터, 시험 중)
     postProcess() {
@@ -1137,24 +1268,6 @@
       default:
         return s;
     }
-  }
-
-  // 앞면 그림 (scenario faces): 투명한 곳(다리 사이 등)은 null — 뒤가 비친다.
-  // 열린 상태는 원래 모델의 구멍 모양(OUT)만 빌려 그 자리를 어둡게 한다
-  function texFace(tex, m, uu, v, open, u) {
-    if (open && faceColor(m, u, v, true) === OUT) return OUT;
-    const tx = Math.min(tex.w - 1, (uu * tex.w) | 0), ty = Math.min(tex.h - 1, (v * tex.h) | 0);
-    const i = (ty * tex.w + tx) * 4;
-    if (tex.data[i + 3] < 128) return null;
-    return [tex.data[i], tex.data[i + 1], tex.data[i + 2]];
-  }
-
-  // 윗면 그림 (투명한 곳은 뒤가 비친다)
-  function topTexColor(tex, uu, vv) {
-    const tx = Math.min(tex.w - 1, Math.max(0, (uu * tex.w) | 0)), ty = Math.min(tex.h - 1, Math.max(0, (vv * tex.h) | 0));
-    const i = (ty * tex.w + tx) * 4;
-    if (tex.data[i + 3] < 128) return null;
-    return [tex.data[i], tex.data[i + 1], tex.data[i + 2]];
   }
 
   // 앞면이 아닌 면: 무늬 없는 판 (뒷판 이음새만)

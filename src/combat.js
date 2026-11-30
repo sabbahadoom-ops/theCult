@@ -146,6 +146,7 @@
       const st = this.state, fx = HE.statFx(st);
       const idx = this.enemies.indexOf(e);
       if (mode === 'melee' && e.def.evadeMelee && this.rng() < e.def.evadeMelee) {
+        this.fx('miss', idx);
         await this.log((e.def.evadeText || '{name}가 공격을 피했다.').replace('{name}', e.name));
         return;
       }
@@ -155,13 +156,13 @@
       const tm = HE.typeMult(e.def, w.type);
       const hit = e.beh && e.beh.onHit ? e.beh.onHit(this, e, dmg * tm.mult) : { dmg: dmg * tm.mult };
       if (hit.absorbed) {
-        this.fx('hit', idx);
+        this.fx('absorb', idx);
         await this.log(hit.text, 'warn');
         return;
       }
       dmg = Math.max(1, Math.round(hit.dmg));
       e.hp = Math.max(0, e.hp - dmg);
-      this.fx('hit', idx);
+      this.fx('hit', idx, { dmg, type: w.type, tag: tm.tag, crit, mode });
       const tag = tm.tag === 'weak' ? ' 약점을 찔렀다!' : tm.tag === 'resist' ? ' 거의 먹히지 않는다…' : '';
       await this.log(`${crit ? '급소를 노렸다! ' : ''}${hit.text ? hit.text + ' ' : ''}${e.name}에게 ${dmg}의 피해.${tag}`, tm.tag === 'weak' ? 'good' : null);
       if (tm.tag === 'armor' && !this.armorNoted && e.hp > 0) {
@@ -188,12 +189,14 @@
       this.lastTip = text;
       this.game.ui.cluePop && this.game.ui.cluePop(text);
     }
-    fx(kind, target) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target); }
+    // 화면 연출: hit(공격이 맞음 {dmg, type, tag, crit}) · miss · absorb · kill · hurt(내가 맞음 {dmg, special}) · dodge · heal
+    fx(kind, target, info) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target, info); }
 
     // opts.special: 악마의 주술 공격 (예고 뒤 강공격, 선공) — 마력이 줄인다
     async hurtPlayer(e, base, text, opts = {}) {
       const fx = HE.statFx(this.state);
       if (fx.evade > 0 && this.rng() < fx.evade) {
+        this.fx('dodge');
         await this.log(`${text || `${e.name}의 공격!`} 몸을 비틀어 피했다.`, 'good');
         return;
       }
@@ -201,7 +204,7 @@
       dmg = Math.max(1, Math.round(dmg));
       if (this.defending) dmg = Math.ceil(dmg / 2);
       this.state.hp = Math.max(0, this.state.hp - dmg);
-      this.fx('hurt');
+      this.fx('hurt', null, { dmg, special: !!opts.special, defend: this.defending });
       await this.log(`${text || `${e.name}의 공격!`} ${dmg}의 피해${this.defending ? ' (방어)' : ''}.`, 'bad');
     }
 
@@ -285,7 +288,7 @@
       if (cmd.type === 'attack' || cmd.type === 'shoot') {
         const e = this.enemies[cmd.target] && this.enemies[cmd.target].hp > 0 ? this.enemies[cmd.target] : this.alive()[0];
         if (!e) return null;
-        if (blind && this.rng() < blind.miss) { await this.log(blind.text); return null; }
+        if (blind && this.rng() < blind.miss) { this.fx('miss', this.enemies.indexOf(e)); await this.log(blind.text); return null; }
         if (cmd.type === 'shoot') {
           const gun = HE.weapon(this.rules, 'gun');
           if (!gun || !this.rules.hasItem(gun.ammo)) { await this.log('쏠 것이 없다.'); return null; }

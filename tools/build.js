@@ -22,7 +22,7 @@ for (const m of Object.values(sc.monsters || {})) {
   for (const v of Object.values(m.images || {})) artPaths.push(...[].concat(v));   // 배열이면 여러 장
 }
 for (const sp of Object.values(sc.sprites || {})) if (sp.image) artPaths.push(sp.image);
-for (const f of Object.values(sc.faces || {})) for (const k of ['image', 'open', 'end', 'top']) if (f[k]) artPaths.push(f[k]);   // 상자 앞면·끝면·윗면 그림
+for (const f of Object.values(sc.faces || {})) for (const k of ['image', 'open', 'end']) if (f[k]) artPaths.push(f[k]);   // 물건 그림 (앞면·연 모습·끝면)
 const images = {};
 for (const p of artPaths) {
   if (images[p]) continue;

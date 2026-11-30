@@ -295,7 +295,7 @@ class Game:
         for model, sp in self.sc.get('sprites', {}).items():
             if isinstance(sp, dict) and sp.get('image'): arts.append((f'빌보드 {model}', sp['image']))
         for model, fc in self.sc.get('faces', {}).items():
-            for k in ('image', 'open', 'end', 'top'):
+            for k in ('image', 'open', 'end'):
                 if isinstance(fc, dict) and fc.get(k): arts.append((f'앞면 그림 {model}{"" if k == "image" else f"({k})"}', fc[k]))
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):

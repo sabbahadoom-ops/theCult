@@ -100,7 +100,8 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 종류째 해결 | 규칙을 풀면(증서·몸통 숨기기·공양·암호) 그 종류가 다시 나타나지 않는다. 해결 경험치. 도감에 "해결" 도장 | `Game.resolveSpecies`, `state.resolved` |
 | 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
-| 오브젝트 앞면 그림 | 상자 오브젝트 앞면에 정면도 텍스처 (`scenario faces`, 연 모습 `open`). 앞면 폭은 그림 비율대로, 옆면 색은 그림 가장자리 색. 벽걸이(`MOUNTS`)는 뒤쪽 벽에 바짝·얇게·바닥에서 띄워서 | `Renderer.drawBox`, `HE.Art.face` |
+| 물건 그림 | 고전 DRPG식: 서 있는 물건은 카메라를 보는 그림(빌보드, 보는 방향에 따라 옆면·끝면), 벽걸이는 칸을 비우고 뒤쪽 벽 면에 붙인 그림(`render: "wall"`). 그림이 없는 것만 색 상자 | `Renderer.drawFaceSprite`, `drawWalls`(decals), `Game.wallObjectAhead` |
+| 전투 연출 | 맞힐 때: 무기에 따라 베인 섬광·방사형 충격·폭발과 불꽃 + 적 흔들림 + 피해 숫자(약점·급소는 색과 크기, 한순간 흰 번쩍임). 맞을 때: 할퀸 붉은 자국·붉은 테두리·화면 흔들림 + 피해 숫자(주술 강공격은 더 굵게·크게). 빗나감·회피·흡수 글자 | `Renderer.drawBattleFx`, `UI.battleFx`·`pop` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |

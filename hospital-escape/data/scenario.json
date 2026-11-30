@@ -573,28 +573,23 @@
     "bed": {
       "image": "art/obj-bed.png",
       "end": "art/obj-bed-end.png",
-      "top": "art/obj-bed-top.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "operating_table": {
       "image": "art/obj-operating_table.png",
       "end": "art/obj-operating_table-end.png",
-      "top": "art/obj-operating_table-top.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "lab_desk": {
       "image": "art/obj-lab_desk.png",
-      "top": "art/obj-lab_desk-top.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "reception_desk": {
       "image": "art/obj-reception_desk.png",
-      "top": "art/obj-reception_desk-top.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "instrument_cart": {
       "image": "art/obj-instrument_cart.png",
-      "top": "art/obj-instrument_cart-top.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
@@ -1305,9 +1300,9 @@
         "i": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "monitor",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -1510,9 +1505,9 @@
         "l": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "terminal",
-            "blocking": true,
+            "blocking": false,
             "facing": "N"
           },
           "do": [
@@ -1967,9 +1962,9 @@
         "h": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "terminal",
-            "blocking": true,
+            "blocking": false,
             "facing": "S"
           },
           "do": [
@@ -2423,9 +2418,9 @@
         "s": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "fire_cabinet",
-            "blocking": true,
+            "blocking": false,
             "facing": "S"
           },
           "do": [
@@ -2771,9 +2766,9 @@
         "l": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "generator_panel",
-            "blocking": true,
+            "blocking": false,
             "facing": "E"
           },
           "do": [
@@ -3607,9 +3602,9 @@
         "b": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "mirror",
-            "blocking": true,
+            "blocking": false,
             "facing": "E"
           },
           "do": [
@@ -3637,9 +3632,9 @@
         "d": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "first_aid_box",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -3675,9 +3670,9 @@
         "e": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "control_panel",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -3830,9 +3825,9 @@
         "h": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "payphone",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -3866,9 +3861,9 @@
         "i": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "television",
-            "blocking": true,
+            "blocking": false,
             "facing": "N"
           },
           "do": [
