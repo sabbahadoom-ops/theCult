@@ -229,24 +229,39 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 아직 엔진에 없는 것은 근사하고 경고한다: `void`(아트리움) → 진입 불가 칸. 실내 유리는 엔진이 간유리로 그려서 아트리움 너머 아래층은 보이지 않는다.
 - 예시와 테스트: `tests/fixtures/arch-clinic/` (B1 12×8 · 1F 10×6 · 2F 6×6, origin이 서로 다름, 계단·엘리베이터·화물 리프트, 아트리움), `tests/arch.test.js`, `test_validate.py`의 `test_arch_clinic_passes`.
 
-## 건축물 생성기 (`tools/archgen/`)
+## 건축물 생성기 (`tools/archgen/`, archgen-2)
 
 seed와 건물 유형에서 `building.original.json` 초안을 만든다 (설계 노트 Phase B). 매 플레이마다 다른 맵을 만드는 용도가 아니라, 후보를 뽑아 보고 하나를 골라(채택) 손으로 고친 뒤 고정하는 도구다.
 
 ```
-node tools/archgen/generate.js --type hospital --seed 412 [--floors 3] [--basements 1] [--length 18] [--min-rooms 2] [--tries 20] [--out generated]
+node tools/archgen/generate.js --type hospital --seed 412 [--floors 3] [--basements 1] [--length 16] [--min-rooms 2] [--tries 30] [--out generated]
    → generated/hospital-412/  building/building.original.json, maps/, data/scenario.json(골격), previews/building.svg
+   (층마다 크기·평면·방·구획·고리·막다른 구역·최장 직선을 표로 출력)
 node tools/archgen/generate.js adopt generated/hospital-412 <시나리오 폴더> [--force]
    → 채택본으로 복사 (이미 있으면 --force 없이는 거절 — 손으로 고친 파일을 지키려고)
 ```
 
 - `generated/`는 커밋하지 않는다 (`.gitignore`). 채택본(`<시나리오>/building/building.original.json`)이 원본이다.
-- 배치 원리: 복도(척추)를 건물 좌표의 한 줄에 고정하고 계단·엘리베이터를 그 바로 북쪽에 둔다. 층마다 길이·origin이 달라도(1층 포디움, 지하 확장, 맨 위층 셋백) 코어가 같은 건물 좌표에 서고 복도에 닿는다. 남은 방 띠를 너비 범위로 나눠 방·문·창을 만든다. 1칸짜리 자투리는 설비 샤프트(`solid`).
-- 평면 유형: `double`(중복도), `single`(편복도, 복도가 남쪽 외벽), `hall`(로비층: 남쪽이 로비, 복도와 트임, 정문). 건물 유형(`types.js`): `hospital`(로비층 + 병동 + 지하 설비, 아트리움·화물 리프트·후문), `school`(편복도 교실, 양 끝 계단, 위층마다 특별실).
-- 방 이름: 띠마다 필수 방(간호사실·화장실 …)을 놓고 나머지를 채움 방(병실·교실 …)으로. 작은 방(`small`: 화장실·린넨실 …)은 가장 좁은 자리에.
+- **게임 구조가 먼저다.** v1(직선 척추 복도에 방이 빗살처럼 매달린 구조)은 현실적이었지만 층마다 고리가 0, 직선 복도가 20칸이라 길을 고를 일이 없고 잠금이 방 하나만 막았다. v2는:
+  - 복도가 한 바퀴 돈다: `ring`(병원 — 가운데 코어·지원실 블록 둘레), `court`(학교 — 중정 둘레, 중정은 footprint 밖). 층마다 고리가 있다.
+  - 방화문으로 복도를 구획으로 나눈다 (구획 길이 4~9칸 → 직선 시야도 끊긴다). 구획 경계의 북·남 복도 방화문 한 쌍(`gate_<n>n`, `gate_<n>s`)을 잠그면 그 층에서 구획이 끊긴다. 층의 `sections`에 구획과 관문 id가 남아 시나리오가 잠글 수 있다. 1층 로비는 복도와 트여 있어서 그 앞에는 방화문을 두지 않는다.
+  - 가운데 방은 양쪽 복도로 문이 나기도 하고(관통), 이웃 방끼리 안쪽 문으로 이어지기도 한다 (구획 경계는 넘지 않는다).
+  - 랜드마크: 로비·현관, 데이룸·기계실·교무실 같은 큰 방(`big`), 간호사실·안내 데스크 카운터(`counter`: 복도 쪽이 트인 경계), 중정.
+  - 동쪽 계단은 일부 층만 잇기도 한다 (층을 오가는 순서와 층을 건너는 우회로가 생긴다).
+- 배치 원리: 복도·코어의 줄(y)을 건물 좌표에 고정해서, 층마다 길이·origin이 달라도(1층 포디움, 지하 확장, 맨 위층 셋백) 코어가 같은 건물 좌표에 서고 복도에 닿는다. 코어 자리는 연결 복도와 사이에 1칸 자투리가 남지 않게 고른다. 남는 1칸은 설비 샤프트(`solid`).
+- 방 이름: 띠마다 필수 방과 채움 방. 작은 방(`small`)은 가장 좁은 자리, 큰 방(`big`)은 따로 떼어 낸다 (남는 조각이 1칸이 되지 않는 너비·자리만).
+- 합격 기준: `tools/arch/building.js` 검사(오류·경고 없음, 아트리움 void 경고만 허용) + 게임 지표(층마다 고리 ≥ 1, 최장 직선 ≤ `maxRun`(10), 방화문 쌍이 실제로 구획을 끊음). 못 넘으면 seed에서 파생한 값으로 다시 하고(`--tries`), 끝내 실패하면 시도마다 이유를 출력한다. 시도 번호는 `source.attempt`.
 - 난수: `rng.js` — `Math.imul`·비트 연산만 쓰는 정수 해시. 단계마다 이름 붙은 스트림(`mass`, `cores`, `floor:<id>`, `names`). 수열은 테스트로 고정한다.
-- 생성 결과는 `tools/arch/building.js`로 검사해서, 오류나 경고(입구에서 갈 수 없는 공간 등, 아트리움 void는 제외)가 있으면 그 시도를 버리고 seed에서 파생한 값으로 다시 한다. 최대 `--tries`번, 실패하면 시도마다 이유를 출력한다. 시도 번호는 `source.attempt`에 남는다.
-- 테스트: `tests/archgen.test.js` (난수 고정, 재현성, 유형별 seed 60개가 모두 검사·내보내기·엔진 로드 통과, 외곽 다양성, 코어 정렬, 작은 방 자리, 설정, 실패 이유, 채택 덮어쓰기 방지).
+- 지표(층 평균, 유형별 seed 60개): 412호 칸 117 · 구역 13.8 · 고리 1.5 · 막다른 11.5 · 직선 8 / 병원 139 · 15.3 · 3.0 · 10.1 · 8.4 / 학교 178 · 14.2 · 1.5 · 10.6 · 8.7. (v1 병원은 고리 0, 직선 18.8)
+- 테스트: `tests/archgen.test.js` (난수 고정, 재현성, 유형별 seed 60개 검사·내보내기·엔진 로드, 게임 구조 기준, 관문이 구획을 끊는지·한쪽만 잠그면 도는지, 랜드마크, 코어 정렬, 외곽·계단 구간 다양성, 작은 방 자리, 설정, 실패 이유, 채택 덮어쓰기 방지, 구획 데이터 검사).
+
+## 게임 구조 지표 (`tools/arch/metrics.js`)
+
+층 하나를 "문으로 나뉜 구역"의 그래프로 보고 잰다: 구역 수, 문 수, **고리**(문 − 구역 + 연결 요소, 0이면 돌아갈 길이 없는 나무 구조), **막다른 구역**(문이 하나뿐), **최장 직선**('.' 경계로만 이어진 가로·세로 최장 칸 수 — 문·벽에서 끊긴다). 건축 데이터(`floorMetrics`)와 엔진 맵(`asciiMetrics`) 양쪽에서 같은 값이 나온다.
+
+```
+npm run metrics -- hospital-escape tests/fixtures/arch-clinic    # 시나리오 폴더들의 층별 지표 표
+```
 
 ## 테스트
 
@@ -259,6 +274,7 @@ node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 
 npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 + 검증기 자체 테스트
 npm run arch -- <시나리오 폴더>   # 건축 데이터 → maps/·data/scenario.json·previews/building.svg (--check로 최신 확인)
 npm run archgen -- --type hospital --seed 412   # 건축물 초안 생성 (generated/)
+npm run metrics -- <시나리오 폴더> ...           # 층별 게임 구조 지표 (고리·막다른 구역·최장 직선)
 ```
 
 ## 새 시나리오 추가

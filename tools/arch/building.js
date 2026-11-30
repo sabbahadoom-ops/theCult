@@ -216,6 +216,20 @@ function loadBuilding(data) {
       fl.openings.push(op);
       if (od.id != null) fl.openingById[od.id] = op;
     }
+
+    // 구획(선택): 방화문 등으로 나뉜 영역과 그 관문(문 개구부 id)
+    fl.sections = [];
+    const secIds = new Set();
+    for (const sd of fd.sections || []) {
+      const sw = `${where} 구획 ${sd && sd.id}`;
+      if (!sd || !NAME_ID.test(sd.id || '')) { err(`${where}: 구획 id ${JSON.stringify(sd && sd.id)}는 두 글자 이상 영문·숫자·_·-`); continue; }
+      if (secIds.has(sd.id)) { err(`${sw}: id가 겹친다`); continue; }
+      secIds.add(sd.id);
+      if (!Array.isArray(sd.rects) || !sd.rects.length || !sd.rects.every(r => rectOk(r) && r.x >= 0 && r.y >= 0 && r.x + r.w <= fl.w && r.y + r.h <= fl.h)) { err(`${sw}: rects가 없거나 층 밖`); continue; }
+      const bad = (sd.gates || []).filter(g => !fl.openingById[g] || fl.openingById[g].type !== 'door');
+      if (bad.length) { err(`${sw}: 관문 ${bad.join(', ')}가 이 층의 문 개구부가 아니다`); continue; }
+      fl.sections.push(sd);
+    }
   }
 
   // ---------------------------------------------------------------- 수직 코어

@@ -28,6 +28,7 @@ function planSvg(model) {
     const top = PAD + pi * panelH;
     const ox = PAD + (fl.origin.x - minX) * CELL, oy = top + TITLE + (fl.origin.y - minY) * CELL;
     const px = x => ox + x * CELL, py = y => oy + y * CELL;
+    const gateIds = new Set((fl.sections || []).flatMap(sc => sc.gates || []));
     out.push(`<text x="${PAD}" y="${top + 16}" font-size="15" font-weight="bold" fill="#222">${esc(fl.id)}  ${esc(fl.name)}</text>`);
     out.push(`<text x="${PAD}" y="${top + 32}" font-size="11" fill="#666">elevation ${fl.elevation}m · origin (${fl.origin.x},${fl.origin.y}) · ${fl.w}×${fl.h}</text>`);
     // 건물 좌표 틀
@@ -57,7 +58,9 @@ function planSvg(model) {
       else if (ch === 'D') {
         out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1d" stroke-width="3"/>`);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, v = x1 === x2;
-        out.push(`<rect x="${v ? mx - 3 : mx - 8}" y="${v ? my - 8 : my - 3}" width="${v ? 6 : 16}" height="${v ? 16 : 6}" fill="#9a6a34"/>`);
+        const op = fl.opening(x, y, d);
+        const fill = op && op.id && gateIds.has(op.id) ? '#c8352a' : '#9a6a34';
+        out.push(`<rect x="${v ? mx - 3 : mx - 8}" y="${v ? my - 8 : my - 3}" width="${v ? 6 : 16}" height="${v ? 16 : 6}" fill="${fill}"/>`);
       } else out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="3 3"/>`);
     };
     for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
@@ -99,7 +102,7 @@ function planSvg(model) {
     out.push(`<text x="${lx + 16}" y="${ly + 1}" font-size="11" fill="#444">${esc(label)}</text>`);
     lx += w;
   }
-  out.push(`<text x="${PAD}" y="${ly + 18}" font-size="11" fill="#444">갈색 문 · 파랑 창 · 점선 트인 경계 · 주황 ▲ 입구 · S/E 코어</text>`);
+  out.push(`<text x="${PAD}" y="${ly + 18}" font-size="11" fill="#444">갈색 문 · 빨강 구획 관문 · 파랑 창 · 점선 트인 경계 · 주황 ▲ 입구</text>`);
   out.push('</svg>');
   return out.join('\n') + '\n';
 }
