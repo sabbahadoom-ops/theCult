@@ -43,6 +43,16 @@
     mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
     fire_cabinet: M(0.62, 0.24, 0.82, [168, 40, 34], null, 'firebox'),
   };
+  // 벽에 붙이는 것 (앞면이 정해진 오브젝트만): back — 뒤쪽 벽에 바짝, d — 두께, z0 — 바닥에서 띄운 높이 (h는 윗변 높이)
+  const MOUNTS = {
+    fire_cabinet: { back: true, d: 0.14, z0: 0.1, h: 0.9 },
+    payphone: { back: true, d: 0.18, z0: 0.1, h: 0.94 },
+    first_aid_box: { back: true, d: 0.12, z0: 0.36, h: 0.84 },
+    generator_panel: { back: true, d: 0.22, z0: 0.04, h: 0.94 },
+    control_panel: { back: true },
+    terminal: { back: true, d: 0.4 },
+  };
+  for (const [k, v] of Object.entries(MOUNTS)) HE.MODELS[k] = Object.assign({}, HE.MODELS[k], { mount: v }, v.h ? { h: v.h } : {});
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
   const STEP_MODEL = { side: [122, 122, 116], top: [158, 158, 150], face: 'step' };
   const RAIL_MODEL = { side: [44, 46, 48], top: [70, 72, 74], face: 'rail' };
@@ -572,22 +582,33 @@
     drawBox(o, cam, wire) {
       let m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
       const facing = o.obj.facing || null;
+      const mount = facing ? m.mount : null;
+      const z0 = mount && mount.z0 || 0;
       // 앞면 그림(scenario faces)이 있으면 그 비율대로 앞면 폭을 정한다 (높이는 모델 그대로).
-      // 앞면이 정해지지 않은 오브젝트는 네 면이 다 앞면이라 바닥을 정사각형으로. 옆면 색은 그림 가장자리 색
-      const tex = !wire && HE.Art && HE.Art.face ? HE.Art.face(o.obj.model) : null;
-      let fw = m.w, fd = m.d;
+      // 앞면이 정해지지 않은 오브젝트는 네 면이 다 앞면이라 바닥을 정사각형으로. 옆면 색은 그림 가장자리 색.
+      // 연 상태의 그림(faces.<model>.open)이 있으면 그것 (소화전함: 도끼가 빠진 모습)
+      const A = !wire && HE.Art && HE.Art.face ? HE.Art : null;
+      const openTex = A && o.state === 'open' ? A.face(o.obj.model + '@open') : null;
+      const tex = openTex || (A ? A.face(o.obj.model) : null);
+      let fw = m.w, fd = mount && mount.d != null ? mount.d : m.d;
       if (tex) {
-        fw = Math.max(0.28, Math.min(0.92, m.h * tex.w / tex.h));
+        fw = Math.max(0.28, Math.min(0.92, (m.h - z0) * tex.w / tex.h));
         if (!facing) fd = fw;
         m = tex.model || (tex.model = Object.assign({}, m, { side: tex.side, top: tex.side.map(c => Math.min(255, c * 1.12)) }));
       }
       // 앞면이 정해진 오브젝트는 앞면이 넓은 쪽이 되게 돌린다
       const sideways = facing === 'E' || facing === 'W';
       const mw = sideways ? fd : fw, md = sideways ? fw : fd;
+      // 벽에 붙이는 것은 뒤쪽 벽에 바짝 (겹쳐 깜빡이지 않게 조금 띄운다)
+      let cx = o.x + 0.5, cy = o.y + 0.5;
+      if (mount && mount.back) {
+        const [dx, dy] = HE.DV[facing], off = 0.5 - fd / 2 - 0.012;
+        cx -= dx * off; cy -= dy * off;
+      }
       this.drawAABB({
-        x0: o.x + 0.5 - mw / 2, x1: o.x + 0.5 + mw / 2,
-        y0: o.y + 0.5 - md / 2, y1: o.y + 0.5 + md / 2,
-        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark, tex,
+        x0: cx - mw / 2, x1: cx + mw / 2,
+        y0: cy - md / 2, y1: cy + md / 2,
+        h: m.h, z0, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark, tex, openTex: !!openTex,
       }, cam, wire);
     }
 
@@ -595,7 +616,7 @@
     drawAABB(b, cam, wire) {
       const { x0, x1, y0, y1, m, facing, open } = b;
       if (cam.x > x0 && cam.x < x1 && cam.y > y0 && cam.y < y1) return; // 카메라가 안에 있으면 그리지 않는다
-      const zTop = -HW + b.h * 2 * HW;
+      const zTop = -HW + b.h * 2 * HW, zBot = -HW + (b.z0 || 0) * 2 * HW;
       const px = this.px;
       const fog = b.dark ? this.fogD : this.fogN;
       // 화면 가로 범위 (네 모서리 투영)
@@ -632,7 +653,7 @@
         const openHere = open && front && (!b.openFace || faceDir === b.openFace);
         const f = this.fog(t1, b.dark), fi = 1 - f;
         const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
-        const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
+        const yTop1 = HZ - zTop * F / t1, yBot1 = HZ - zBot * F / t1;   // 벽에 건 것은 바닥에서 떠 있다 (z0)
         if (wire) {
           this.plot(sx, yTop1, t1); this.plot(sx, yBot1, t1);
           if (zTop < 0) this.plot(sx, HZ - zTop * F / t2, t2);
@@ -658,7 +679,7 @@
         for (let y = ya; y <= yb; y++) {
           const v = (y - yTop1) / span;
           // 앞면 그림은 바깥에서 볼 때 왼쪽→오른쪽이 되게 (북·동쪽 면은 u가 반대로 흐른다)
-          const c = front ? (b.tex ? texFace(b.tex, m, faceDir === 'N' || faceDir === 'E' ? 1 - u : u, v, openHere, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
+          const c = front ? (b.tex ? texFace(b.tex, m, faceDir === 'N' || faceDir === 'E' ? 1 - u : u, v, openHere && !b.openTex, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
           if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;

@@ -343,7 +343,10 @@
           });
         }
       }
-      for (const [model, fc] of Object.entries(sc.faces || {})) if (fc.image) add('f:' + model, fc.image, FACE_H);
+      for (const [model, fc] of Object.entries(sc.faces || {})) {
+        if (fc.image) add('f:' + model, fc.image, FACE_H);
+        if (fc.open) add(`f:${model}@open`, fc.open, FACE_H);   // 연 뒤의 모습
+      }
       for (const [model, sp] of Object.entries(sc.sprites || {})) {
         if (!sp.image) continue;
         const proc = this.sprite(model);

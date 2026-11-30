@@ -532,6 +532,31 @@
     "shelf": {
       "image": "art/obj-shelf.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "generator_panel": {
+      "image": "art/obj-generator_panel.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "control_panel": {
+      "image": "art/obj-control_panel.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "first_aid_box": {
+      "image": "art/obj-first_aid_box.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "payphone": {
+      "image": "art/obj-payphone.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "terminal": {
+      "image": "art/obj-terminal.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "fire_cabinet": {
+      "image": "art/obj-fire_cabinet.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄",
+      "open": "art/obj-fire_cabinet-open.png"
     }
   },
   "encounterTables": {
@@ -1448,7 +1473,8 @@
           "object": {
             "render": "stack",
             "model": "terminal",
-            "blocking": true
+            "blocking": true,
+            "facing": "N"
           },
           "do": [
             {
@@ -3573,7 +3599,8 @@
           "object": {
             "render": "stack",
             "model": "first_aid_box",
-            "blocking": true
+            "blocking": true,
+            "facing": "W"
           },
           "do": [
             {

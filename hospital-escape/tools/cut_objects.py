@@ -8,6 +8,7 @@
 - 바탕은 테두리에서 이어진 회색만 지운다 (물건 안쪽의 회색 — 유리·종이 — 은 남는다). 다리 사이 틈은 투명해진다
 - 타일은 위 줄부터 왼쪽→오른쪽 순서로 SHEETS의 모델 이름에 붙인다
 - 게임은 그림의 가로세로 비율대로 상자 폭을 정한다 (render.js drawBox). 그래서 비율을 맞춰 자르지 않아도 된다
+- OPEN에 적은 모델은 연 뒤의 모습도 만든다 (지울 자리를 빈 곳의 무늬로 메운다)
 """
 import os
 import numpy as np
@@ -21,7 +22,37 @@ FACE_H = 192
 
 SHEETS = {
     'objects-a.png': ['cabinet', 'locker', 'vending_machine', 'file_cabinet', 'safe', 'shelf'],
+    'objects-b.png': ['generator_panel', 'control_panel', 'first_aid_box', 'payphone', 'terminal', 'fire_cabinet'],
 }
+
+# 연 뒤의 모습 (art/obj-<모델>-open.png): holes의 사각형 [x0, y0, x1, y1] (잘라 낸 그림의 점 좌표, 높이 FACE_H 기준)을
+# patch 자리의 무늬(빈 유리 뒷면 등)를 깔아 메운다. 소화전함 — 도끼를 꺼낸 자리
+OPEN = {
+    'fire_cabinet': {'holes': [(84, 26, 139, 58), (106, 26, 139, 154)], 'patch': (68, 22, 86, 50)},
+}
+# 메우는 색: 패치의 평균 색에서 아래로 갈수록 조금 어둡게 (유리 안쪽 그늘) + 패치의 잔무늬 → 반복 줄무늬 없이
+
+
+def make_open(name, img):
+    cfg = OPEN[name]
+    rgb = img[..., :3].astype(np.float32).copy()
+    px0, py0, px1, py1 = cfg['patch']
+    patch = rgb[py0:py1, px0:px1].copy()
+    ph, pw = patch.shape[:2]
+    mask = np.zeros(rgb.shape[:2], np.float32)
+    for x0, y0, x1, y1 in cfg['holes']:
+        mask[y0:y1, x0:x1] = 1
+    soft = cv2.GaussianBlur(mask, (0, 0), 1.0)   # 가장자리만 살짝 섞는다
+    ys, xs = np.mgrid[0:rgb.shape[0], 0:rgb.shape[1]]
+    detail = patch - cv2.GaussianBlur(patch, (0, 0), 3)
+    tiled = detail[(ys - py0) % ph, (xs - px0) % pw]
+    y0 = min(h[1] for h in cfg['holes']); y1 = max(h[3] for h in cfg['holes'])
+    shade = 1 - 0.18 * np.clip((ys - y0) / max(1, y1 - y0), 0, 1)
+    fill = patch.reshape(-1, 3).mean(axis=0) * shade[..., None] + tiled * 0.8
+    out = rgb * (1 - soft[..., None]) + fill * soft[..., None]
+    path = os.path.join(OUT, f'obj-{name}-open.png')
+    Image.fromarray(np.dstack([np.clip(out, 0, 255).astype(np.uint8), img[..., 3]]), 'RGBA').save(path, optimize=True)
+    print(f'{path}  (연 모습)')
 
 
 def cut(sheet, names):
@@ -58,6 +89,7 @@ def cut(sheet, names):
         path = os.path.join(OUT, f'obj-{name}.png')
         Image.fromarray(img, 'RGBA').save(path, optimize=True)
         print(f'{path}  {ow}x{FACE_H}  (비율 {bw / bh:.2f})  {os.path.getsize(path) // 1024}KB')
+        if name in OPEN: make_open(name, img)
 
 
 if __name__ == '__main__':
