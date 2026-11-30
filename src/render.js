@@ -103,8 +103,7 @@
       // 칸별 바닥 종류 (계단·엘리베이터·데미지 바닥·바닥 그림)
       this.floorKind = new Array(fl.w * fl.h).fill(null);
       for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
-        const ch = fl.cell(x, y);
-        if (ch === 'E') this.floorKind[y * fl.w + x] = this.T.floor_elevator;
+        if (fl.kind(x, y) === 'elevator') this.floorKind[y * fl.w + x] = this.T.floor_elevator;
       }
       this.buildStairs(fl);
       for (const z of fl.def.zones || []) {
@@ -127,7 +126,7 @@
         const L = fl.letter(x, y);
         const ev = L && fl.def.events[L];
         const sc = ev && ev.scene;
-        if (!(sc && sc.type === 'stairs') && !(L === 'A' || L === 'B')) continue;
+        if (fl.kind(x, y) !== 'stairs') continue;
         const up = sc ? sc.up != null : true, down = sc ? sc.down != null : true;
         const ent = HE.DIRS.find(d => {
           const ch = fl.edge(x, y, d); const [dx, dy] = HE.DV[d];
@@ -202,11 +201,13 @@
       if (ch === '#') return this.wallTex(x, y, d);
       if (ch === 'G') { this._glass = true; return this.T.hospital_glass; }
       const [dx, dy] = HE.DV[d];
-      const a = fl.cell(x, y), b = fl.cell(x + dx, y + dy);
+      // 문 양쪽 칸의 종류 (엘리베이터 문, 비상구 문)
+      const ka = fl.kind(x, y), kb = fl.kind(x + dx, y + dy);
+      const stairSide = ka === 'stairs' || kb === 'stairs';
       if (ch === 'D') {
         this._door = true;
-        if (a === 'E' || b === 'E') { this._split = true; return this.T.hospital_elevator; }
-        if (a === 'A' || a === 'B' || b === 'A' || b === 'B') return this.T.hospital_door_exit;
+        if (ka === 'elevator' || kb === 'elevator') { this._split = true; return this.T.hospital_elevator; }
+        if (stairSide) return this.T.hospital_door_exit;
         return this.doorTex.D;
       }
       const R = this.game.rules;
@@ -214,7 +215,7 @@
       if (!door) return this.wallTex(x, y, d);
       switch (door.type) {
         case 'blocked':
-          return (a === 'A' || a === 'B' || b === 'A' || b === 'B') ? this.T.hospital_door_welded : this.T.hospital_shutter_fire;
+          return stairSide ? this.T.hospital_door_welded : this.T.hospital_shutter_fire;
         case 'oneway': return this.T.hospital_shutter_gap;
         case 'locked':
           this._led = R.doorUnlocked(fl.id, ch) ? LED_GREEN : LED_RED;

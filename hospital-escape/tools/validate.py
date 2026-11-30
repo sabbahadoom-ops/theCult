@@ -3,6 +3,7 @@
 
 사용법:  python3 tools/validate.py            (프로젝트 폴더에서 실행)
          python3 tools/validate.py --xref     (플래그·아이템 교차 참조 표도 출력)
+         python3 tools/validate.py <시나리오 폴더>   (다른 시나리오 검사)
 
 검사 항목
   1. 정적 검사: 맵의 특수 문 번호·이벤트 글자가 scenario.json에 정의돼 있는지, 그 반대도.
@@ -23,27 +24,96 @@ DIRS = {'N': (0, -1), 'E': (1, 0), 'S': (0, 1), 'W': (-1, 0)}
 ITEM_CAP = 9
 
 
+def is_event_letter(ch):
+    """엔진(HE.isEventLetter)과 같은 규칙: ASCII 영문자 한 글자, X 제외."""
+    return len(ch) == 1 and ('a' <= ch <= 'z' or 'A' <= ch <= 'Z') and ch != 'X'
+
+
+def cell_list(v):
+    """[x,y] 하나 또는 [[x,y], ...] → [[x,y], ...]  (엔진 HE.cellList와 같음)"""
+    return [v] if isinstance(v, list) and v and isinstance(v[0], int) else (v or [])
+
+
+def stop_of(e):
+    """엘리베이터 메뉴 항목 → (층, at, 방향)  (엔진 HE.elevatorStop과 같음)"""
+    if isinstance(e, str): return e, 'E', 'N'
+    return e['floor'], e.get('at', 'E'), e.get('dir', 'N')
+
+
 class Floor:
+    """맵 해석. 엔진 src/map.js의 Floor와 같은 규칙.
+    이벤트는 맵 글자 또는 events.<이름>.at 좌표, 특수 문은 경계 숫자 또는 doors.<이름>.edge 좌표로 놓는다.
+    잘못 놓인 좌표는 problems에 남기고 건너뛴다 (엔진은 같은 경우에 에러를 낸다)."""
+
     def __init__(self, fid, lines, fdef):
         self.id, self.g, self.d = fid, lines, fdef
         self.h, self.w = (len(lines) - 1) // 2, (len(lines[0]) - 1) // 2
-        self.anchors = {}
+        self.anchors, self.cell_event, self.edge_door, self.problems = {}, {}, {}, []
         for y in range(self.h):
             for x in range(self.w):
                 ch = self.cell(x, y)
-                if ch.isalpha() and ch != 'X':
+                if is_event_letter(ch):
                     self.anchors.setdefault(ch, []).append((x, y))
+        for eid, ev in (fdef.get('events') or {}).items():
+            if not isinstance(ev, dict) or ev.get('at') is None: continue
+            if eid in self.anchors:
+                self.problems.append(f'{fid}: 이벤트 {eid}는 맵 글자와 at 좌표를 함께 쓸 수 없음'); continue
+            cells = cell_list(ev['at'])
+            if not cells: self.problems.append(f'{fid}: 이벤트 {eid}의 at이 비어 있음')
+            for c in cells:
+                if not (isinstance(c, list) and len(c) == 2 and all(isinstance(v, int) for v in c)
+                        and 0 <= c[0] < self.w and 0 <= c[1] < self.h):
+                    self.problems.append(f'{fid}: 이벤트 {eid}의 at {c}이 맵 밖'); continue
+                x, y = c
+                if self.cell(x, y) != '.':
+                    self.problems.append(f"{fid}: 이벤트 {eid}의 칸 ({x},{y})이 '.'이 아님 ('{self.cell(x, y)}')"); continue
+                if (x, y) in self.cell_event:
+                    self.problems.append(f'{fid}: 이벤트 {eid}의 칸 ({x},{y})에 이미 {self.cell_event[(x, y)]}가 있음'); continue
+                self.cell_event[(x, y)] = eid
+                self.anchors.setdefault(eid, []).append((x, y))
+        for did, door in (fdef.get('doors') or {}).items():
+            if not isinstance(door, dict) or door.get('edge') is None: continue
+            if len(did) < 2:
+                self.problems.append(f'{fid}: edge로 놓는 문 {did}의 이름은 두 글자 이상이어야 함'); continue
+            edges = door['edge']
+            edges = [edges] if edges and isinstance(edges[0], int) else edges
+            if not edges: self.problems.append(f'{fid}: 문 {did}의 edge가 비어 있음')
+            for e in edges:
+                if not (isinstance(e, list) and len(e) == 3 and e[2] in DIRS and isinstance(e[0], int) and isinstance(e[1], int)
+                        and 0 <= e[0] < self.w and 0 <= e[1] < self.h):
+                    self.problems.append(f'{fid}: 문 {did}의 edge {e}가 맵 밖이거나 방향이 틀림'); continue
+                x, y, dd = e
+                dx, dy = DIRS[dd]
+                pos = (2 * y + 1 + dy, 2 * x + 1 + dx)
+                if self.g[pos[0]][pos[1]] != 'D':
+                    self.problems.append(f"{fid}: 문 {did}의 ({x},{y}) {dd}쪽 경계가 'D'가 아님 ('{self.g[pos[0]][pos[1]]}')"); continue
+                if pos in self.edge_door:
+                    self.problems.append(f'{fid}: 문 {did}의 ({x},{y}) {dd}쪽 경계에 이미 {self.edge_door[pos]}가 있음'); continue
+                self.edge_door[pos] = did
 
     def cell(self, x, y):
         return self.g[2 * y + 1][2 * x + 1]
 
     def edge(self, x, y, d):
+        """경계 문자. edge로 놓은 문이면 그 문 id (두 글자 이상)."""
         dx, dy = DIRS[d]
-        return self.g[2 * y + 1 + dy][2 * x + 1 + dx]
+        pos = (2 * y + 1 + dy, 2 * x + 1 + dx)
+        return self.edge_door.get(pos) or self.g[pos[0]][pos[1]]
 
     def letter(self, x, y):
+        """칸의 이벤트 id: 맵 글자이거나 at으로 놓은 이벤트 이름."""
         ch = self.cell(x, y)
-        return ch if ch.isalpha() and ch != 'X' else None
+        return ch if is_event_letter(ch) else self.cell_event.get((x, y))
+
+    def resolve_at(self, at):
+        """순간이동 목적지 (x, y). 이벤트 id면 그 첫 칸, [x,y]면 그 칸. 없거나 진입 불가면 None."""
+        if isinstance(at, (list, tuple)):
+            if len(at) == 2 and all(isinstance(v, int) for v in at) and 0 <= at[0] < self.w and 0 <= at[1] < self.h \
+                    and self.cell(at[0], at[1]) != 'X':
+                return tuple(at)
+            return None
+        a = self.anchors.get(at)
+        return a[0] if a else None
 
 
 class State:
@@ -106,9 +176,9 @@ class Game:
                 res.extend(self.outcomes(opt['do'], s, fid, L, t))
             return res
         if 'elevatorMenu' in c:
-            return [(s, t, False)] + [(s, (f, 'E'), False) for f in c['elevatorMenu']]
+            return [(s, t, False)] + [(s, self.target(*stop_of(e)[:2]), False) for e in c['elevatorMenu']]
         if 'teleport' in c:
-            return [(s, (c['teleport']['floor'], c['teleport']['at']), False)]
+            return [(s, self.target(c['teleport']['floor'], c['teleport']['at']), False)]
         if 'ending' in c:
             return [(s, t, True)]
         s2 = s.copy()
@@ -132,6 +202,12 @@ class Game:
             return [(s, t, False)]   # text, battle(승리 가정), heal, save, journal 등은 진행에 영향 없음
         return [(s2, t, False)]
 
+    def target(self, fid, at):
+        """순간이동·엘리베이터 목적지 (층, x, y). 찾을 수 없으면 (층, None, None) — 정적 검사가 오류로 알린다."""
+        fl = self.floors.get(fid)
+        pos = fl.resolve_at(at) if fl else None
+        return (fid,) + tuple(pos) if pos else (fid, None, None)
+
     # ---------------------------------------------------------------- movement
     def blocking(self, fl, x, y, st):
         L = fl.letter(x, y)
@@ -141,8 +217,8 @@ class Game:
 
     def edge_ok(self, fl, x, y, d, st):
         ch = fl.edge(x, y, d)
-        if ch in '.D': return True
-        if ch in '#G': return False   # G = 유리 (통과 불가)
+        if ch in ('.', 'D'): return True
+        if ch in ('#', 'G'): return False   # G = 유리 (통과 불가)
         door = fl.d['doors'][ch]
         t = door['type']
         if t == 'blocked': return False
@@ -190,9 +266,9 @@ class Game:
                 nx, ny = x + dx, y + dy
                 if not (0 <= nx < fl.w and 0 <= ny < fl.h) or fl.cell(nx, ny) == 'X': continue
                 ch = fl.edge(x, y, d)
-                if ch in '#G': continue
+                if ch in ('#', 'G'): continue
                 back = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}[d]
-                if ch in '.D' or self.edge_ok(fl, nx, ny, back, st):
+                if ch in ('.', 'D') or self.edge_ok(fl, nx, ny, back, st):
                     spots.append((fl.id, nx, ny))
         return spots
 
@@ -238,17 +314,40 @@ class Game:
                         step = path + [(fid, L, s, s2)]
                         if ended: return True, step, nodes
                         if tp:
-                            anchors = self.floors[tp[0]].anchors.get(tp[1], [])
-                            if not anchors: continue
-                            frontier.append((s2, (tp[0],) + tuple(anchors[0]), step))
+                            if tp[1] is not None: frontier.append((s2, tp, step))
                         elif s2.key() != s.key() or spots[0] not in mutual:
                             frontier.append((s2, spots[0], step))
         return False, None, nodes
 
     # ---------------------------------------------------------------- static checks
-    def static_checks(self):
+    def check_targets(self):
+        """teleport·elevatorMenu의 목적지가 실제로 있는 칸인지."""
+        def walk(cmds, where):
+            for c in cmds or []:
+                if not isinstance(c, dict): continue
+                if 'teleport' in c:
+                    t = c['teleport']
+                    if self.target(t['floor'], t['at'])[1] is None:
+                        self.errors.append(f'{where}: 순간이동 목적지 {t["floor"]} {t["at"]}를 찾을 수 없음')
+                if 'elevatorMenu' in c:
+                    for e in c['elevatorMenu']:
+                        f, at, _ = stop_of(e)
+                        if self.target(f, at)[1] is None:
+                            self.errors.append(f'{where}: 엘리베이터 목적지 {f} {at}를 찾을 수 없음')
+                walk(c.get('then'), where)
+                walk(c.get('else'), where)
+                if 'choice' in c:
+                    for opt in c['choice']['options']: walk(opt.get('do'), where)
         for fid, fl in self.floors.items():
-            used_doors = set()
+            for L, ev in fl.d['events'].items():
+                walk(ev.get('do'), f'{fid} {L}')
+
+    def static_checks(self):
+        for fl in self.floors.values():
+            self.errors.extend(fl.problems)
+        self.check_targets()
+        for fid, fl in self.floors.items():
+            used_doors = set(fl.edge_door.values())
             for r, row in enumerate(fl.g):
                 for c, ch in enumerate(row):
                     if (r + c) % 2 == 1 and ch.isdigit():
@@ -345,7 +444,8 @@ class Game:
 
 
 def main():
-    g = Game(ROOT)
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    g = Game(os.path.abspath(args[0]) if args else ROOT)
     g.static_checks()
     s = g.sc['start']
     start = (s['floor'], s['x'], s['y'])

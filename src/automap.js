@@ -37,14 +37,14 @@
       if (!known(x, y)) continue;
       g.fillStyle = R.isDark(fl.id, x, y) ? '#1b2234' : '#26302b';
       g.fillRect(ox + x * cs, oy + y * cs, cs, cs);
-      const ch = fl.cell(x, y);
-      if (ch === 'A' || ch === 'B' || ch === 'E') {
-        g.fillStyle = ch === 'E' ? '#3f86d1' : '#4fa36b';
+      const k = fl.kindInfo(x, y);   // 계단·엘리베이터 (예전 방식은 A·B·E 글자, 좌표 방식은 mark)
+      if (k) {
+        g.fillStyle = k.kind === 'elevator' ? '#3f86d1' : '#4fa36b';
         g.fillRect(ox + x * cs + 3, oy + y * cs + 3, cs - 6, cs - 6);
         g.fillStyle = '#0b0f0d';
-        g.font = `bold ${Math.floor(cs * 0.55)}px "Nanum Gothic Coding", monospace`;
+        g.font = `bold ${Math.floor(cs * (k.mark.length > 1 ? 0.4 : 0.55))}px "Nanum Gothic Coding", monospace`;
         g.textAlign = 'center';
-        g.fillText(ch, ox + x * cs + cs / 2, oy + y * cs + cs / 2 + 1);
+        g.fillText(k.mark, ox + x * cs + cs / 2, oy + y * cs + cs / 2 + 1);
         g.textAlign = 'left';
       }
     }

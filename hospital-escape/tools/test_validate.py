@@ -113,5 +113,68 @@ class ValidatorTest(unittest.TestCase):
             self.assertFalse(any('접수처' in e or '창고' in e for e in g.errors), g.errors)
 
 
+FIXTURE = os.path.abspath(os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'coord-building'))
+
+
+def load_fixture(edit=None):
+    """좌표 배치 테스트 건물(tests/fixtures/coord-building)을 임시 폴더로 복사하고 edit로 시나리오를 고쳐서 읽는다."""
+    with open(os.path.join(FIXTURE, 'data', 'scenario.json'), encoding='utf-8') as f: sc = json.load(f)
+    if edit: edit(sc)
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+        with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+        for name in os.listdir(os.path.join(FIXTURE, 'maps')):
+            with open(os.path.join(FIXTURE, 'maps', name), encoding='utf-8') as src, \
+                    open(os.path.join(root, 'maps', name), 'w', encoding='utf-8') as dst:
+                dst.write(src.read())
+        g = V.Game(root)
+        g.static_checks()
+    return g
+
+
+class CoordinateTest(unittest.TestCase):
+    """이벤트 at, 문 edge, 좌표 순간이동, 엘리베이터 메뉴 객체 (엔진 tests/coord.test.js와 같은 건물)."""
+
+    def test_fixture_passes(self):
+        g = load_fixture()
+        self.assertEqual(g.errors, [])
+        fl = g.floors['1F']
+        self.assertEqual(len(fl.d['events']), 66)
+        self.assertEqual(fl.letter(3, 1), 'memo_13')
+        self.assertEqual(fl.letter(2, 8), 'a')
+        self.assertEqual(fl.edge(10, 1, 'W'), 'vault_door')
+        self.assertEqual(g.target('B1', [1, 1]), ('B1', 1, 1))
+        self.assertEqual(g.target('1F', 'stairs_down'), ('1F', 5, 9))
+        self.assertEqual(g.target('1F', [11, 5]), ('1F', None, None), '진입 불가 칸')
+        s = g.sc['start']
+        ok, path, _ = g.search((s['floor'], s['x'], s['y']), V.State())
+        self.assertTrue(ok)
+        self.assertEqual([L for _, L, _, _ in path][:2], ['key_box', 'power_lever'])
+
+    def test_locked_coordinate_door_needs_key(self):
+        # 열쇠를 주는 이벤트를 비우면 금고실 문을 못 열어서 엔딩에 갈 수 없어야 한다
+        def edit(sc): sc['floors']['1F']['events']['key_box']['do'] = [{'text': '비어 있다.'}]
+        g = load_fixture(edit)
+        s = g.sc['start']
+        self.assertFalse(g.search((s['floor'], s['x'], s['y']), V.State())[0])
+
+    def test_bad_coordinates_are_reported(self):
+        def edit(sc):
+            ev, doors = sc['floors']['1F']['events'], sc['floors']['1F']['doors']
+            ev['memo_00']['at'] = [11, 5]                         # 진입 불가 칸
+            ev['memo_01']['at'] = [2, 0]                          # memo_02와 겹침
+            ev['a']['at'] = [3, 8]                                # 맵 글자와 at을 함께
+            doors['vault_door']['edge'] = [9, 2, 'E']             # D가 아닌 경계
+            doors['Z'] = {'edge': [9, 4, 'E'], 'type': 'blocked'}  # 한 글자 이름
+            sc['floors']['2F']['events']['roof_exit']['do'] = [{'teleport': {'floor': '1F', 'at': [11, 5]}}]
+            sc['floors']['B1']['events']['E']['do'] = [{'elevatorMenu': [{'floor': '1F', 'at': 'nowhere'}, 'B1']}]
+        g = load_fixture(edit)
+        joined = '\n'.join(g.errors)
+        for part in ["이벤트 memo_00의 칸 (11,5)이 '.'이 아님", '이벤트 memo_02의 칸 (2,0)에 이미 memo_01', '맵 글자와 at 좌표',
+                     "문 vault_door의 (9,2) E쪽 경계가 'D'가 아님", '문 Z의 이름은 두 글자 이상',
+                     '2F roof_exit: 순간이동 목적지 1F [11, 5]', 'B1 E: 엘리베이터 목적지 1F nowhere']:
+            self.assertIn(part, joined)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

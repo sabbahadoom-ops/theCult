@@ -399,16 +399,14 @@
     doorSign() {
       const st = this.state, fl = this.rules.floor;
       const ch = fl.edge(st.x, st.y, st.dir);
-      if (ch !== 'D' && !/^[1-9]$/.test(ch)) return null;
+      if (ch !== 'D' && !this.rules.doorDef(fl, ch)) return null;
       const [dx, dy] = HE.DV[st.dir];
       const nx = st.x + dx, ny = st.y + dy;
       if (!fl.inBounds(nx, ny)) return null;
       const far = this.rules.roomAt(st.floor, nx, ny), near = this.rules.roomAt(st.floor, st.x, st.y);
       if (far && far !== near) return far;
-      const c = fl.cell(nx, ny);
-      if (c === 'E') return { name: '엘리베이터' };
-      if (c === 'A' || c === 'B') return { name: `비상계단 ${c}` };
-      return null;
+      const k = fl.kindInfo(nx, ny);
+      return k ? { name: k.name } : null;
     }
 
     // UI 힌트용: 정면에 무엇이 있는가
@@ -544,20 +542,21 @@
       this.sfx('save');
     }
 
+    // at: 이벤트 id(글자·이름, 그 이벤트의 첫 칸) 또는 [x, y]
     async teleport(fid, at, dir) {
       const fl = this.world.floors[fid];
-      const a = fl && fl.anchors[at];
-      if (!a) throw new Error(`${fid}에 ${at} 칸이 없다`);
+      const a = fl && fl.resolveAt(at);
+      if (!a) throw new Error(`${fid}에 ${JSON.stringify(at)} 칸이 없다`);
       this.sfx('stairs');
       this.ui.fade && await this.ui.fade(true);
       const st = this.state;
-      st.floor = fid; st.x = a[0][0]; st.y = a[0][1];
+      st.floor = fid; st.x = a[0]; st.y = a[1];
       if (dir) st.dir = dir;
       HE.markVisited(st);
       this.scene = null;
       this.doorFx = {};
-      // 엘리베이터로 도착하면 앞의 문이 열린 채로 기다린다
-      if (at === 'E' && this.animate) {
+      // 엘리베이터 칸에 도착하면 앞의 문이 열린 채로 기다린다
+      if (fl.kind(st.x, st.y) === 'elevator' && this.animate) {
         const fl2 = this.world.floors[fid];
         if (fl2.edge(st.x, st.y, st.dir) === 'D') {
           const k = this.doorKey(fid, st.x, st.y, st.dir);
@@ -570,22 +569,25 @@
       this.ui.fade && await this.ui.fade(false);
     }
 
+    // list 항목: "3F"(그 층의 E 칸에 북쪽을 보고 도착) 또는 { floor, at, dir } (HE.elevatorStop)
     async elevator(list) {
       const st = this.state;
-      const labels = list.map(f => (f === st.floor ? `${f}  (지금 층)` : `${f}  ${this.world.floors[f].def.title}`));
+      const stops = list.map(HE.elevatorStop);
+      const labels = stops.map(s => (s.floor === st.floor ? `${s.floor}  (지금 층)` : `${s.floor}  ${this.world.floors[s.floor].def.title}`));
       labels.push('그만둔다');
-      const scene = { type: 'elevator', floor: st.floor, floors: list };
+      const scene = { type: 'elevator', floor: st.floor, floors: stops.map(s => s.floor) };
       this.scene = scene;
       let i;
       try {
         i = await this.choose('엘리베이터 — 몇 층으로 갈까?', labels, { cancel: labels.length - 1 });
       } finally {
-        if (i == null || i < 0 || i >= list.length || list[i] === st.floor) { if (this.scene === scene) this.scene = null; }
+        if (i == null || i < 0 || i >= stops.length || stops[i].floor === st.floor) { if (this.scene === scene) this.scene = null; }
       }
-      if (i < 0 || i >= list.length) return;
-      if (list[i] === st.floor) { await this.say('문이 닫혔다가 다시 열린다.'); return; }
+      if (i < 0 || i >= stops.length) return;
+      const s = stops[i];
+      if (s.floor === st.floor) { await this.say('문이 닫혔다가 다시 열린다.'); return; }
       this.sfx('elevator');
-      await this.teleport(list[i], 'E', 'N');
+      await this.teleport(s.floor, s.at, s.dir);
     }
 
     async ending(id) {
