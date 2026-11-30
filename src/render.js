@@ -51,6 +51,9 @@
     generator_panel: { back: true, d: 0.22, z0: 0.04, h: 0.94 },
     control_panel: { back: true },
     terminal: { back: true, d: 0.4 },
+    television: { back: true },
+    monitor: { back: true, d: 0.4 },
+    mirror: { back: true, d: 0.06, z0: 0.22, h: 0.9 },
   };
   for (const [k, v] of Object.entries(MOUNTS)) HE.MODELS[k] = Object.assign({}, HE.MODELS[k], { mount: v }, v.h ? { h: v.h } : {});
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
@@ -592,7 +595,7 @@
       const tex = openTex || (A ? A.face(o.obj.model) : null);
       let fw = m.w, fd = mount && mount.d != null ? mount.d : m.d;
       if (tex) {
-        fw = Math.max(0.28, Math.min(0.92, (m.h - z0) * tex.w / tex.h));
+        fw = Math.max(0.28, Math.min(0.92, (m.h - z0) * 2 * HW * tex.w / tex.h));   // h는 벽 높이 비율, 벽 높이는 칸 폭의 2·HW
         if (!facing) fd = fw;
         m = tex.model || (tex.model = Object.assign({}, m, { side: tex.side, top: tex.side.map(c => Math.min(255, c * 1.12)) }));
       }

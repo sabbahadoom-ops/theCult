@@ -557,6 +557,18 @@
       "image": "art/obj-fire_cabinet.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄",
       "open": "art/obj-fire_cabinet-open.png"
+    },
+    "television": {
+      "image": "art/obj-television.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "monitor": {
+      "image": "art/obj-monitor.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "mirror": {
+      "image": "art/obj-mirror.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
   "encounterTables": {
@@ -3570,7 +3582,8 @@
           "object": {
             "render": "stack",
             "model": "mirror",
-            "blocking": true
+            "blocking": true,
+            "facing": "E"
           },
           "do": [
             {
