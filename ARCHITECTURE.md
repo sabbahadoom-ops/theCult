@@ -34,6 +34,7 @@ src/
 tests/          node --test 단위·진행 테스트, e2e/ 브라우저 종단 테스트, fixtures/ 테스트용 시나리오
 tools/build.js  단일 HTML 빌드 (dist/)
 tools/arch/     건축 데이터 → 엔진 시나리오 변환기 (개발 도구, 게임에 들어가지 않음. 아래 "건축 데이터와 변환기")
+tools/archgen/  seed 기반 건축물 생성기 (개발 도구. building.original.json 초안을 만든다. 아래 "건축물 생성기")
 hospital-escape/ 시나리오 (README, 맵, scenario.json, validate.py, render_preview.py)
 ```
 
@@ -228,6 +229,25 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 아직 엔진에 없는 것은 근사하고 경고한다: `void`(아트리움) → 진입 불가 칸. 실내 유리는 엔진이 간유리로 그려서 아트리움 너머 아래층은 보이지 않는다.
 - 예시와 테스트: `tests/fixtures/arch-clinic/` (B1 12×8 · 1F 10×6 · 2F 6×6, origin이 서로 다름, 계단·엘리베이터·화물 리프트, 아트리움), `tests/arch.test.js`, `test_validate.py`의 `test_arch_clinic_passes`.
 
+## 건축물 생성기 (`tools/archgen/`)
+
+seed와 건물 유형에서 `building.original.json` 초안을 만든다 (설계 노트 Phase B). 매 플레이마다 다른 맵을 만드는 용도가 아니라, 후보를 뽑아 보고 하나를 골라(채택) 손으로 고친 뒤 고정하는 도구다.
+
+```
+node tools/archgen/generate.js --type hospital --seed 412 [--floors 3] [--basements 1] [--length 18] [--min-rooms 2] [--tries 20] [--out generated]
+   → generated/hospital-412/  building/building.original.json, maps/, data/scenario.json(골격), previews/building.svg
+node tools/archgen/generate.js adopt generated/hospital-412 <시나리오 폴더> [--force]
+   → 채택본으로 복사 (이미 있으면 --force 없이는 거절 — 손으로 고친 파일을 지키려고)
+```
+
+- `generated/`는 커밋하지 않는다 (`.gitignore`). 채택본(`<시나리오>/building/building.original.json`)이 원본이다.
+- 배치 원리: 복도(척추)를 건물 좌표의 한 줄에 고정하고 계단·엘리베이터를 그 바로 북쪽에 둔다. 층마다 길이·origin이 달라도(1층 포디움, 지하 확장, 맨 위층 셋백) 코어가 같은 건물 좌표에 서고 복도에 닿는다. 남은 방 띠를 너비 범위로 나눠 방·문·창을 만든다. 1칸짜리 자투리는 설비 샤프트(`solid`).
+- 평면 유형: `double`(중복도), `single`(편복도, 복도가 남쪽 외벽), `hall`(로비층: 남쪽이 로비, 복도와 트임, 정문). 건물 유형(`types.js`): `hospital`(로비층 + 병동 + 지하 설비, 아트리움·화물 리프트·후문), `school`(편복도 교실, 양 끝 계단, 위층마다 특별실).
+- 방 이름: 띠마다 필수 방(간호사실·화장실 …)을 놓고 나머지를 채움 방(병실·교실 …)으로. 작은 방(`small`: 화장실·린넨실 …)은 가장 좁은 자리에.
+- 난수: `rng.js` — `Math.imul`·비트 연산만 쓰는 정수 해시. 단계마다 이름 붙은 스트림(`mass`, `cores`, `floor:<id>`, `names`). 수열은 테스트로 고정한다.
+- 생성 결과는 `tools/arch/building.js`로 검사해서, 오류나 경고(입구에서 갈 수 없는 공간 등, 아트리움 void는 제외)가 있으면 그 시도를 버리고 seed에서 파생한 값으로 다시 한다. 최대 `--tries`번, 실패하면 시도마다 이유를 출력한다. 시도 번호는 `source.attempt`에 남는다.
+- 테스트: `tests/archgen.test.js` (난수 고정, 재현성, 유형별 seed 60개가 모두 검사·내보내기·엔진 로드 통과, 외곽 다양성, 코어 정렬, 작은 방 자리, 설정, 실패 이유, 채택 덮어쓰기 방지).
+
 ## 테스트
 
 ```
@@ -238,6 +258,7 @@ npm run e2e:build   # 같은 테스트를 dist/ 단일 파일 빌드로
 node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 채로 (약 2분)
 npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 + 검증기 자체 테스트
 npm run arch -- <시나리오 폴더>   # 건축 데이터 → maps/·data/scenario.json·previews/building.svg (--check로 최신 확인)
+npm run archgen -- --type hospital --seed 412   # 건축물 초안 생성 (generated/)
 ```
 
 ## 새 시나리오 추가

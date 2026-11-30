@@ -44,7 +44,7 @@
 }
 ```
 
-- `source`: 출처. 손으로 쓰면 `{ "by": "hand" }`, 생성기 초안이면 `{ "by": "archgen", "version": "...", "seed": 412 }`.
+- `source`: 출처. 손으로 쓰면 `{ "by": "hand" }`, 생성기 초안이면 `{ "by": "archgen", "version": "archgen-1", "type": "hospital", "seed": 412, "attempt": 0, "options": {} }` (같은 version·type·seed·options면 같은 건물이 나온다).
 - id 규칙: 층 id는 `[A-Za-z0-9_-]+`(엔진 층 id·맵 파일 이름이 된다). 공간·개구부·코어·입구 id는 두 글자 이상 `[A-Za-z0-9_-]+`.
 
 ## 4. 층 `floors[]`
@@ -64,6 +64,7 @@
 ```
 
 - `id`는 엔진 층 id로 그대로 쓰인다 (화면 상단·지도·엘리베이터 메뉴에 보인다). `name`은 엔진 층 제목.
+- `plan`(선택, 기록용): 평면 유형. 생성기는 `double`(중복도), `single`(편복도), `hall`(로비층)을 적는다.
 - 층마다 `origin`·`size`·`elevation`이 달라도 된다. 층 순서는 이 배열 순서 그대로 `scenario.json`에 나간다.
 - `footprint`: 이 층의 바닥 영역 = `rects`의 합집합 − `voids`. 생략하면 `size` 전체.
   - `voids`는 건물 안이지만 바닥이 없는 칸(아트리움, 아래층이 보이는 공동). 엔진에는 진입 불가 칸으로 근사하고 경고를 낸다.

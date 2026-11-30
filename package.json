@@ -6,6 +6,7 @@
     "test": "node --test tests/*.test.js",
     "validate": "python3 hospital-escape/tools/validate.py && python3 hospital-escape/tools/test_validate.py",
     "arch": "node tools/arch/export.js",
+    "archgen": "node tools/archgen/generate.js",
     "build": "node tools/build.js",
     "serve": "python3 -m http.server 8000",
     "e2e": "node tests/e2e/playthrough.e2e.js",
