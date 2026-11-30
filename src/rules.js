@@ -21,6 +21,7 @@
       journal: [],   // 단서 기록 [{ id, title, text, floor }]
       known: {},     // 관찰해서 고유 규칙을 아는 몬스터 id → true
       objectFaces: {}, // 앞면 없는 오브젝트를 연 면 '층:글자' → 방향
+      wanderers: {},   // 층 → 떠도는 것들 [{ id, x, y, dir, mode, … }] (src/wander.js)
       visited: {},   // 층 → { 'x,y': 1 }
       steps: 0, battles: 0, encCooldown: 0,
       rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,

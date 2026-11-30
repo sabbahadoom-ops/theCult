@@ -13,6 +13,10 @@
   const NEAR = 0.02;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
+  const GLIDE_MS = 420;  // 떠도는 실루엣이 한 칸 미끄러지는 시간 (플레이어 걸음보다 느릿하게)
+  const VANISH_MS = 900; // 환영이 흩어지는 시간
+  const EYE = [215, 50, 36];
+  const SIL_CORE = [104, 100, 116], SIL_EDGE = [176, 170, 190];   // 떠도는 실루엣의 몸과 가장자리 색
 
   // 상자 오브젝트 모양: w(x폭)·d(y폭)·h(벽 높이 대비) + 색 + 면 무늬
   const M = (w, d, h, side, top, face) => ({ w, d, h, side, top: top || side.map(c => Math.min(255, c * 1.15)), face: face || 'plain' });
@@ -538,6 +542,12 @@
           list.push({ x, y, d2, L, obj: ev.object, state: R.objectState(fl.id, L), openFace: R.objectFace(fl.id, L), dark: this.darkGrid[y * fl.w + x] });
         }
       }
+      if (!this.game.inBattle) for (const w of this.wanderers(fl)) {
+        const dx = w.px - cam.x, dy = w.py - cam.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 144) continue;
+        list.push(Object.assign(w, { d2, wander: true }));
+      }
       for (const b of this.decor) {
         const dx = (b.x0 + b.x1) / 2 - cam.x, dy = (b.y0 + b.y1) / 2 - cam.y;
         const d2 = dx * dx + dy * dy;
@@ -551,7 +561,8 @@
 
     drawObjects(fl, cam) {
       for (const o of this.collectObjects(fl, cam)) {
-        if (o.box) this.drawAABB(o.box, cam);
+        if (o.wander) this.drawWanderer(o, cam);
+        else if (o.box) this.drawAABB(o.box, cam);
         else if (o.obj.render === 'billboard') this.drawBillboard(o, cam);
         else this.drawBox(o, cam);
       }
@@ -680,6 +691,123 @@
           px[i] = spr.data[si] * this.mulR * fi + fog[0] * f;
           px[i + 1] = spr.data[si + 1] * this.mulG * fi + fog[1] * f;
           px[i + 2] = spr.data[si + 2] * this.mulB * fi + fog[2] * f;
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- 떠도는 실루엣 (src/wander.js)
+    // 화면에 그릴 것: 살아 있는 것(미끄러지는 중이면 그 사이 위치) + 막 사라진 환영
+    wanderers(fl) {
+      const game = this.game, t = this.now;
+      if (!HE.Wander) return [];
+      const out = [];
+      const put = (w, d, x, y, fade) => {
+        const look = d.look || w.party[0];
+        const mon = look && game.world.sc.monsters[look];
+        if (!mon) return;
+        const sh = mon.silhouette || {};
+        out.push({
+          id: w.id, px: x + 0.5, py: y + 0.5, look, n: d.phantom ? 1 : Math.min(3, w.party.length || 1),
+          h: sh.h || 0.8, lift: sh.lift || 0, eyes: sh.eyes || [0.1, 0.06],
+          chase: w.mode === 'chase', fade, phase: (w.id.length * 1.7) % 6.28,
+          dark: this.darkGrid[Math.max(0, Math.min(fl.h - 1, Math.round(y))) * fl.w + Math.max(0, Math.min(fl.w - 1, Math.round(x)))],
+        });
+      };
+      for (const w of HE.Wander.live(game, fl.id, false)) {
+        const d = HE.Wander.def(game, fl.id, w.id);
+        const fx = game.wfx[`${fl.id}:${w.id}`];
+        let x = w.x, y = w.y;
+        if (fx && fx.kind === 'move') {
+          const k = Math.min(1, (t - fx.t0) / (game.animate ? GLIDE_MS : 1));
+          const e = k * k * (3 - 2 * k);
+          x = fx.x + (w.x - fx.x) * e; y = fx.y + (w.y - fx.y) * e;
+        }
+        put(w, d, x, y, 1);
+      }
+      for (const [key, fx] of Object.entries(game.wfx)) {
+        if (fx.kind !== 'vanish' || !key.startsWith(fl.id + ':')) continue;
+        const k = (t - fx.t0) / VANISH_MS;
+        if (k >= 1 || !game.animate) continue;
+        const id = key.slice(fl.id.length + 1);
+        const d = HE.Wander.def(game, fl.id, id);
+        const w = (game.state.wanderers[fl.id] || []).find(v => v.id === id);
+        if (d && w) put(w, d, fx.x, fx.y, 1 - k);
+      }
+      return out;
+    }
+
+    // 흐릿한 회색 형체. 숨 쉬듯 부풀고, 줄마다 아지랑이처럼 흔들린다. 알아챈 놈은 눈이 빛난다.
+    drawWanderer(o, cam) {
+      const sil = HE.Art && HE.Art.silhouette(o.look);
+      if (!sil) return;
+      const t = this.now;
+      const fog = o.dark ? this.fogD : this.fogN;
+      const px = this.px;
+      const n = o.n;
+      for (let k = 0; k < n; k++) {
+        // 무리면 옆으로 조금씩 비켜 겹쳐 그린다 (뒤쪽 것은 옅게)
+        const off = (k - (n - 1) / 2) * 0.26;
+        const back = k === 0 ? 0 : 0.08;
+        const wx = o.px + cam.rx * off + cam.fx * back, wy = o.py + cam.ry * off + cam.fy * back;
+        const dx = wx - cam.x, dy = wy - cam.y;
+        const depth = dx * cam.fx + dy * cam.fy;
+        if (depth < 0.2) continue;
+        const lat = dx * cam.rx + dy * cam.ry;
+        const sc = W / 2 + lat / depth * F;
+        const breathe = 1 + 0.025 * Math.sin(t * 0.0021 + o.phase + k);
+        const coreH = o.h * 2 * HW * F / depth * breathe;   // 번지기 전 형체의 화면 높이
+        const scale = coreH / sil.core;
+        const hScreen = sil.h * scale, wScreen = sil.w * scale;
+        const floorY = HZ + HW * F / depth - o.lift * 2 * HW * F / depth
+          + Math.sin(t * 0.0017 + o.phase) * (o.lift ? 3 : 0.6) * F / depth / 40;
+        const topY = floorY + sil.pad * scale - hScreen;      // 아래 여백은 바닥 밑으로 번진다
+        // 안개에 완전히 묻히면 '보고 피한다'가 안 되므로 안개는 반만 먹인다
+        const f = this.fog(depth, o.dark) * 0.5, fi = 1 - f;
+        const flick = 0.82 + 0.1 * Math.sin(t * 0.013 + o.phase * 3) * Math.sin(t * 0.0071 + k);
+        const aMul = o.fade * flick * (k === 0 ? 0.62 : 0.45) * (1 - f * 0.5);
+        // 회색 안개 같은 형체: 먼 어둠에서도, 가까운 밝은 벽 앞에서도 구별되는 중간 밝기. 가장자리는 조금 밝게 번진다
+        const lr = Math.min(1.2, this.mulR), lg = Math.min(1.2, this.mulG), lb = Math.min(1.2, this.mulB);
+        const cr0 = SIL_CORE[0] * lr, cg0 = SIL_CORE[1] * lg, cb0 = SIL_CORE[2] * lb;
+        const hr = SIL_EDGE[0] * lr, hg = SIL_EDGE[1] * lg, hb = SIL_EDGE[2] * lb;
+        const wob = wScreen * 0.035;
+        const ya = Math.max(0, Math.ceil(topY)), yb = Math.min(H - 1, Math.floor(topY + hScreen));
+        for (let y = ya; y <= yb; y++) {
+          const v = (y - topY) / hScreen;
+          const ty = Math.min(sil.h - 1, (v * sil.h) | 0);
+          const shift = Math.sin(t * 0.004 + y * 0.21 + o.phase) * wob * (0.4 + v);
+          const left = sc - wScreen / 2 + shift;
+          const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + wScreen));
+          for (let sx = xa; sx <= xb; sx++) {
+            if (depth >= this.zbuf[sx]) continue;
+            const u = (sx + 0.5 - left) / wScreen;
+            if (u < 0 || u >= 1) continue;
+            const si = (ty * sil.w + ((u * sil.w) | 0)) * 4;
+            const a = sil.data[si + 3] / 255 * aMul;
+            if (a < 0.02) continue;
+            const rim = sil.data[si] / 255;
+            const r0 = cr0 + (hr - cr0) * rim, g0 = cg0 + (hg - cg0) * rim, b0 = cb0 + (hb - cb0) * rim;
+            const i = (y * W + sx) * 4, ia = 1 - a;
+            px[i] = px[i] * ia + (r0 * fi + fog[0] * f) * a;
+            px[i + 1] = px[i + 1] * ia + (g0 * fi + fog[1] * f) * a;
+            px[i + 2] = px[i + 2] * ia + (b0 * fi + fog[2] * f) * a;
+          }
+        }
+        // 알아채고 쫓아오는 놈: 머리 쪽에 붉은 눈 두 점 (어둠 속에서도 보인다)
+        if (o.chase && k === 0 && o.fade >= 1) {
+          const ey = topY + sil.pad * scale + o.eyes[0] * coreH;
+          const pulse = 0.65 + 0.35 * Math.sin(t * 0.009);
+          const r = Math.max(1, coreH / 55);
+          const gap = o.eyes[1] * coreH;
+          for (const ex of [sc - gap, sc + gap]) {
+            for (let yy = Math.floor(ey - r); yy <= Math.ceil(ey + r); yy++) for (let xx = Math.floor(ex - r); xx <= Math.ceil(ex + r); xx++) {
+              if (xx < 0 || xx >= W || yy < 0 || yy >= H || depth >= this.zbuf[xx]) continue;
+              const dd = Math.hypot(xx + 0.5 - ex, yy + 0.5 - ey) / (r + 0.5);
+              if (dd > 1) continue;
+              const a = (1 - dd) * pulse;
+              const i = (yy * W + xx) * 4;
+              px[i] = px[i] * (1 - a) + EYE[0] * a; px[i + 1] = px[i + 1] * (1 - a) + EYE[1] * a; px[i + 2] = px[i + 2] * (1 - a) + EYE[2] * a;
+            }
+          }
         }
       }
     }

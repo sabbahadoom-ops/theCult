@@ -257,6 +257,48 @@
       return cache['s:' + model];
     },
     has: id => !!MONSTERS[id],
+    // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
+    //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
+    //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
+    silhouette(id) {
+      const src = this.monster(id);
+      const key = 'sil:' + id, old = cache[key];
+      if (old && old.src === src) return old;
+      const SH = 72, R = 3;
+      const sh = SH, sw = Math.max(8, Math.round(src.w * SH / src.h));
+      const W = sw + R * 4, H = sh + R * 4;
+      let a = new Float32Array(W * H);
+      // 상자 평균으로 줄인다
+      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+        const x0 = Math.floor(x * src.w / sw), x1 = Math.max(x0 + 1, Math.floor((x + 1) * src.w / sw));
+        const y0 = Math.floor(y * src.h / sh), y1 = Math.max(y0 + 1, Math.floor((y + 1) * src.h / sh));
+        let sum = 0, n = 0;
+        for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { sum += src.data[(yy * src.w + xx) * 4 + 3]; n++; }
+        a[(y + R * 2) * W + x + R * 2] = sum / n / 255;
+      }
+      // 상자 흐림 두 번 (가우스 비슷하게)
+      const blur = (inp) => {
+        const tmp = new Float32Array(W * H), out = new Float32Array(W * H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0; for (let k = -R; k <= R; k++) { const xx = x + k; if (xx >= 0 && xx < W) s += inp[y * W + xx]; }
+          tmp[y * W + x] = s / (2 * R + 1);
+        }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0; for (let k = -R; k <= R; k++) { const yy = y + k; if (yy >= 0 && yy < H) s += tmp[yy * W + x]; }
+          out[y * W + x] = s / (2 * R + 1);
+        }
+        return out;
+      };
+      a = blur(blur(a));
+      // R: 가장자리 세기 (번진 테두리에서 가장 크다), A: 짙기
+      const data = new Uint8ClampedArray(W * H * 4);
+      for (let i = 0; i < W * H; i++) {
+        const v = Math.min(1, a[i] * 1.35);   // 가운데는 짙게, 가장자리만 번지게
+        const rim = Math.min(1, 4 * a[i] * (1 - a[i]) * 1.15);
+        data[i * 4] = rim * 255; data[i * 4 + 1] = 0; data[i * 4 + 2] = 0; data[i * 4 + 3] = v * 255;
+      }
+      return (cache[key] = { w: W, h: H, data, src, pad: R * 2, core: sh });
+    },
     // 시나리오의 그림을 읽어 임시 그림 대신 쓴다. 단일 파일 빌드는 HE_BUNDLE.images에 들어 있다.
     //   monsters.<id>.image          기본 정면 그림
     //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula).

@@ -279,6 +279,7 @@ class Game:
                         self.errors.append(f'{fid}: 방 {la}과 {lb}이 어긋나게 겹침')
         s = self.sc['start']; fl = self.floors[s['floor']]
         if fl.cell(s['x'], s['y']) == 'X': self.errors.append('시작 위치가 진입 불가 칸')
+        self.check_wanderers()
         arts = []
         for mid, m in self.sc.get('monsters', {}).items():
             if not isinstance(m, dict): continue
@@ -290,6 +291,45 @@ class Game:
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
+
+    def check_wanderers(self):
+        """떠도는 악마(floors.<id>.wanderers): 몬스터·표, 나타나는 칸, 범위, 순찰 지점 (src/wander.js)"""
+        mons, tables = self.sc.get('monsters', {}), self.sc.get('encounterTables', {})
+        for fid, fl in self.floors.items():
+            ids = set()
+            for w in fl.d.get('wanderers', []):
+                wid = w.get('id')
+                who = f'{fid} 떠도는 것 {wid}'
+                if not wid: self.errors.append(f'{fid} 떠도는 것에 id가 없음'); continue
+                if wid in ids: self.errors.append(f'{who}: id가 겹침')
+                ids.add(wid)
+                party = w.get('party')
+                if w.get('phantom'):
+                    if w.get('look') not in mons and not (party and party[0] in mons):
+                        self.errors.append(f'{who}: 환영의 모습(look) 몬스터가 없음')
+                elif party:
+                    for m in party:
+                        if m not in mons: self.errors.append(f'{who}: 몬스터 {m} 정의가 없음')
+                elif w.get('table'):
+                    if w['table'] not in tables: self.errors.append(f'{who}: 인카운트 표 {w["table"]}가 없음')
+                else:
+                    self.errors.append(f'{who}: party나 table이 없음')
+                area = w.get('area')
+                if area and (len(area) != 4 or area[0] > area[2] or area[1] > area[3]):
+                    self.errors.append(f'{who}: area {area}가 [x0, y0, x1, y1] 꼴이 아님'); area = None
+                cells = w.get('spawn') or ([w['at']] if 'at' in w else [])
+                if not cells: self.errors.append(f'{who}: spawn이나 at이 없음')
+                for kind, pts in (('나타나는 칸', cells), ('순찰 지점', w.get('patrol', []))):
+                    for x, y in pts:
+                        bad = None
+                        if not (0 <= x < fl.w and 0 <= y < fl.h) or fl.cell(x, y) == 'X': bad = '들어갈 수 없는 칸'
+                        elif fl.cell(x, y) in 'ABE': bad = '계단·엘리베이터 칸'
+                        elif area and not (area[0] <= x <= area[2] and area[1] <= y <= area[3]): bad = 'area 밖'
+                        else:
+                            L = fl.letter(x, y)
+                            obj = L and (fl.d['events'].get(L) or {}).get('object')
+                            if obj and obj.get('blocking'): bad = '막는 오브젝트가 있는 칸'
+                        if bad: self.errors.append(f'{who}: {kind} ({x},{y})가 {bad}')
 
     # ---------------------------------------------------------------- cross reference
     def xref(self):
@@ -336,6 +376,9 @@ class Game:
                 if 'requires' in door: walk_cond(door['requires'], f'{fid} 문{k}')
             for z in fl.d.get('zones', []):
                 if 'until' in z: walk_cond(z['until'], f'{fid} 구역({z["type"]})')
+            for w in fl.d.get('wanderers', []):
+                for k in ('until', 'when'):
+                    if k in w: walk_cond(w[k], f'{fid} 떠도는 것 {w.get("id")}')
         keys = sorted(set(sets) | set(reads), key=lambda k: (k[0], k[1]))
         out = ['| 종류 | 이름 | 얻는/켜는 곳 | 쓰는/확인하는 곳 |', '|---|---|---|---|']
         for k in keys:

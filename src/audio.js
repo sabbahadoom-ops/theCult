@@ -111,6 +111,7 @@
         case 'item': this.tone(t, 660, 0.12, 'triangle', 0.12); this.tone(t + 0.09, 990, 0.18, 'triangle', 0.1); break;
         case 'save': [523, 659, 784].forEach((f, i) => this.tone(t + i * 0.12, f, 0.9, 'sine', 0.08)); break;
         case 'switch': this.tone(t, 90, 0.3, 'sine', 0.3); this.noise(t, 0.12, 'lowpass', 500, 0.3); this.tone(t + 0.2, 120, 1.2, 'sawtooth', 0.03, 240); break;
+        case 'alert': this.tone(t, 196, 0.7, 'sawtooth', 0.045, 150); this.tone(t, 208, 0.7, 'sawtooth', 0.04, 156); this.noise(t, 0.4, 'bandpass', 500, 0.12, 4); break;   // 떠도는 것이 알아챘다
         case 'examine': this.noise(t, 0.03, 'highpass', 3000, 0.06); break;
         case 'battle':
           [110, 116.5, 155.6, 233].forEach(f => this.tone(t, f, 0.9, 'sawtooth', 0.07));

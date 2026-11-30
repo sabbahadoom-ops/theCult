@@ -6,9 +6,9 @@ const { loadWorld, MockUI, Bot } = require('./helpers');
 const world = loadWorld();
 const HE = globalThis.HE;
 
-async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' } = {}) {
+async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', encMode = 'random' } = {}) {
   const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('pt-' + seed) });
+  const game = new HE.Game(world, ui, { animate: false, encMode, saveStore: HE.makeSaveStore('pt-' + seed) });
   game.newGame(seed);
   const bot = new Bot(game, ui);
   const st = game.state;
@@ -101,6 +101,24 @@ test('혼자 탈출 (금고 없이)', async () => {
   const tail = ui.lines.slice(-3).join('\n');
   assert.match(tail, /혼자서 정문을 밀고 나간다/);
   assert.doesNotMatch(tail, /실험 기록 원본/);
+});
+
+test('실루엣 인카운트: 여러 시드에서 끝까지 살아남고, 실제로 부딪힌다', async () => {
+  const failures = [];
+  let hits = 0;
+  for (let seed = 300; seed < 330; seed++) {
+    try {
+      const { game, ui } = await playthrough(seed, { withSafe: seed % 2 === 0, encMode: 'symbol' });
+      if (ui.endings[0] !== 'escape') failures.push(seed);
+      hits += ui.lines.filter(l => /나타났다!/.test(l)).length;
+      // 랜덤 인카운트 표의 조합이 나왔다면 떠도는 것과 부딪힌 것뿐이다
+      assert.ok(Object.values(game.state.wanderers).flat().length > 0);
+    } catch (e) {
+      failures.push(`${seed}: ${e.message.split('\n')[0]}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+  assert.ok(hits > 30 * 4, `전투 ${hits}회`);
 });
 
 test('여러 시드에서 자동 전투로 끝까지 살아남는다 (밸런스 점검)', async () => {

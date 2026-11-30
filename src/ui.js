@@ -10,6 +10,8 @@
   const ENDINGS = { escape: '탈출' };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const now = () => performance.now();
+  // 설정의 '떠도는 적' 값: 'symbol' 또는 랜덤 인카운트 배율 문자열
+  const encValue = o => (o.encMode === 'symbol' && Number(o.encRate) > 0 ? 'symbol' : String(Number(o.encRate)));
 
   class UI {
     constructor(doc) {
@@ -594,11 +596,12 @@
           <label class="opt">화면 방식
             <select id="opt-wire"><option value="0" ${o.wire ? '' : 'selected'}>레이캐스팅</option><option value="1" ${o.wire ? 'selected' : ''}>와이어프레임</option></select></label>
           <h3>게임</h3>
-          <label class="opt">랜덤 인카운트
-            <select id="opt-enc" ${this.encOverride != null ? 'disabled' : ''}>${[[0, '끔 (고정 전투만)'], [0.5, '절반'], [1, '기본'], [2, '두 배']].map(([v, l]) => `<option value="${v}" ${Number(o.encRate) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="opt">떠도는 적
+            <select id="opt-enc" ${this.encOverride != null ? 'disabled' : ''}>${[['symbol', '실루엣 (시험)'], ['0.5', '랜덤 인카운트 절반'], ['1', '랜덤 인카운트 기본'], ['2', '랜덤 인카운트 두 배'], ['0', '끔 (고정 전투만)']].map(([v, l]) => `<option value="${v}" ${encValue(o) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <p class="muted">실루엣: 복도를 돌아다니는 흐릿한 형체에 닿으면 전투. 뒤를 잡으면 먼저 움직이고, 뒤를 잡히면 기습당한다. 눈이 붉게 빛나면 이쪽을 알아챈 것.</p>
           <label class="opt">전투 메시지
             <select id="opt-msg">${[['fast', '빠름'], ['normal', '보통'], ['slow', '느림'], ['manual', '누를 때까지']].map(([v, l]) => `<option value="${v}" ${o.msgSpeed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          ${this.encOverride != null ? `<p class="muted">지금은 주소의 enc=${this.encOverride} 값을 쓰고 있다 (배율 ${this.encOverride}배). 설정을 바꾸려면 주소에서 enc를 빼고 다시 열어 줘.</p>` : ''}
+          ${this.encOverride != null ? `<p class="muted">지금은 주소의 enc 값을 쓰고 있다 (${this.encModeOverride === 'symbol' ? '실루엣' : `랜덤 인카운트 배율 ${this.encOverride}배`}). 설정을 바꾸려면 주소에서 enc를 빼고 다시 열어 줘.</p>` : ''}
           <h3>소리</h3>
           <label class="opt"><input type="checkbox" id="opt-sound" ${o.sound ? 'checked' : ''}> 드론과 효과음</label>
           <h3>조작</h3>
@@ -634,7 +637,11 @@
       bind('opt-filter', e => this.setOption('filter', e.target.value));
       bind('opt-wire', e => this.setOption('wire', e.target.value === '1'));
       bind('opt-sound', e => this.setOption('sound', e.target.checked));
-      bind('opt-enc', e => this.setOption('encRate', Number(e.target.value)));
+      bind('opt-enc', e => {
+        const v = e.target.value;
+        this.setOption('encMode', v === 'symbol' ? 'symbol' : 'random');
+        this.setOption('encRate', v === 'symbol' ? 1 : Number(v));
+      });
       bind('opt-msg', e => this.setOption('msgSpeed', e.target.value));
       const load = body.querySelector('#m-load');
       if (load) load.addEventListener('click', () => { if (g.busy) return; this.closeMenu(); if (g.loadSaved()) this.toast('마지막 기록을 불러왔다.'); });
@@ -655,6 +662,7 @@
       if (k === 'wire') this.renderer.mode = v ? 'wire' : 'raycast';
       if (k === 'sound') this.audio.setEnabled(v);
       if (k === 'encRate' && this.encOverride == null) this.game.encounterRate = v;
+      if (k === 'encMode' && this.encOverride == null) this.game.encMode = v;
     }
 
     // ---------------------------------------------------------------- 키 처리 (소비했으면 true)

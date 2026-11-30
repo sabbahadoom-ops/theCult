@@ -40,6 +40,8 @@
       this.animate = opts.animate !== false;
       // 랜덤 인카운트 배율 (0 = 끔, 0.5, 1 = 시나리오 그대로, 2). 설정·주소(?enc=)로 바꾼다.
       this.encounterRate = opts.encounterRate != null ? opts.encounterRate : (opts.encounters === false ? 0 : 1);
+      // 인카운트 방식: 'random' = 걸을 때마다 확률로, 'symbol' = 돌아다니는 실루엣에 닿으면 (src/wander.js, 시험 중)
+      this.encMode = opts.encMode === 'symbol' ? 'symbol' : 'random';
       this.playtest = opts.playtest || null;  // 플레이 테스트 기록 (없어도 됨)
       this.saveStore = opts.saveStore || HE.makeSaveStore('he-save-v1');
       this.state = null;
@@ -53,6 +55,7 @@
       this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만)
       this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
       this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt, door } (화면 연출용)
+      this.wfx = {};          // 떠도는 실루엣의 움직임·사라짐 연출 (화면 연출용, 저장하지 않음)
     }
 
     // ---------------------------------------------------------------- 상태
@@ -68,6 +71,7 @@
       }
       st.statPoints = st.statPoints || 0;
       st.equip = st.equip || { melee: null, gun: null };
+      st.wanderers = st.wanderers || {};
       HE.syncAtk(st);
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
@@ -76,6 +80,7 @@
       this.scene = null;
       this.approach = null;
       this.doorFx = {};
+      this.wfx = {};
       this.snapCamera();
       this.onFloorChange(true);
       this.notify();
@@ -102,6 +107,7 @@
     onFloorChange(initial) {
       const st = this.state;
       this.pt('enterFloor', st.floor);
+      if (HE.Wander) HE.Wander.live(this);   // 처음 들어온 층이면 떠도는 것들이 이때 자리를 잡는다
       this.audio && this.audio.setFloor(st.floor, this.rules.isDark(st.floor, st.x, st.y));
       this.ui.onFloorChange && this.ui.onFloorChange(this, initial);
     }
@@ -275,6 +281,12 @@
         if (r.text) await this.say(r.text);
         return;
       }
+      // 떠도는 것이 있는 칸으로는 들어가지 못하고 그 자리에서 부딪힌다 (뒤를 잡았으면 선제)
+      const wd = HE.Wander && HE.Wander.at(this, r.nx, r.ny);
+      if (wd) {
+        await this.bump(d);
+        return this.wanderBattle(wd, wd.mode !== 'chase' && wd.dir === d ? 'player' : null);
+      }
       const fl = this.rules.floor;
       const door = r.edge !== '.' && r.edge !== 'D' ? this.rules.doorDef(fl, r.edge) : null;
       this.sfx(r.edge === '.' ? 'step' : door && door.type === 'oneway' ? 'shutter' : 'door');
@@ -300,7 +312,7 @@
       await this.arrive();
     }
 
-    // 걸어 들어온 칸: step 이벤트 → 데미지 바닥 → 랜덤 인카운트
+    // 걸어 들어온 칸: step 이벤트 → 데미지 바닥 → 떠도는 것들이 움직임 → 랜덤 인카운트
     async arrive() {
       const st = this.state;
       const here = `${st.floor}:${st.x},${st.y}`;
@@ -310,6 +322,11 @@
       if (`${st.floor}:${st.x},${st.y}` !== here || st.ended) return;
       const zones = this.rules.zonesAt(st.floor, st.x, st.y);
       for (const z of zones) if (z.type === 'damage') await this.floorDamage(z);
+      if (HE.Wander) {
+        const hit = await HE.Wander.tick(this);
+        if (hit) return this.wanderBattle(hit.w, hit.surprise);
+        if (this.encMode === 'symbol') return;
+      }
       if (st.encCooldown > 0) { st.encCooldown--; return; }
       if (hadStep || !this.encounterRate) return;
       for (const z of zones) {
@@ -494,9 +511,22 @@
       this.notify();
     }
 
-    async battle(enemies, boss) {
+    // 떠도는 것과 부딪혔다. surprise: 'player'(뒤를 잡음) | 'enemy'(뒤를 잡힘) | null
+    async wanderBattle(w, surprise) {
+      const st = this.state;
+      this.pt('wander', 'battle', st.floor, w.party, surprise);
+      const r = await this.battle(w.party, false, { surprise });
+      HE.Wander.after(this, w, r);
+      if (r === 'lose') throw new HE.GameOver();
+      return r;
+    }
+
+    // 렌더러용 연출: 움직이기 직전 자리(move) 또는 사라진 자리(vanish)를 기억한다
+    wanderFx(w, kind) { this.wfx[`${this.state.floor}:${w.id}`] = { kind, x: w.x, y: w.y, t0: now() }; }
+
+    async battle(enemies, boss, opts) {
       this.queued = null;
-      const b = new HE.Battle(this, enemies, boss);
+      const b = new HE.Battle(this, enemies, boss, opts);
       this.inBattle = b;
       this.audio && this.audio.setMood(boss ? 'boss' : 'battle');
       this.pt('battleStart', this.state.floor, enemies, boss, this.state.hp);
@@ -556,6 +586,7 @@
       HE.markVisited(st);
       this.scene = null;
       this.doorFx = {};
+      this.wfx = {};
       // 엘리베이터로 도착하면 앞의 문이 열린 채로 기다린다
       if (at === 'E' && this.animate) {
         const fl2 = this.world.floors[fid];

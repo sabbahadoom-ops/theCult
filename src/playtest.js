@@ -64,6 +64,15 @@
     battleStart(fid, enemyIds, boss, hp) {
       if (!this.s) return;
       this.battle = { floor: fid, enemies: enemyIds.slice(), boss: !!boss, turns: 0, result: null, hpStart: hp, hpEnd: null, commands: {} };
+      if (this.wanderHit !== undefined) { this.battle.wander = this.wanderHit || 'front'; this.wanderHit = undefined; }
+    }
+    // 떠도는 실루엣: alert(알아챔) · lost(놓침) · battle(부딪힘, surprise 'player' 선제 | 'enemy' 기습 | null)
+    wander(kind, fid, party, surprise) {
+      if (!this.s) return;
+      const w = this.s.wander = this.s.wander || { alert: 0, lost: 0, battle: 0, player: 0, enemy: 0 };
+      if (kind in w) w[kind]++;
+      if (kind === 'battle') { if (surprise) w[surprise]++; this.wanderHit = surprise || null; }
+      this.persist();
     }
     command(type) {
       if (!this.s) return;
@@ -120,6 +129,7 @@
         ['걸음 · 막힘', `${t.steps}걸음 · 벽/문에 막힘 ${t.bumps}회 (잠긴 문 ${t.lockedBumps})`],
         ['조사', `${t.examines}회 · 단서 ${s.clues.length}개`],
         ['전투', `${t.battles}회 · ${t.battleTurns}턴 · 도주 ${t.fled}`],
+        ['떠도는 것', s.wander ? `부딪힘 ${s.wander.battle} (선제 ${s.wander.player} · 기습 ${s.wander.enemy}) · 알아챔 ${s.wander.alert} · 따돌림 ${s.wander.lost}` : '-'],
         ['명령', Object.entries(s.commands).map(([k, v]) => `${CMD_KO[k] || k} ${v}`).join(' · ') || '-'],
         ['회복약', `전투 중 ${t.healsBattle} · 전투 밖 ${t.healsField}`],
         ['게임 오버 · 불러오기', `${t.deaths} · ${t.loads}`],
@@ -129,6 +139,6 @@
   }
 
   const RES_KO = { seal: '봉인' };
-  const CMD_KO = { attack: '공격', defend: '방어', observe: '관찰', item: '아이템', flee: '도주', ritual: '의례', seal: '봉인', bow: '인사' };
+  const CMD_KO = { attack: '공격', shoot: '사격', swap: '무기 교체', defend: '방어', observe: '관찰', item: '아이템', flee: '도주', ritual: '의례', seal: '봉인', bow: '인사', pacify: '향', code: '암호' };
   HE.Playtest = Playtest;
 })(typeof window !== 'undefined' ? window : globalThis);

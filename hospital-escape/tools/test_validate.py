@@ -112,6 +112,31 @@ class ValidatorTest(unittest.TestCase):
             self.assertTrue(any('어긋나게 겹침' in e and '로비' in e and '밖' in e for e in g.errors))
             self.assertFalse(any('접수처' in e or '창고' in e for e in g.errors), g.errors)
 
+    def test_wanderers_are_checked(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['monsters'] = {'m': {'name': 'M'}}
+            sc['floors']['T']['wanderers'] = [
+                {'id': 'ok', 'party': ['m'], 'spawn': [[0, 1], [2, 1]], 'area': [0, 1, 2, 1], 'patrol': [[0, 1], [2, 1]]},
+                {'id': 'ghost', 'phantom': True, 'look': 'm', 'at': [1, 1]},
+                {'id': 'bad', 'party': ['nope'], 'spawn': [[1, 0], [5, 5]]},
+                {'id': 'far', 'party': ['m'], 'at': [0, 0], 'area': [0, 1, 2, 1]},
+                {'id': 'bad', 'table': 'none', 'at': [2, 1]},
+            ]
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                'T 떠도는 것 bad: 몬스터 nope 정의가 없음',
+                'T 떠도는 것 bad: 나타나는 칸 (1,0)가 막는 오브젝트가 있는 칸',
+                'T 떠도는 것 bad: 나타나는 칸 (5,5)가 들어갈 수 없는 칸',
+                'T 떠도는 것 far: 나타나는 칸 (0,0)가 area 밖',
+                'T 떠도는 것 bad: id가 겹침',
+                'T 떠도는 것 bad: 인카운트 표 none가 없음',
+            ])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

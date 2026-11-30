@@ -861,3 +861,120 @@ test('문패: 문 너머가 다른 방이면 호수·이름, 엘리베이터·�
   assert.equal(at('3F', 3, 2, 'N').no, '302');
   assert.equal(at('3F', 3, 3, 'E'), null, '문이 아닌 곳은 없음');
 });
+
+// ---------------------------------------------------------------- 떠도는 실루엣 (심볼 인카운트, src/wander.js)
+function symbolGame(seed = 1, mode = 'symbol') {
+  const ui = new MockUI();
+  const game = new HE.Game(world, ui, { animate: false, encMode: mode, saveStore: HE.makeSaveStore('test-' + Math.random()) });
+  game.newGame(seed);
+  return { game, ui };
+}
+const W = () => HE.Wander;
+function place(game, id, x, y, dir = 'S', mode = 'idle') {
+  const w = W().live(game).find(v => v.id === id);
+  Object.assign(w, { x, y, dir, mode, t: 0, stun: 0, calm: 0 });
+  return w;
+}
+
+test('실루엣: 심볼 모드에서만 층에 들어올 때 나타나고, 환영은 어느 모드에서나 나온다', async () => {
+  const a = symbolGame(3), b = symbolGame(3);
+  await a.game.teleport('3F', 'A', 'E'); await b.game.teleport('3F', 'A', 'E');
+  assert.deepEqual(a.game.state.wanderers['3F'], b.game.state.wanderers['3F'], '같은 시드면 같은 자리');
+  assert.deepEqual(a.game.state.wanderers['3F'].map(w => w.id), ['kappa_pair', 'rokurokubi']);
+  const r = symbolGame(3, 'random');
+  assert.deepEqual(W().live(r.game).map(w => w.id), ['phantom_kappa'], '4F 환영');
+  await r.game.teleport('3F', 'A', 'E');
+  assert.deepEqual(W().live(r.game), [], '랜덤 모드에는 떠도는 것이 없다');
+  // 보기만 하는 쪽(렌더러)은 새로 나타나게 하지 않는다
+  const c = symbolGame(3);
+  c.game.state.floor = '2F';
+  assert.deepEqual(W().live(c.game, '2F', false), []);
+  assert.equal(c.game.state.wanderers['2F'], undefined);
+});
+
+test('실루엣: 알아채면 쫓아와 덮치고, 등 뒤에서 들어오면 기습이다', async () => {
+  const { game, ui } = symbolGame(5);
+  await game.teleport('3F', 'B', 'W');
+  W().live(game).find(w => w.id === 'rokurokubi').gone = true;
+  const st = game.state;
+  st.x = 9; st.y = 2; st.dir = 'N';                      // 남쪽(등 뒤)에 갓파
+  const w = place(game, 'kappa_pair', 9, 5, 'N');
+  await game.arrive();                                    // 거리 3: 아직 모른다
+  assert.equal(w.mode, 'idle');
+  w.x = 9; w.y = 4;
+  await game.arrive();                                    // 2걸음 안: 알아챈다
+  assert.equal(w.mode, 'chase');
+  assert.ok(ui.toasts.includes('철벅거리던 발소리가 이쪽으로 방향을 튼다.'));
+  for (let i = 0; i < 8 && !ui.battles.length; i++) await game.arrive();   // 가만히 있으면 (시간만 흐름)
+  assert.deepEqual(ui.battles, ['kappa+kappa']);
+  assert.ok(ui.lines.some(l => l.includes('등 뒤에서 덮쳐 왔다!')));
+});
+
+test('실루엣: 뒤를 잡고 부딪히면 선제 — 첫 차례에 상대가 움직이지 않는다', async () => {
+  const { game, ui } = symbolGame(5);
+  await game.teleport('3F', 'B', 'W');
+  W().live(game).find(w => w.id === 'rokurokubi').gone = true;
+  const st = game.state;
+  st.x = 9; st.y = 2; st.dir = 'S';
+  const w = place(game, 'kappa_pair', 9, 3, 'S');         // 같은 쪽을 보고 있다 = 등을 보이고 있다
+  const hp = st.hp;
+  let firstTurnHp = null;
+  ui.battleCommand = async b => { if (b.turn === 1) firstTurnHp = null; else if (firstTurnHp == null) firstTurnHp = st.hp; return HE.autoBattleCommand(b); };
+  await game.perform('fwd');
+  assert.equal(st.y, 2, '칸에 들어가지 않고 그 자리에서 부딪힌다');
+  assert.ok(ui.lines.some(l => l.includes('눈치채지 못했다')));
+  assert.equal(firstTurnHp, hp, '첫 차례 뒤에도 맞지 않았다');
+  assert.ok(w.gone || ui.lines.some(l => l.includes('도망쳤다')));
+});
+
+test('실루엣: 도망치면 악마는 흩어져 멀리서 다시 모이고 한동안 쫓지 않는다, 경비원은 물러난다', async () => {
+  const { game } = symbolGame(522);
+  await game.teleport('2F', 'B', 'W');
+  const st = game.state; st.x = 8; st.y = 2;
+  const o = place(game, 'onmoraki', 7, 2, 'E', 'chase');
+  W().after(game, o, 'flee');
+  assert.equal(o.mode, 'idle');
+  assert.ok(Math.abs(o.x - st.x) + Math.abs(o.y - st.y) >= 4, `${o.x},${o.y}`);
+  assert.equal(o.calm, 10);
+  const g = place(game, 'guard_patrol', 9, 3, 'N', 'chase');
+  st.x = 9; st.y = 2;
+  W().after(game, g, 'flee');
+  assert.equal(Math.abs(g.x - st.x) + Math.abs(g.y - st.y), 3, `두 칸 물러남 (${g.x},${g.y})`);
+  assert.equal(g.calm, 10);
+  W().after(game, g, 'win');
+  assert.ok(g.gone);
+  assert.ok(!W().live(game).includes(g));
+});
+
+test('실루엣: 4층 환영은 다가가면 문구를 남기고 사라지고, 발전기를 켜면 어둠 속 온모라키도 사라진다', async () => {
+  const { game, ui } = symbolGame(1);
+  const st = game.state;
+  st.x = 9; st.y = 8; st.dir = 'N';
+  game.state.doors['4F:1'] = true;
+  await game.perform('fwd');                                // (9,7) — 환영 (9,5)까지 2칸
+  assert.ok(ui.lines.includes('젖은 형체가 실험실 문 쪽으로 미끄러지듯 사라졌다. 물 비린내만 남았다.'));
+  assert.deepEqual(W().live(game), []);
+  assert.deepEqual(ui.battles, []);
+  await game.teleport('2F', 'B', 'W');
+  assert.ok(W().live(game).some(w => w.id === 'onmoraki_dark'));
+  game.rules.setFlag('power_on');
+  assert.ok(!W().live(game).some(w => w.id === 'onmoraki_dark'));
+});
+
+test('실루엣: 저장했다 불러오면 자리와 상태가 그대로, 심볼 모드에서는 랜덤 인카운트가 없다', async () => {
+  const { game } = symbolGame(9);
+  await game.teleport('3F', 'B', 'W');
+  const w = place(game, 'kappa_pair', 9, 9, 'W', 'chase');
+  w.calm = 4;
+  await game.save();
+  w.x = 9; w.y = 3;
+  assert.ok(game.loadSaved());
+  const back = W().live(game).find(v => v.id === 'kappa_pair');
+  assert.deepEqual([back.x, back.y, back.mode, back.calm], [9, 9, 'chase', 4]);
+  // 랜덤 인카운트 구역을 오래 걸어도 표에서 뽑힌 전투는 없다 (떠도는 것은 치워 둔다)
+  for (const v of W().live(game)) v.gone = true;
+  const ui = game.ui;
+  const st = game.state; st.x = 9; st.y = 2; st.dir = 'S';
+  for (let i = 0; i < 80; i++) await game.perform(i % 10 < 5 ? 'fwd' : 'back');
+  assert.deepEqual(ui.battles, []);
+});

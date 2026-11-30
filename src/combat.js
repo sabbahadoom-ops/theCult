@@ -70,8 +70,9 @@
   };
 
   class Battle {
-    constructor(game, enemyIds, boss) {
+    constructor(game, enemyIds, boss, opts = {}) {
       this.game = game;
+      this.surprise = opts.surprise || null;   // 떠도는 것과 부딪힌 방향: 'player' 선제 | 'enemy' 기습
       this.rules = game.rules;
       this.state = game.state;
       this.rng = game.rng;
@@ -207,8 +208,21 @@
       }
       const tipped = new Set();
       for (const e of this.enemies) if (!tipped.has(e.id)) { tipped.add(e.id); this.tip(e); }
-      // 먼저 덮치는 몬스터 (온모라키)
-      for (const e of this.alive()) {
+      // 등 뒤를 잡혔다: 상대가 한 번씩 먼저 움직인다 (먼저 덮치는 몬스터의 선공 대신)
+      if (this.surprise === 'enemy') {
+        await this.log('등 뒤에서 덮쳐 왔다!', 'bad');
+        for (const e of this.alive()) {
+          await this.enemyAct(e);
+          if (this.state.hp <= 0 && !(await this.tryRevive())) {
+            await this.log('당신은 쓰러졌다…', 'bad');
+            return this.finish('lose');
+          }
+        }
+      } else if (this.surprise === 'player') {
+        await this.log('상대는 아직 이쪽을 눈치채지 못했다. 먼저 움직인다.', 'good');
+      }
+      // 먼저 덮치는 몬스터 (온모라키). 뒤를 잡았거나 잡혔으면 없다
+      for (const e of this.surprise ? [] : this.alive()) {
         if (!e.beh || !e.beh.ambush) continue;
         await e.beh.ambush(this, e);
         if (this.state.hp <= 0 && !(await this.tryRevive())) {
@@ -227,6 +241,7 @@
           await this.victory();
           return this.finish('win');
         }
+        if (this.turn === 1 && this.surprise === 'player') continue;   // 선제: 첫 차례는 상대가 움직이지 않는다
         for (const e of this.alive()) {
           await this.enemyAct(e);
           if (this.state.hp <= 0 && !(await this.tryRevive())) {

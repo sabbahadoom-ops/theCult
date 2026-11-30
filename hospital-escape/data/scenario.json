@@ -206,6 +206,9 @@
           "spillText": "{name}도 엉겁결에 따라 고개를 숙인다. 접시의 물이 바닥으로 쏟아졌다!",
           "bowedText": "{name}가 쏟아진 물을 내려다보며 허둥댄다."
         }
+      },
+      "silhouette": {
+        "h": 0.5
       }
     },
     "rokurokubi": {
@@ -247,6 +250,9 @@
         "knowStates": {
           "flag": "know_rokurokubi"
         }
+      },
+      "silhouette": {
+        "h": 0.98
       }
     },
     "onmoraki": {
@@ -292,6 +298,10 @@
         "knowStates": {
           "flag": "know_onmoraki"
         }
+      },
+      "silhouette": {
+        "h": 0.55,
+        "lift": 0.3
       }
     },
     "guard": {
@@ -333,6 +343,9 @@
         "knowStates": {
           "flag": "know_guard_code"
         }
+      },
+      "silhouette": {
+        "h": 0.9
       }
     },
     "baphomet": {
@@ -431,6 +444,9 @@
             "text": "원을 비추던 빛이 꺼져 있다. 그것의 윤곽이 흐릿하게 떨린다."
           }
         ]
+      },
+      "silhouette": {
+        "h": 1.0
       }
     },
     "_note": "능력치는 진행 테스트용 임시값. 전투 사양이 정해지면 교체."
@@ -668,6 +684,20 @@
         }
       ],
       "zones": [],
+      "wanderers": [
+        {
+          "id": "phantom_kappa",
+          "phantom": true,
+          "look": "kappa",
+          "at": [
+            9,
+            5
+          ],
+          "dir": "W",
+          "vanishAt": 2,
+          "vanishText": "젖은 형체가 실험실 문 쪽으로 미끄러지듯 사라졌다. 물 비린내만 남았다."
+        }
+      ],
       "events": {
         "a": {
           "trigger": "examine",
@@ -1380,6 +1410,72 @@
           ],
           "table": "ward_east",
           "rate": 0.08
+        }
+      ],
+      "wanderers": [
+        {
+          "id": "kappa_pair",
+          "party": [
+            "kappa",
+            "kappa"
+          ],
+          "spawn": [
+            [
+              9,
+              6
+            ],
+            [
+              9,
+              7
+            ],
+            [
+              9,
+              3
+            ]
+          ],
+          "area": [
+            8,
+            0,
+            11,
+            11
+          ],
+          "pace": 0.5,
+          "chasePace": 0.75,
+          "sense": 2,
+          "noise": "젖은 발소리가 철벅거린다. 가까이 있다.",
+          "alert": "철벅거리던 발소리가 이쪽으로 방향을 튼다."
+        },
+        {
+          "id": "rokurokubi",
+          "party": [
+            "rokurokubi"
+          ],
+          "spawn": [
+            [
+              8,
+              9
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              7,
+              9
+            ]
+          ],
+          "area": [
+            5,
+            8,
+            11,
+            11
+          ],
+          "pace": 0.34,
+          "chasePace": 0.5,
+          "sense": 2,
+          "senseWalls": true,
+          "noise": "천장 쪽에서 무언가 길게 스치는 소리가 난다.",
+          "alert": "벽 너머로 목이 넘어와 이쪽을 내려다본다."
         }
       ],
       "events": {
@@ -2218,6 +2314,110 @@
           ],
           "table": "surgery",
           "rate": 0.05
+        }
+      ],
+      "wanderers": [
+        {
+          "id": "onmoraki_dark",
+          "party": [
+            "onmoraki",
+            "onmoraki"
+          ],
+          "spawn": [
+            [
+              2,
+              7
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              8
+            ]
+          ],
+          "area": [
+            0,
+            0,
+            5,
+            11
+          ],
+          "until": {
+            "flag": "power_on"
+          },
+          "pace": 0.75,
+          "chasePace": 0.85,
+          "sense": 2,
+          "noise": "어둠 속에서 젖은 날갯짓 소리가 맴돈다.",
+          "alert": "날갯짓 소리가 곧장 이쪽으로 다가온다!"
+        },
+        {
+          "id": "onmoraki",
+          "party": [
+            "onmoraki"
+          ],
+          "spawn": [
+            [
+              7,
+              2
+            ],
+            [
+              9,
+              7
+            ],
+            [
+              6,
+              9
+            ]
+          ],
+          "area": [
+            6,
+            0,
+            11,
+            11
+          ],
+          "pace": 0.6,
+          "chasePace": 0.9,
+          "sense": 2,
+          "noise": "머리 위에서 깃털 스치는 소리가 난다.",
+          "alert": "날갯짓 소리가 이쪽으로 꺾여 온다."
+        },
+        {
+          "id": "guard_patrol",
+          "party": [
+            "guard"
+          ],
+          "at": [
+            9,
+            2
+          ],
+          "dir": "W",
+          "patrol": [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              9
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              9,
+              2
+            ]
+          ],
+          "pace": 0.5,
+          "chasePace": 0.8,
+          "sense": 1,
+          "sight": 4,
+          "onFlee": "retreat",
+          "noise": "구둣발 소리가 일정한 간격으로 울린다.",
+          "alert": "손전등 불빛이 이쪽을 비춘다. \"거기 누구야!\""
         }
       ],
       "events": {
