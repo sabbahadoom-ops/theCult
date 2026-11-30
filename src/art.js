@@ -257,6 +257,23 @@
       return cache['s:' + model];
     },
     has: id => !!MONSTERS[id],
+    // 상자 오브젝트의 앞면 그림 (scenario faces.<model>.image). 없으면 null → 렌더러는 원래 무늬를 쓴다.
+    //   side: 그림 좌우 가장자리의 평균 색 (상자 옆면·윗면 색으로 쓴다)
+    face(model) {
+      const f = cache['f:' + model];
+      if (!f) return null;
+      if (!f.side) {
+        let r = 0, g = 0, b = 0, n = 0;
+        const band = Math.max(1, Math.round(f.w * 0.1));
+        for (let y = 0; y < f.h; y++) for (const x0 of [0, f.w - band]) for (let x = x0; x < x0 + band; x++) {
+          const i = (y * f.w + x) * 4;
+          if (f.data[i + 3] < 200) continue;
+          r += f.data[i]; g += f.data[i + 1]; b += f.data[i + 2]; n++;
+        }
+        f.side = n ? [r / n, g / n, b / n] : [128, 128, 128];
+      }
+      return f;
+    },
     // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
     //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
     //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
@@ -326,6 +343,7 @@
           });
         }
       }
+      for (const [model, fc] of Object.entries(sc.faces || {})) if (fc.image) add('f:' + model, fc.image, FACE_H);
       for (const [model, sp] of Object.entries(sc.sprites || {})) {
         if (!sp.image) continue;
         const proc = this.sprite(model);
@@ -338,7 +356,7 @@
   // 전투 화면에서 가장 크게 그리는 높이(보스 192px)에 맞춰 미리 부드럽게 줄여 둔다.
   // 렌더러는 이 픽셀을 가까운 점으로 뽑으므로, 원본(256px)을 그대로 쓰면 하프톤 무늬가 자글거린다.
   // 빌보드는 바로 앞 칸에서도 화면 높이 80px 남짓이라 더 작게 둔다.
-  const ART_H = 192, SPRITE_H = 128;
+  const ART_H = 192, SPRITE_H = 128, FACE_H = 192;
   function fromImage(url, maxH) {
     return new Promise((resolve, reject) => {
       const img = new root.Image();

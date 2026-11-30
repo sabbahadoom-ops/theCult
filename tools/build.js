@@ -22,6 +22,7 @@ for (const m of Object.values(sc.monsters || {})) {
   for (const v of Object.values(m.images || {})) artPaths.push(...[].concat(v));   // 배열이면 여러 장
 }
 for (const sp of Object.values(sc.sprites || {})) if (sp.image) artPaths.push(sp.image);
+for (const f of Object.values(sc.faces || {})) if (f.image) artPaths.push(f.image);   // 상자 앞면 그림
 const images = {};
 for (const p of artPaths) {
   if (images[p]) continue;

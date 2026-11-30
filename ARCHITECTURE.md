@@ -100,6 +100,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 종류째 해결 | 규칙을 풀면(증서·몸통 숨기기·공양·암호) 그 종류가 다시 나타나지 않는다. 해결 경험치. 도감에 "해결" 도장 | `Game.resolveSpecies`, `state.resolved` |
 | 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
+| 오브젝트 앞면 그림 | 상자 오브젝트 앞면에 정면도 텍스처 (`scenario faces`). 앞면 폭은 그림 비율대로, 옆면 색은 그림 가장자리 색 | `Renderer.drawBox`, `HE.Art.face` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |

@@ -508,6 +508,32 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음"
     }
   },
+  "faces": {
+    "cabinet": {
+      "image": "art/obj-cabinet.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "locker": {
+      "image": "art/obj-locker.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "vending_machine": {
+      "image": "art/obj-vending_machine.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "file_cabinet": {
+      "image": "art/obj-file_cabinet.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "safe": {
+      "image": "art/obj-safe.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "shelf": {
+      "image": "art/obj-shelf.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    }
+  },
   "encounterTables": {
     "ward_east": [
       [

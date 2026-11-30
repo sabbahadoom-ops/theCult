@@ -570,15 +570,24 @@
 
     // 오브젝트 상자: 모델 크기와 앞면 방향으로 상자를 만든다
     drawBox(o, cam, wire) {
-      const m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
+      let m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
       const facing = o.obj.facing || null;
+      // 앞면 그림(scenario faces)이 있으면 그 비율대로 앞면 폭을 정한다 (높이는 모델 그대로).
+      // 앞면이 정해지지 않은 오브젝트는 네 면이 다 앞면이라 바닥을 정사각형으로. 옆면 색은 그림 가장자리 색
+      const tex = !wire && HE.Art && HE.Art.face ? HE.Art.face(o.obj.model) : null;
+      let fw = m.w, fd = m.d;
+      if (tex) {
+        fw = Math.max(0.28, Math.min(0.92, m.h * tex.w / tex.h));
+        if (!facing) fd = fw;
+        m = tex.model || (tex.model = Object.assign({}, m, { side: tex.side, top: tex.side.map(c => Math.min(255, c * 1.12)) }));
+      }
       // 앞면이 정해진 오브젝트는 앞면이 넓은 쪽이 되게 돌린다
       const sideways = facing === 'E' || facing === 'W';
-      const mw = sideways ? m.d : m.w, md = sideways ? m.w : m.d;
+      const mw = sideways ? fd : fw, md = sideways ? fw : fd;
       this.drawAABB({
         x0: o.x + 0.5 - mw / 2, x1: o.x + 0.5 + mw / 2,
         y0: o.y + 0.5 - md / 2, y1: o.y + 0.5 + md / 2,
-        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark,
+        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark, tex,
       }, cam, wire);
     }
 
@@ -648,7 +657,8 @@
         const span = yBot1 - yTop1;
         for (let y = ya; y <= yb; y++) {
           const v = (y - yTop1) / span;
-          const c = front ? faceColor(m, u, v, openHere) : backColor(m, u, v);
+          // 앞면 그림은 바깥에서 볼 때 왼쪽→오른쪽이 되게 (북·동쪽 면은 u가 반대로 흐른다)
+          const c = front ? (b.tex ? texFace(b.tex, m, faceDir === 'N' || faceDir === 'E' ? 1 - u : u, v, openHere, u) : faceColor(m, u, v, openHere)) : backColor(m, u, v);
           if (!c) continue;
           const i = (y * W + sx) * 4;
           px[i] = c[0] * this.mulR * shade + fog[0] * f;
@@ -1089,6 +1099,16 @@
       default:
         return s;
     }
+  }
+
+  // 앞면 그림 (scenario faces): 투명한 곳(다리 사이 등)은 null — 뒤가 비친다.
+  // 열린 상태는 원래 모델의 구멍 모양(OUT)만 빌려 그 자리를 어둡게 한다
+  function texFace(tex, m, uu, v, open, u) {
+    if (open && faceColor(m, u, v, true) === OUT) return OUT;
+    const tx = Math.min(tex.w - 1, (uu * tex.w) | 0), ty = Math.min(tex.h - 1, (v * tex.h) | 0);
+    const i = (ty * tex.w + tx) * 4;
+    if (tex.data[i + 3] < 128) return null;
+    return [tex.data[i], tex.data[i + 1], tex.data[i + 2]];
   }
 
   // 앞면이 아닌 면: 무늬 없는 판 (뒷판 이음새만)
