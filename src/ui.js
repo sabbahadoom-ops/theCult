@@ -79,10 +79,11 @@
       this.el.text.className = 'dialog-text' + (kind ? ' ' + kind : '');
     }
 
-    say(text) {
+    // o.head: 말하는 사람 (동료 대사면 이름), o.voice: 동료 목소리 서체
+    say(text, o = {}) {
       return new Promise(res => {
-        this.showDialog(this.game && this.game.inBattle ? '전투' : '기록', this.game && this.game.inBattle);
-        this.setText(text);
+        this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
+        this.setText(text, o.voice ? 'voice' : null);
         this.el.choices.hidden = true;
         this.el.more.hidden = false;
         const shown = now();
@@ -472,6 +473,8 @@
            <dt>레벨</dt><dd>${st.lv}</dd>
            <dt>걸음</dt><dd>${st.steps}</dd>
            <dt>전투</dt><dd>${st.battles}회</dd>
+           <dt>쓰러뜨린 것</dt><dd>${game.rules.totalKills()}</dd>
+           <dt>규칙으로 해결</dt><dd>${esc(resolvedText(game) || '없음')}</dd>
            <dt>남은 HP</dt><dd>${st.hp}/${st.maxHp}</dd>
            <dt>가지고 나온 것</dt><dd>${esc(kept.join(', ') || '없음')}</dd>
          </dl>${this.playtestHtml(false)}`,
@@ -572,7 +575,11 @@
         const open = unread > 0 || this.openTopics.has(t);
         const d = defs.find(x => x.id === t);
         const thumb = d && d.monster ? this.thumb(d.monster, R.metMonster(d.monster)) : '<span class="th none">?</span>';
-        h += `<details class="dossier" data-topic="${esc(t)}"${open ? ' open' : ''}><summary>${thumb}<span class="dn">${esc(topicName(t))}</span><span class="dc">단서 ${gr.items.length}${unread ? ` · <b>새 단서 ${unread}</b>` : ''}</span></summary>`
+        const mon = d && d.monster;
+        const res = mon && st.resolved && st.resolved[mon];
+        const killed = mon && st.kills ? st.kills[mon] || 0 : 0;
+        const stamp = res ? `<span class="stamp">해결 · ${esc(res === true ? '규칙' : res)}</span>` : killed ? `<span class="stamp kill">쓰러뜨림 ${killed}</span>` : '';
+        h += `<details class="dossier" data-topic="${esc(t)}"${open ? ' open' : ''}><summary>${thumb}<span class="dn">${esc(topicName(t))}${stamp}</span><span class="dc">단서 ${gr.items.length}${unread ? ` · <b>새 단서 ${unread}</b>` : ''}</span></summary>`
           + `<ul class="journal">${gr.items.map(j => entry(j)).join('')}</ul></details>`;
         if (open) { this.openTopics.add(t); for (const j of gr.items) j.unread = false; }
       }
@@ -676,7 +683,8 @@
           <dt>경험치</dt><dd>${st.exp}${next != null ? ` (다음 레벨까지 ${next - st.exp})` : ''}</dd>
           <dt>위치</dt><dd>${esc(fl.id)} ${esc(fl.def.title)} · (${st.x}, ${st.y}) ${HE.DIR_KO[st.dir]}쪽</dd>
           <dt>걸음</dt><dd>${st.steps}</dd>
-          <dt>전투</dt><dd>${st.battles}회</dd>
+          <dt>전투</dt><dd>${st.battles}회 · 쓰러뜨린 것 ${g.rules.totalKills()}</dd>
+          <dt>해결</dt><dd>${esc(resolvedText(g) || '아직 없다')}</dd>
         </dl>
         <h3>능력치${st.statPoints ? ` <small>(남은 점수 ${st.statPoints} — 다음 전투가 끝나면 고른다)</small>` : ''}</h3>
         <dl class="stats">${HE.STATS.map(s => `<dt>${s.name} <b>${st.stats ? st.stats[s.id] : 1}</b></dt><dd>${esc(HE.statEffect(st, s.id))}</dd>`).join('')}</dl>
@@ -694,6 +702,8 @@
           <label class="opt">떠도는 적
             <select id="opt-enc" ${this.encOverride != null ? 'disabled' : ''}>${[['symbol', '실루엣 (시험)'], ['0.5', '랜덤 인카운트 절반'], ['1', '랜덤 인카운트 기본'], ['2', '랜덤 인카운트 두 배'], ['0', '끔 (고정 전투만)']].map(([v, l]) => `<option value="${v}" ${encValue(o) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <p class="muted">실루엣: 복도를 돌아다니는 흐릿한 형체에 닿으면 전투. 뒤를 잡으면 먼저 움직이고, 뒤를 잡히면 기습당한다. 눈이 붉게 빛나면 이쪽을 알아챈 것.</p>
+          <label class="opt"><input type="checkbox" id="opt-hints" ${o.hints ? 'checked' : ''}> 공략 힌트 (전투 중 정답 팝업)</label>
+          <p class="muted">끄면 단서와 관찰만으로 규칙을 알아내야 한다. 막혔을 때만 켜기를 권한다.</p>
           <label class="opt">전투 메시지
             <select id="opt-msg">${[['fast', '빠름'], ['normal', '보통'], ['slow', '느림'], ['manual', '누를 때까지']].map(([v, l]) => `<option value="${v}" ${o.msgSpeed === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           ${this.encOverride != null ? `<p class="muted">지금은 주소의 enc 값을 쓰고 있다 (${this.encModeOverride === 'symbol' ? '실루엣' : `랜덤 인카운트 배율 ${this.encOverride}배`}). 설정을 바꾸려면 주소에서 enc를 빼고 다시 열어 줘.</p>` : ''}
@@ -753,6 +763,7 @@
         this.setOption('encRate', v === 'symbol' ? 1 : Number(v));
       });
       bind('opt-msg', e => this.setOption('msgSpeed', e.target.value));
+      bind('opt-hints', e => this.setOption('hints', e.target.checked));
       const load = body.querySelector('#m-load');
       if (load) load.addEventListener('click', () => { if (g.busy) return; this.closeMenu(); if (g.loadSaved()) this.toast('마지막 기록을 불러왔다.'); });
       const ttl = body.querySelector('#m-title');
@@ -773,6 +784,7 @@
       if (k === 'sound') this.audio.setEnabled(v);
       if (k === 'encRate' && this.encOverride == null) this.game.encounterRate = v;
       if (k === 'encMode' && this.encOverride == null) this.game.encMode = v;
+      if (k === 'hints') { this.game.hints = v; this.game.pt('hintsToggled', v); }
     }
 
     // ---------------------------------------------------------------- 키 처리 (소비했으면 true)
@@ -792,6 +804,12 @@
       }
       return false;
     }
+  }
+
+  // 종류째 해결한 몬스터 목록 ("갓파(증서), 온모라키(공양)")
+  function resolvedText(g) {
+    const r = g.state.resolved || {}, mons = g.world.sc.monsters;
+    return Object.keys(r).map(id => `${(mons[id] || {}).name || id}(${r[id] === true ? '규칙' : r[id]})`).join(', ');
   }
 
   // 메뉴 안의 작은 탭 (소지품: 장비/소모품/중요한 것, 단서: 악마별/시간순). n은 옆에 작게 붙는 개수

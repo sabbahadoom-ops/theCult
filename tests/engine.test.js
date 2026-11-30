@@ -90,7 +90,7 @@ test('일방통행 셔터는 지정 방향으로만 지나간다', () => {
   assert.equal(e.text, '셔터가 내려와 있다. 이쪽에서는 들어 올릴 수 없다.');
 });
 
-test('전원 문·정전 구역·인카운트 구역은 power_on 플래그를 따른다', () => {
+test('전원 문(+공양)·정전 구역·인카운트 구역은 power_on 플래그를 따른다', () => {
   const { game } = newGame();
   const R = game.rules;
   const st = game.state;
@@ -99,6 +99,10 @@ test('전원 문·정전 구역·인카운트 구역은 power_on 플래그를 �
   assert.ok(R.isDark('2F', 2, 7));
   assert.equal(R.zonesAt('2F', 2, 7).filter(z => z.type === 'encounter').length, 2);
   R.setFlag('power_on');
+  const locked = R.checkMove('W');
+  assert.equal(locked.ok, false, '전원이 들어와도 공양 전에는 안 열린다');
+  assert.match(locked.text, /새 그림자/);
+  R.setFlag('onmoraki_mourned');
   assert.ok(R.checkMove('W').ok);
   assert.equal(R.isDark('2F', 2, 7), false);
   assert.equal(R.zonesAt('2F', 2, 7).filter(z => z.type === 'encounter').length, 1);
@@ -647,9 +651,15 @@ test('관찰로 알게 된 고유 규칙은 다음 전투에서도 처음부터 
   assert.equal(saved.known.kappa, true);
 });
 
-test('단서가 있으면 전투 시작·상태 변화 때 공략 팝업, 없으면 띄우지 않는다', async () => {
+test('공략 힌트를 켜면: 단서가 있으면 전투 시작·상태 변화 때 공략 팝업, 없으면 띄우지 않는다 (기본은 끔)', async () => {
+  const g0 = newGame(3);
+  g0.game.state.maxHp = g0.game.state.hp = 999;
+  g0.game.rules.setFlag('know_solve_coagula');
+  await bossBattle(g0.game, [() => ({ type: 'defend' })]).catch(() => {});
+  assert.equal((g0.ui.tips || []).length, 0, '기본은 팝업 없음');
   // 바포메트: 실험실 메모(know_solve_coagula)가 있으면 SOLVE 팁 → 3턴 뒤 COAGULA 팁
   const { game, ui } = newGame(3);
+  game.hints = true;
   game.state.maxHp = game.state.hp = 999;
   game.rules.setFlag('know_solve_coagula');
   const d = () => ({ type: 'defend' });
@@ -658,11 +668,13 @@ test('단서가 있으면 전투 시작·상태 변화 때 공략 팝업, 없으
   assert.ok(ui.tips.some(t => /^COAGULA: .*방어하거나/.test(t)), '의례를 모르면 방어 쪽 문구');
   // 단서도 관찰도 없으면 팝업 없음
   const g2 = newGame(3);
+  g2.game.hints = true;
   g2.game.state.maxHp = g2.game.state.hp = 999;
   await bossBattle(g2.game, [d, d, d, d]).catch(() => {});
   assert.equal((g2.ui.tips || []).length, 0);
   // 갓파: 단서가 있으면 처음에 인사 팁, 인사 뒤 마름 팁
   const g3 = newGame(13);
+  g3.game.hints = true;
   g3.game.rules.setFlag('know_kappa_plate');
   const atk = () => ({ type: 'attack', target: 0 });
   await kappaBattle(g3.game, [() => ({ type: 'bow' }), atk, atk, atk, atk, atk, atk, atk]);
@@ -739,7 +751,10 @@ test('경비원: 손전등을 비춘 다음 차례는 공격이 빗나가기 쉽
   const r = await g2.battle(['guard'], false);
   assert.ok(cmds0.includes('code'));
   assert.equal(r, 'win');
-  assert.equal(g2.state.exp - exp0, 5);
+  assert.equal(g2.state.exp - exp0, 5 + 15, '암호 경험치(절반) + 경비원 종류째 해결');
+  assert.ok(g2.rules.isResolved('guard'), '암호가 통하면 경비원 전부가 같은 편으로 본다');
+  assert.equal(await g2.battle(['guard'], false), 'win', '해결한 종류는 다시 싸우지 않는다');
+  assert.equal(g2.state.battles, 1);
 });
 
 test('단서 위치: 3F 격리병실 기록지·2F 사물함 선향·2F 메모 암호', async () => {
@@ -1012,4 +1027,132 @@ test('실루엣: 저장했다 불러오면 자리와 상태가 그대로, 심볼
   const st = game.state; st.x = 9; st.y = 2; st.dir = 'S';
   for (let i = 0; i < 80; i++) await game.perform(i % 10 < 5 ? 'fwd' : 'back');
   assert.deepEqual(ui.battles, []);
+});
+
+// ---------------------------------------------------------------- 종류째 해결 · 살생 · 레벨 비례 · 동료
+test('적은 플레이어 레벨에 비례해 강해진다', () => {
+  const { game } = newGame();
+  const b1 = new HE.Battle(game, ['kappa'], false);
+  game.state.lv = 3;
+  const b3 = new HE.Battle(game, ['kappa'], false);
+  const base = world.sc.monsters.kappa;
+  assert.equal(b1.enemies[0].maxHp, base.hp);
+  assert.equal(b3.enemies[0].maxHp, Math.round(base.hp * 1.3));
+  assert.equal(b3.enemies[0].def.atk, Math.round(base.atk * 1.24));
+  assert.equal(world.sc.monsters.kappa.hp, base.hp, '시나리오 정의는 그대로');
+});
+
+test('살생: 쓰러뜨린 것만 세고, 피의 원(보스)과 엔딩 문장에 반영된다', async () => {
+  const { game, ui } = newGame(4);
+  const R = game.rules;
+  game.state.hp = game.state.maxHp = 999; game.state.atk = 99;
+  game.ui.battleCommand = async () => ({ type: 'attack', target: 0 });
+  await game.battle(['onmoraki'], false);
+  assert.equal(R.totalKills(), game.state.kills.onmoraki || 0);
+  game.state.kills = { kappa: 3, onmoraki: 4 };
+  const boss = new HE.Battle(game, ['baphomet'], true);
+  assert.equal(boss.enemies[0].maxHp, world.sc.monsters.baphomet.hp + 28, '7마리 × 4');
+  assert.ok(boss.introLines.some(t => t.includes('쓰러뜨린 것 7')));
+  // 향으로 물리친 것은 살생이 아니다
+  const g2 = newGame(5);
+  g2.game.rules.give('incense', 1);
+  g2.game.ui.battleCommand = async () => ({ type: 'pacify' });
+  await g2.game.battle(['onmoraki'], false);
+  assert.equal(g2.game.rules.totalKills(), 0);
+  // 엔딩: 살생 0
+  const g3 = newGame(6);
+  g3.game.rules.setFlag('boss_defeated');
+  await g3.game.runEvent('1F', 's').catch(e => { if (!(e instanceof HE.ScriptAbort)) throw e; });
+  assert.ok(g3.ui.lines.some(l => l.includes('아무것도 죽이지 않았다')));
+  const g4 = newGame(6);
+  g4.game.rules.setFlag('boss_defeated'); g4.game.state.kills = { kappa: 6 };
+  await g4.game.runEvent('1F', 's').catch(e => { if (!(e instanceof HE.ScriptAbort)) throw e; });
+  assert.ok(g4.ui.lines.some(l => l.includes('원은 그 피를 다 받아 마셨다')));
+});
+
+test('갓파 증서: 관리 수칙 3번을 읽었으면 접시를 말린 뒤 증서를 받아 종류째 해결 (3층 둘도 사라진다)', async () => {
+  const { game, ui } = newGame(7);
+  const R = game.rules;
+  game.encMode = 'symbol';
+  await game.runEvent('4F', 'd');
+  assert.ok(R.hasFlag('know_kappa_pledge'));
+  const seen = [];
+  game.ui.battleCommand = async b => { seen.push(b.commands().map(c => c.type)); return HE.autoBattleCommand(b); };
+  const exp0 = game.state.exp;
+  assert.equal(await game.battle(['kappa'], false), 'win');
+  assert.ok(seen.some(c => c.includes('pledge')) && !seen[0].includes('pledge'), '마른 뒤에만');
+  assert.equal(R.isResolved('kappa'), true);
+  assert.equal(game.state.resolved.kappa, '증서');
+  assert.equal(R.totalKills(), 0);
+  assert.equal(game.state.exp - exp0, world.sc.monsters.kappa.resolveExp);
+  await game.teleport('3F', 'B', 'W');
+  assert.ok(!HE.Wander.live(game).some(w => w.id === 'kappa_pair'), '3층 갓파 둘도 나타나지 않는다');
+  assert.equal(await game.battle(['kappa', 'kappa'], false), 'win');
+  assert.ok(ui.toasts.some(t => t.includes('해결 (증서)')));
+});
+
+test('로쿠로쿠비: 기록지를 읽었으면 목이 나간 사이 몸통을 숨겨 종류째 해결, 3층 고정 전투도 건너뛴다', async () => {
+  const { game, ui } = newGame(8);
+  const R = game.rules;
+  game.state.hp = game.state.maxHp = 999;
+  await game.runEvent('3F', 'l');
+  assert.ok(R.hasFlag('know_rokurokubi_body'));
+  const seen = [];
+  game.ui.battleCommand = async b => { seen.push(b.commands().map(c => c.type)); return b.commands().some(c => c.type === 'hide') ? { type: 'hide' } : { type: 'defend' }; };
+  assert.equal(await game.battle(['rokurokubi'], false), 'win');
+  assert.ok(seen.some(c => c.includes('hide')));
+  assert.ok(R.isResolved('rokurokubi'));
+  ui.lines.length = 0;
+  await game.runEvent('3F', 'o');
+  assert.ok(ui.lines.some(l => l.includes('침대는 비어 있다')));
+  assert.equal(game.state.battles, 1);
+});
+
+test('온모라키 공양: 쪽지를 읽었으면 회복실에서 향을 올려 종류째 해결, 수술실 문이 열린다', async () => {
+  const { game, ui } = newGame(9);
+  const R = game.rules;
+  await game.runEvent('2F', 'o');
+  assert.ok(!ui.lines.some(l => l.startsWith('? 향을 올린다')), '쪽지를 모르면 선택지가 없다');
+  R.setFlag('know_onmoraki');
+  ui.want.push('향을 올린다');
+  const exp0 = game.state.exp;
+  await game.runEvent('2F', 'o');
+  assert.ok(R.isResolved('onmoraki'));
+  assert.ok(R.hasFlag('onmoraki_mourned'));
+  assert.equal(game.state.exp - exp0, world.sc.monsters.onmoraki.resolveExp);
+  R.setFlag('power_on');
+  game.state.floor = '2F'; game.state.x = 3; game.state.y = 7;
+  assert.ok(R.checkMove('W').ok);
+});
+
+test('간호사 동행: 조사·층·전투에 한마디씩 (한 번만), 전투 뒤 확률로 회복, 같이 안 오면 조용', async () => {
+  const { game, ui } = newGame(10);
+  const R = game.rules;
+  const st = game.state;
+  // 같이 안 오면 아무 말 없다
+  await game.companionSay('event:3F:g');
+  assert.equal(ui.lines.length, 0);
+  R.setFlag('nurse_joined');
+  await game.companionSay('event:3F:g');
+  await game.companionSay('event:3F:g');
+  assert.equal(ui.lines.filter(l => l.includes('동쪽 병동 문 두 개')).length, 1, '한 번만');
+  // 조건부 줄: 조건이 안 맞으면 말하지 않고, 나중에 맞으면 그때 한다
+  await game.companionSay('event:2F:l');
+  assert.ok(!ui.lines.some(l => l.includes('불이 들어왔어요')));
+  R.setFlag('power_on');
+  await game.companionSay('event:2F:l');
+  assert.ok(ui.lines.some(l => l.includes('불이 들어왔어요')));
+  // 전투: 처음 보는 종류에 한마디 (전투 기록), 끝나면 확률 회복
+  st.hp = 10;
+  let healed = 0;
+  for (let i = 0; i < 12; i++) {
+    st.hp = 10;
+    game.ui.battleCommand = async b => { b.enemies.forEach(e => { e.hp = 0; }); return { type: 'defend' }; };
+    await game.battle(['guard'], false);
+    if (st.hp > 10) healed++;
+  }
+  assert.ok(ui.lines.some(l => l.includes('[전투] 간호사: "재단 경비원이에요')));
+  assert.equal(ui.lines.filter(l => l.includes('재단 경비원이에요')).length, 1);
+  assert.ok(healed > 0 && healed < 12, `12번 중 ${healed}번 회복`);
+  assert.ok(ui.toasts.some(t => t.startsWith('간호사: ') && /HP \+\d+/.test(t)));
 });

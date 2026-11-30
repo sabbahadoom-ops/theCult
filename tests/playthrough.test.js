@@ -46,6 +46,8 @@ async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', 
   assert.ok(game.rules.hasItem('incense'));
   await bot.examineAt(0, 3, '올린다');               // 발전기
   assert.ok(game.rules.hasFlag('power_on'));
+  await bot.examineAt(11, 9, '향을 올린다');          // 회복실 공양 → 온모라키 해결, 수술실 문
+  assert.ok(game.rules.isResolved('onmoraki'));
   assert.equal(game.rules.isDark('2F', 0, 3), false);
   await bot.examineAt(5, 8);                        // 카드키 Lv2
   await bot.examineAt(6, 6);                        // 비밀번호
@@ -118,7 +120,7 @@ test('실루엣 인카운트: 여러 시드에서 끝까지 살아남고, 실제
     }
   }
   assert.deepEqual(failures, []);
-  assert.ok(hits > 30 * 4, `전투 ${hits}회`);
+  assert.ok(hits > 30 * 2, `전투 ${hits}회`);   // 갓파는 첫 전투에서 증서로, 온모라키는 공양으로 해결되므로 줄었다
 });
 
 test('여러 시드에서 자동 전투로 끝까지 살아남는다 (밸런스 점검)', async () => {

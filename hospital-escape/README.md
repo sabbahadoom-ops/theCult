@@ -48,7 +48,7 @@ hospital-escape/
 
 1. **4F** 격리실 침대에서 머리핀 → 잠긴 문을 따고 나감 → 동쪽·남쪽 복도는 방화 셔터로 막힘 → 실험실을 가로지르며 첫 전투 → 서쪽 계단 A로 3F
 2. **3F** 동쪽 병동은 카드키 Lv1로 잠겨 있음 → 린넨실의 간호사에게 간호사실 열쇠를 받음 → 간호사실 사물함에서 카드키 Lv1, 단말기에서 세이브 → 동쪽 병동을 지나 계단 B로 2F
-3. **2F** 서쪽 절반이 정전 → 일방통행 셔터(북쪽 복도) 또는 약품 누출 바닥(남쪽 복도)으로 서쪽 진입 → 전원실 레버로 전원 복구 (조명 변화, 수술실 자동문, 엘리베이터 가동) → 수술실에서 카드키 Lv2와 금고 비밀번호 → 엘리베이터로 1F
+3. **2F** 서쪽 절반이 정전 → 일방통행 셔터(북쪽 복도) 또는 약품 누출 바닥(남쪽 복도)으로 서쪽 진입 → 수간호사 사물함에서 선향과 쪽지 → 전원실 레버로 전원 복구 (조명 변화, 엘리베이터 가동) → **회복실 침대에서 공양** (쪽지를 읽어야 선택지가 나온다. 온모라키를 종류째 해결하고, 수술실 문을 긁던 넋이 물러나 자동문이 열린다) → 수술실에서 카드키 Lv2와 금고 비밀번호 → 엘리베이터로 1F
 4. **1F** 정문 셔터는 경비실에서만 열림 → 경비실 제어반으로 셔터 개방 (계단 B 지름길도 같이 열림) → 공중전화에서 세이브 → 정문 현관에서 보스전 → 탈출
 5. **선택**: 카드키 Lv2를 얻은 뒤 엘리베이터로 4F에 돌아가 금고(0413)를 연다. 되돌아가기 동선 테스트용
 6. **서브퀘스트 (선택, 악마의 약점 무기)**: 아래 "무기와 약점". 안 해도 끝까지 갈 수 있지만, 약점을 못 찌르는 악마는 도망쳐야 한다.
@@ -61,6 +61,7 @@ hospital-escape/
    2. 4F c → 플래그 know_solve_coagula
    3. 4F d → 아이템 bandage
    3. 4F d → 플래그 know_kappa_plate
+   3. 4F d → 플래그 know_kappa_pledge
    4. 4F g → 아이템 painkiller
    5. 4F j → 아이템 iv_pole
    6. 3F k → 플래그 saw_drawing
@@ -73,6 +74,7 @@ hospital-escape/
   10. 3F g → 아이템 card_lv1
   11. 3F i → 아이템 head_nurse_key
   12. 3F l → 플래그 know_rokurokubi
+  12. 3F l → 플래그 know_rokurokubi_body
   13. 2F j → 아이템 incense
   13. 2F j → 플래그 know_onmoraki
   14. 2F k → 플래그 know_guard_code
@@ -80,16 +82,18 @@ hospital-escape/
   16. 2F l → 아이템 nailgun
   16. 2F l → 아이템 nails
   16. 2F l → 플래그 power_on
-  17. 2F m → 아이템 card_lv2
-  18. 2F n → 플래그 code_known
-  18. 2F n → 플래그 know_ritual
-  19. 1F d → 아이템 adrenaline
-  20. 1F e → 플래그 lobby_circle_off
-  20. 1F e → 플래그 lobby_shutter_open
-  20. 1F e → 플래그 shutter_1f_open
-  21. 1F r → 플래그 boss_defeated
+  17. 2F o → 플래그 onmoraki_mourned
+  17. 2F o → 플래그 resolved:onmoraki
+  18. 2F m → 아이템 card_lv2
+  19. 2F n → 플래그 code_known
+  19. 2F n → 플래그 know_ritual
+  20. 1F d → 아이템 adrenaline
+  21. 1F e → 플래그 lobby_circle_off
+  21. 1F e → 플래그 lobby_shutter_open
+  21. 1F e → 플래그 shutter_1f_open
+  22. 1F r → 플래그 boss_defeated
   도달 가능한 칸: 4F 107/121, 3F 111/121, 2F 107/115, 1F 102/111
-  탐색한 상태 23가지
+  탐색한 상태 45가지
 ```
 
 ### 층마다 새로 시험하는 것
@@ -274,7 +278,7 @@ hospital-escape/
 | 문 | 위치 | 종류 | 조건 |
 |---|---|---|---|
 | `1` | (7,2)–(8,2) | 일방통행 | 서쪽으로만 |
-| `2` | (2,7)–(3,7), (8,7)–(9,7) | 전원 문 | 플래그 `power_on` |
+| `2` | (2,7)–(3,7), (8,7)–(9,7) | 전원 문 | 플래그 `power_on`과 `onmoraki_mourned` (전원만 들어오면 "새 그림자가 문을 긁는다") |
 
 구역:
 - 정전(다크존): 칸 0~5 × 0~11 (해제 조건: 플래그 `power_on`)
@@ -584,6 +588,7 @@ hospital-escape/
 
 ### 조건
 `{"item": id}` `{"flag": name}` `{"self": name}` `{"not": 조건}` `{"all": [...]}` `{"any": [...]}`
+`{"resolved": 몬스터}` 그 종류를 해결했나 · `{"kills": {"gte": n, "lte": n}}` 쓰러뜨린 수 (엔딩 문장 분기용, validate.py는 0으로 본다) · `{"door": "층:문번호"}` 그 잠긴 문을 열었나 (`items.doneWhen`에만)
 
 ### 명령
 | 명령 | 뜻 |
@@ -595,7 +600,8 @@ hospital-escape/
 | `{"setFlag": name}` | 플래그 켜기 (전체 또는 맵별, `flags`의 `scope` 참고) |
 | `{"setSelf": name}` | 이 이벤트의 자기 상태 켜기 |
 | `{"setObjectState": "open" \| "hidden"}` | 이 이벤트 오브젝트의 상태 |
-| `{"battle": {"enemies": [...], "boss": bool}}` | 전투. 지면 게임 오버 |
+| `{"battle": {"enemies": [...], "boss": bool}}` | 전투. 지면 게임 오버. 종류째 해결한 몬스터는 빠지고, 다 빠지면 전투 없이 넘어간다 |
+| `{"resolve": {"monster": id, "how": "공양"}}` | 그 몬스터 종류를 해결 (전투 밖). 다시 나타나지 않고 `monsters.<id>.resolveExp` 경험치 |
 | `{"heal": "all"}` | 전체 회복 |
 | `{"save": true}` | 세이브 화면 |
 | `{"teleport": {"floor": "3F", "at": "A", "dir": "E"}}` | 다른 층의 해당 글자 칸으로, 지정 방향을 보고 도착 |
@@ -618,6 +624,41 @@ hospital-escape/
 - `dark`: 범위 안에서 바이옴의 `darkZone` 조명 사용. `until` 조건이 맞으면 해제
 - `damage`: 밟을 때마다 `amount` 피해. `firstTimeVar` 맵 변수로 첫 문구만 한 번 출력
 - `encounter`: 한 걸음마다 `rate` 확률로 `table`에서 골라 전투. `until`이 있으면 조건이 맞을 때 해제
+
+### 종류째 해결 · 살생 · 레벨 비례 · 동료
+
+악마를 죽여서 없앨 수도 있지만, 규칙을 풀면 그 **종류가 통째로** 사라진다. 죽인 수는 따로 세어 보스와 엔딩에 남는다.
+
+| 악마 | 해결 (방법 이름) | 필요한 것 | 근거 |
+|---|---|---|---|
+| 갓파 | 인사로 접시를 말린 뒤 **증서를 받는다** (`증서`) | 4F 소독실 관리 수칙 3번 (`know_kappa_pledge`) | 약해진 갓파가 사람을 해치지 않겠다는 증서를 쓴다는 민담 |
+| 로쿠로쿠비 | 목이 나간 사이 **몸통을 숨긴다** (`몸 숨기기`) | 3F 306호 기록지 2시 10분 기록 (`know_rokurokubi_body`) | 고이즈미 야쿠모 『괴담』 — 몸을 옮기면 머리가 돌아가지 못한다 |
+| 온모라키 | 2F 회복실 침대 머리맡에 **향을 올린다** (`공양`, 전투 밖) | 선향 쪽지 (`know_onmoraki`). 남아 있는 향을 쓰므로 선향 아이템은 필요 없다 | 공양받지 못한 넋 |
+| 경비원 | **교대 암호** (`암호`) — 경비원 전부가 같은 편으로 본다 | 2F 의국 메모 (`know_guard_code`) | |
+| 바포메트 | 봉인 결말 (이미 있음) | 의례 + 실험 기록 원본 | |
+
+- `monsters.<id>.resolveExp`: 해결 경험치 (갓파 25, 로쿠로쿠비 30, 온모라키 30, 경비원 15). 전투 안이면 승리 경험치에 더한다.
+- `behavior.pledge` / `behavior.hide` / `behavior.code.resolve`: `{ requires, label, how, text, passText, resolvedText, expMult }`. 온모라키의 전투 중 "향을 피운다"는 그 전투만 물리친다 (해결 아님, 선향 소모).
+- 해결한 종류는 떠도는 실루엣·랜덤 인카운트 표·고정 전투(`battle` 명령)에서 빠진다. 3F 306호 로쿠로쿠비와 2F 검사실 경비원 고정 전투는 `{"resolved": …}`로 다른 문구를 보여 준다.
+- **살생** `state.kills`: 공격으로 쓰러뜨린 것만 센다 (향·암호·증서·봉인은 아님). 엔딩에 "아무것도 죽이지 않았다"(0) / "원은 그 피를 다 받아 마셨다"(6 이상). 보스 `monsters.baphomet.blood`: `{ "hpPer": 4, "cap": 40, "text": "…{n}…" }` — 쓰러뜨린 수만큼 HP가 늘고 등장 문구가 붙는다.
+- **레벨 비례**: 적의 HP·공격은 플레이어 레벨에 비례해 오른다 (`HE.PLAYER.enemyScale`, 레벨마다 HP +15%·공격 +12%). 레벨을 올려도 싸움이 쉬워지지 않으니, 노가다보다 규칙을 풀어 종류째 없애는 편이 낫다.
+- **공략 힌트**: 전투 중 정답 팝업(`behavior.*.tip`)은 기본으로 꺼져 있다 (설정 › 공략 힌트). 단서 문장은 해법 대신 현상을 묘사한다.
+
+**동료 (`companions`)**: 함께 다니는 사람의 해설 대사와 전투 뒤 회복.
+
+```json
+"companions": { "nurse": {
+  "name": "간호사", "when": { "flag": "nurse_joined" },
+  "afterBattle": { "chance": 0.45, "heal": [6, 12], "texts": ["…"] },
+  "lines": { "event:3F:l": ["…", "…"], "floor:2F": "…", "battle:onmoraki": "…", "resolve:onmoraki": ["…"],
+             "event:2F:l": { "if": { "flag": "power_on" }, "then": "…" } }
+} }
+```
+
+- 키: `event:층:글자`(그 오브젝트를 조사한 뒤), `floor:층`(층에 들어왔을 때), `battle:몬스터`(그 종류와 처음 싸울 때, 전투 기록에 한 줄), `resolve:몬스터`(해결했을 때). 각 키는 한 번만 (`state.said`).
+- 줄은 문자열 또는 `{if, then, else}`. 조건이 안 맞아 할 말이 없으면 "말한 것"으로 치지 않으므로, 나중에 조건이 맞으면 그때 말한다.
+- 간호사는 3층에서 "같이 나가자"를 고르면 따라온다. 대사 41줄 — 말 없는 주인공 대신 병원과 사람들 이야기를 한다 (정답은 말하지 않고 자기가 본 것만).
+- 전투가 끝나면(이기거나 도망치면) 45% 확률로 HP 6~12 회복.
 
 ### 소지품 칸과 단서 주제
 

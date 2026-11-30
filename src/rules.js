@@ -23,6 +23,9 @@
       objectFaces: {}, // 앞면 없는 오브젝트를 연 면 '층:글자' → 방향
       wanderers: {},   // 층 → 떠도는 것들 [{ id, x, y, dir, mode, … }] (src/wander.js)
       met: {},         // 싸워 본 몬스터 id → true (단서 도감에서 이름을 밝힌다)
+      kills: {},       // 몬스터 id → 쓰러뜨린 수 (살생. 엔딩·보스에 반영)
+      resolved: {},    // 규칙을 풀어 종류째 해결한 몬스터 id → 방법 ('공양', '증서' …). 다시 나타나지 않는다
+      said: {},        // 동료가 이미 한 말의 키 (한 번씩만)
       visited: {},   // 층 → { 'x,y': 1 }
       steps: 0, battles: 0, encCooldown: 0,
       rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,
@@ -142,6 +145,11 @@
     // 싸워 본 몬스터 (예전 세이브: 관찰해서 알거나 관찰 기록이 있으면 만난 것으로)
     metMonster(id) { return !!((this.state.met && this.state.met[id]) || this.knowsMonster(id) || this.hasJournal(`observe_${id}`)); }
     meetMonster(id) { (this.state.met = this.state.met || {})[id] = true; }
+    // 살생과 종류째 해결
+    totalKills() { return Object.values(this.state.kills || {}).reduce((a, b) => a + b, 0); }
+    addKill(id) { const k = (this.state.kills = this.state.kills || {}); k[id] = (k[id] || 0) + 1; }
+    isResolved(id) { return !!(this.state.resolved && this.state.resolved[id]); }
+    resolve(id, how) { (this.state.resolved = this.state.resolved || {})[id] = how || true; }
     // 다 쓴 열쇠: items.<id>.doneWhen 조건이 맞으면 (소지품에서 아래로 접는다)
     itemDone(id) { const d = this.sc.items[id]; return !!(d && d.doneWhen && this.cond(d.doneWhen)); }
     learnMonster(id) { (this.state.known = this.state.known || {})[id] = true; }
@@ -155,6 +163,11 @@
       if ('flag' in c) return this.hasFlag(c.flag);
       if ('self' in c) return this.hasSelf(ctx.floor, ctx.letter, c.self);
       if ('door' in c) { const [f, k] = c.door.split(':'); return this.doorUnlocked(f, k); }   // '층:문번호' 잠긴 문을 열었나
+      if ('resolved' in c) return this.isResolved(c.resolved);                                    // 그 몬스터 종류를 해결했나
+      if ('kills' in c) {                                                                         // 살생 수 { gte, lte }
+        const n = this.totalKills();
+        return (c.kills.gte == null || n >= c.kills.gte) && (c.kills.lte == null || n <= c.kills.lte);
+      }
       if ('not' in c) return !this.cond(c.not, ctx);
       if ('all' in c) return c.all.every(x => this.cond(x, ctx));
       if ('any' in c) return c.any.some(x => this.cond(x, ctx));
@@ -260,7 +273,7 @@
             break;
           case 'powered':
           case 'shutter':
-            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: door.lockedText };
+            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: this.sceneValue(door.lockedText) };
             break;
           default:
             return { ok: false, reason: 'wall' };

@@ -95,7 +95,11 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 떠도는 실루엣 | 아래 "떠도는 실루엣" | `src/wander.js` |
 | 데미지 바닥 | HP 1 아래로는 내려가지 않는다 | `Game.floorDamage` |
 | 게임 오버 | 마지막 기록에서 다시 / 처음 화면으로 | `UI.gameOver` |
-| 간호사 동행 | 엔딩 문장만 바뀜(파티원 아님) | 시나리오 그대로 |
+| 간호사 동행 | 싸우지는 않고 해설한다: 조사·층 진입·처음 보는 악마·해결 때 한마디(한 번씩), 전투가 끝나면 45%로 HP 6~12 회복. 엔딩 문장도 바뀐다 | `companions`, `Game.companionSay` |
+| 적 레벨 비례 | 적 HP·공격이 플레이어 레벨에 비례 (레벨마다 +15%·+12%). 노가다로 쉬워지지 않게 | `HE.PLAYER.enemyScale`, `Battle` |
+| 종류째 해결 | 규칙을 풀면(증서·몸통 숨기기·공양·암호) 그 종류가 다시 나타나지 않는다. 해결 경험치. 도감에 "해결" 도장 | `Game.resolveSpecies`, `state.resolved` |
+| 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
+| 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |

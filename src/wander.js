@@ -51,6 +51,7 @@
       return list.filter(w => {
         const d = this.def(game, fid, w.id);
         if (!d || w.gone || !this.enabled(game, d)) return false;
+        if (!d.phantom && w.party.every(id => game.rules.isResolved(id))) return false;   // 종류째 해결했다
         if (d.when && !game.rules.cond(d.when)) return false;
         if (d.until && game.rules.cond(d.until)) return false;
         return true;

@@ -78,6 +78,9 @@ class Game:
         if 'item' in c: return st.items.get(c['item'], 0) > 0
         if 'flag' in c: return c['flag'] in st.flags
         if 'self' in c: return (fid, letter, c['self']) in st.selfs
+        if 'resolved' in c: return 'resolved:' + c['resolved'] in st.flags   # 종류째 해결 (resolve 명령으로만 추적. 전투 속 해결은 모른다고 본다)
+        if 'kills' in c: return c['kills'].get('gte') in (None, 0)           # 살생 수는 0으로 본다 (엔딩 문장 분기에만 쓴다)
+        if 'door' in c: raise ValueError('door 조건은 items.doneWhen에만 쓴다')
         if 'not' in c: return not self.cond(c['not'], st, fid, letter)
         if 'all' in c: return all(self.cond(x, st, fid, letter) for x in c['all'])
         if 'any' in c: return any(self.cond(x, st, fid, letter) for x in c['any'])
@@ -123,6 +126,8 @@ class Game:
             s2.flags.add(c['setFlag'])
         elif 'clearFlag' in c:
             s2.flags.discard(c['clearFlag'])
+        elif 'resolve' in c:
+            s2.flags.add('resolved:' + c['resolve']['monster'])
         elif 'setSelf' in c:
             s2.selfs.add((fid, L, c['setSelf']))
         elif 'setObjectState' in c:
@@ -311,6 +316,28 @@ class Game:
                 door = self.floors.get(fid) and self.floors[fid].d['doors'].get(key)
                 if not door or door.get('type') != 'locked':
                     self.errors.append(f'아이템 {iid}: doneWhen의 문 {ref}가 잠긴 문이 아님')
+        # 동료 대사의 키: event:층:글자 / floor:층 / battle:몬스터 / resolve:몬스터
+        for cid, comp in self.sc.get('companions', {}).items():
+            for key in comp.get('lines', {}):
+                kind, _, rest = key.partition(':')
+                ok = False
+                if kind == 'event':
+                    fid, _, L = rest.partition(':')
+                    ok = fid in self.floors and L in self.floors[fid].d['events']
+                elif kind == 'floor': ok = rest in self.floors
+                elif kind in ('battle', 'resolve'): ok = rest in mons
+                if not ok: self.errors.append(f'동료 {cid}: 대사 키 {key}가 가리키는 것이 없음')
+        # 종류째 해결: resolve 명령의 몬스터
+        def resolves(cmds):
+            for c in cmds:
+                if 'resolve' in c: yield c['resolve'].get('monster')
+                if 'if' in c: yield from resolves(c['then']); yield from resolves(c.get('else', []))
+                if 'choice' in c:
+                    for o in c['choice']['options']: yield from resolves(o['do'])
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items():
+                for m in resolves(ev['do']):
+                    if m not in mons: self.errors.append(f'{fid} {L}: resolve의 몬스터 {m} 정의가 없음')
         topics = {t.get('id') for t in self.sc.get('journalTopics', [])}
         for t in self.sc.get('journalTopics', []):
             if t.get('monster') and t['monster'] not in mons:
@@ -402,6 +429,9 @@ class Game:
 
         for mid, m in self.sc.get('monsters', {}).items():
             if isinstance(m, dict) and 'behavior' in m: walk_any(m['behavior'], f'몬스터 {mid}')
+        for cid, comp in self.sc.get('companions', {}).items():
+            if 'when' in comp: walk_cond(comp['when'], f'동료 {cid}')
+            walk_any(comp.get('lines', {}), f'동료 {cid} 대사')
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
                 walk(ev['do'], f'{fid} {L}')

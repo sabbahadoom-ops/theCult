@@ -42,6 +42,8 @@
       this.encounterRate = opts.encounterRate != null ? opts.encounterRate : (opts.encounters === false ? 0 : 1);
       // 인카운트 방식: 'random' = 걸을 때마다 확률로, 'symbol' = 돌아다니는 실루엣에 닿으면 (src/wander.js, 시험 중)
       this.encMode = opts.encMode === 'symbol' ? 'symbol' : 'random';
+      // 전투 중 공략 팝업 (정답을 알려 주므로 기본은 끔, 막힌 테스터용)
+      this.hints = !!opts.hints;
       this.playtest = opts.playtest || null;  // 플레이 테스트 기록 (없어도 됨)
       this.saveStore = opts.saveStore || HE.makeSaveStore('he-save-v1');
       this.state = null;
@@ -73,6 +75,9 @@
       st.equip = st.equip || { melee: null, gun: null };
       st.wanderers = st.wanderers || {};
       st.met = st.met || {};
+      st.kills = st.kills || {};
+      st.resolved = st.resolved || {};
+      st.said = st.said || {};
       HE.syncAtk(st);
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
@@ -332,8 +337,9 @@
       if (hadStep || !this.encounterRate) return;
       for (const z of zones) {
         if (z.type !== 'encounter' || this.rng() >= z.rate * this.encounterRate) continue;
-        const table = this.world.sc.encounterTables[z.table];
-        if (!table || !table.length) continue;
+        // 종류째 해결한 몬스터가 든 조합은 그만큼 빠진다
+        const table = (this.world.sc.encounterTables[z.table] || []).map(p => p.filter(id => !this.rules.isResolved(id))).filter(p => p.length);
+        if (!table.length) continue;
         const r = await this.battle(this.rng.pick(table), false);
         if (r === 'lose') throw new HE.GameOver();
         break;
@@ -375,10 +381,16 @@
           if (!this.rules.examineAllowed(st.floor, nx, ny, d)) return;
           this.sfx('examine');
           this.pt('examine', st.floor);
-          if (!(o.ev.object || {}).approach) return this.runEvent(st.floor, o.letter);
-          // 대화에 응하는 NPC: 이벤트가 도는 동안 앞으로 다가왔다가 끝나면 물러난다
-          const a = this.approach = { floor: st.floor, letter: o.letter, t0: now(), endAt: 0, door: ch !== '.' };
-          try { return await this.runEvent(st.floor, o.letter); } finally { if (this.approach === a) a.endAt = now(); }
+          const fid = st.floor;
+          if (!(o.ev.object || {}).approach) {
+            await this.runEvent(fid, o.letter);
+          } else {
+            // 대화에 응하는 NPC: 이벤트가 도는 동안 앞으로 다가왔다가 끝나면 물러난다
+            const a = this.approach = { floor: fid, letter: o.letter, t0: now(), endAt: 0, door: ch !== '.' };
+            try { await this.runEvent(fid, o.letter); } finally { if (this.approach === a) a.endAt = now(); }
+          }
+          if (!st.ended) await this.companionSay(`event:${fid}:${o.letter}`);   // 동료의 한마디 (처음 한 번)
+          return;
         }
       }
       // 서 있는 칸이 계단·엘리베이터면 다시 이용
@@ -468,7 +480,7 @@
     }
 
     // ---------------------------------------------------------------- 스크립트 훅
-    say(text) { this.queued = null; return this.ui.say(text); }
+    say(text, o) { this.queued = null; return this.ui.say(text, o); }
     choose(prompt, options, o) { this.queued = null; return this.ui.choose(prompt, options, o || {}); }
 
     onGive(id, n) {
@@ -516,7 +528,7 @@
     async wanderBattle(w, surprise) {
       const st = this.state;
       this.pt('wander', 'battle', st.floor, w.party, surprise);
-      const r = await this.battle(w.party, false, { surprise });
+      const r = await this.battle(w.party.filter(id => !this.rules.isResolved(id)), false, { surprise });
       HE.Wander.after(this, w, r);
       if (r === 'lose') throw new HE.GameOver();
       return r;
@@ -527,6 +539,9 @@
 
     async battle(enemies, boss, opts) {
       this.queued = null;
+      // 종류째 해결한 몬스터는 나오지 않는다 (다 빠지면 전투 없음)
+      enemies = enemies.filter(id => !this.rules.isResolved(id));
+      if (!enemies.length) return 'win';
       const b = new HE.Battle(this, enemies, boss, opts);
       this.inBattle = b;
       this.audio && this.audio.setMood(boss ? 'boss' : 'battle');
@@ -542,8 +557,72 @@
         this.pt('battleEnd', r || 'abort', this.state.hp, b.resolution ? { resolution: b.resolution } : null);
         this.notify();
       }
+      if (r !== 'lose') await this.companionAfterBattle(b);
       if (r === 'win') await this.allocateStats();
       return r;
+    }
+
+    // ---------------------------------------------------------------- 종류째 해결 · 동료
+    // 규칙을 풀어 몬스터 종류를 해결했다: 다시 나타나지 않는다 (떠도는 것·인카운트 표·고정 전투에서 빠진다).
+    //   opts.exp: 전투 밖에서 해결했으면 여기서 경험치 (전투 안이면 Battle이 승리 경험치에 더한다)
+    async resolveSpecies(id, how, opts = {}) {
+      if (this.rules.isResolved(id)) return false;
+      const def = this.world.sc.monsters[id] || {};
+      this.rules.resolve(id, how);
+      this.pt('resolve', id, how, this.state.floor);
+      this.toast(`${def.name || id} — 해결 (${how || '규칙'}). 다시 나타나지 않는다.`, 'good');
+      this.notify();
+      if (opts.exp && def.resolveExp) {
+        await this.say(`규칙을 풀어냈다. 경험치 ${def.resolveExp}.`);
+        for (const m of HE.gainExp(this.state, def.resolveExp)) await this.say(m);
+        await this.allocateStats();
+        await this.companionSay(`resolve:${id}`);
+      }
+      return true;
+    }
+
+    // 지금 함께 있는 동료 (scenario companions.<id>.when 조건)
+    companion() {
+      for (const [id, c] of Object.entries(this.world.sc.companions || {})) if (this.rules.cond(c.when)) return Object.assign({ id }, c);
+      return null;
+    }
+    // 동료가 key에 붙은 말을 아직 안 했으면 그 줄들 (조건부 줄은 {if, then, else}). 한 번 하면 다시 안 한다
+    companionLines(key) {
+      const c = this.companion();
+      const raw = c && c.lines && c.lines[key];
+      if (!raw) return null;
+      const said = this.state.said = this.state.said || {};
+      const sk = `${c.id}:${key}`;
+      if (said[sk]) return null;
+      const lines = [].concat(raw).map(l => this.rules.sceneValue(l)).filter(Boolean);
+      if (!lines.length) return null;
+      said[sk] = true;
+      return { c, lines };
+    }
+    async companionSay(key) {
+      const r = this.companionLines(key);
+      if (!r) return;
+      this.pt('companion', key);
+      for (const t of r.lines) await this.say(t, { head: r.c.name, voice: true });
+    }
+    // 전투 시작 때 처음 보는 종류에 대한 한마디 (전투 기록에 한 줄)
+    companionBattleLine(ids) {
+      for (const id of new Set(ids)) { const r = this.companionLines(`battle:${id}`); if (r) return `${r.c.name}: ${r.lines.join(' ')}`; }
+      return null;
+    }
+    // 전투가 끝나면: 해결한 종류에 대한 말, 그리고 확률로 상처를 돌봐 준다
+    async companionAfterBattle(b) {
+      for (const id of b.resolvedNow || []) await this.companionSay(`resolve:${id}`);
+      const c = this.companion(), ab = c && c.afterBattle;
+      const st = this.state;
+      if (!ab || st.hp >= st.maxHp || st.hp <= 0 || this.rng() >= ab.chance) return;
+      const n = Math.min(st.maxHp - st.hp, this.rng.int(ab.heal[0], ab.heal[1]));
+      st.hp += n;
+      this.ui.flash && this.ui.flash('heal');
+      this.sfx('heal');
+      this.pt('companionHeal', n);
+      this.toast(`${c.name}: ${this.rng.pick(ab.texts)} HP +${n}`, 'good');
+      this.notify();
     }
 
     // 레벨업으로 받은 능력치 점수를 하나씩 고른다 (전투가 끝난 뒤)
@@ -601,6 +680,7 @@
       this.onFloorChange(false);
       this.notify();
       this.ui.fade && await this.ui.fade(false);
+      await this.companionSay(`floor:${fid}`);
     }
 
     async elevator(list) {
@@ -624,7 +704,7 @@
     async ending(id) {
       this.state.ended = id;
       const st = this.state;
-      this.pt('ending', id, { lv: st.lv, hp: st.hp, maxHp: st.maxHp, flags: Object.keys(st.flags), items: Object.keys(st.items) });
+      this.pt('ending', id, { lv: st.lv, hp: st.hp, maxHp: st.maxHp, kills: Object.assign({}, st.kills), resolved: Object.assign({}, st.resolved), flags: Object.keys(st.flags), items: Object.keys(st.items) });
       this.notify();
       this.ui.ending && await this.ui.ending(id, this);
       if (this.opts.onTitle) this.opts.onTitle();

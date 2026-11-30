@@ -62,6 +62,9 @@
       const r = await game.battle(c.battle.enemies, !!c.battle.boss);
       if (r === 'lose') throw new GameOver();
       if (r === 'flee') throw new ScriptAbort('flee');
+    } else if ('resolve' in c) {
+      // 규칙을 풀어 몬스터 종류째 해결 (전투 밖: 온모라키 공양). { monster, how }
+      await game.resolveSpecies(c.resolve.monster, c.resolve.how, { exp: true });
     } else if ('heal' in c) {
       game.healAll();
     } else if ('save' in c) {

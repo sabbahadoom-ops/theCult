@@ -7,7 +7,7 @@
   function loadOptions() {
     const reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // encMode: 'symbol' = 떠도는 실루엣 (시험 중, 기본) | 'random' = 랜덤 인카운트 (encRate 배율)
-    const def = { anim: !reduced, dither: true, wire: false, sound: true, encMode: 'symbol', encRate: 1, msgSpeed: 'normal', filter: 'none' };
+    const def = { anim: !reduced, dither: true, wire: false, sound: true, encMode: 'symbol', encRate: 1, msgSpeed: 'normal', filter: 'none', hints: false };
     let o = def;
     try { o = Object.assign(def, JSON.parse(root.localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { /* 기본값 */ }
     if (o.encounters === false && o.encRate === 1) o.encRate = 0;   // 예전 켬/끔 설정 호환
@@ -45,7 +45,7 @@
     const ptMeta = () => ({
       scenario: base, encMode: encOverride != null ? encMode : options.encMode,
       encounterRate: encOverride != null ? encOverride : options.encRate, encFromUrl: encOverride != null,
-      msgSpeed: options.msgSpeed, anim: options.anim,
+      msgSpeed: options.msgSpeed, anim: options.anim, hints: !!options.hints,
       touch: !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches),
       viewport: `${root.innerWidth}x${root.innerHeight}`,
     });
@@ -57,6 +57,7 @@
       animate: options.anim,
       encounterRate: encOverride != null ? encOverride : options.encRate,
       encMode,
+      hints: !!options.hints,
       playtest,
       saveStore: HE.makeSaveStore('he-save-v1:' + base),
       onTitle: () => title(),
