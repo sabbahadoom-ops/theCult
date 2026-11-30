@@ -270,6 +270,7 @@
         wallSideShade: pick('wallSideShade') != null ? pick('wallSideShade') : 0.8,
         flicker: pick('flicker') || 0,
         inkColor: pick('inkColor') || '#1c2420',
+        paperColor: pick('paperColor') || '#e2dac4',
         darkZone: Object.assign({ fogDistance: 1.6, fogColor: '#000000' }, base.darkZone || {}, over.darkZone || {}),
         variantWeights: base.variantWeights || [70, 15, 10, 5],
       };

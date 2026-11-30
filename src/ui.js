@@ -589,6 +589,8 @@
         h += `<h3>화면</h3>
           <label class="opt"><input type="checkbox" id="opt-anim" ${o.anim ? 'checked' : ''}> 이동·회전 애니메이션</label>
           <label class="opt"><input type="checkbox" id="opt-dither" ${o.dither ? 'checked' : ''}> 디더링 (판화 느낌)</label>
+          <label class="opt">화면 필터 (시험)
+            <select id="opt-filter">${[['none', '기본'], ['duo', '잉크 2색'], ['ink5', '잉크 5단'], ['sepia', '세피아']].map(([v, l]) => `<option value="${v}" ${(o.filter || 'none') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="opt">화면 방식
             <select id="opt-wire"><option value="0" ${o.wire ? '' : 'selected'}>레이캐스팅</option><option value="1" ${o.wire ? 'selected' : ''}>와이어프레임</option></select></label>
           <h3>게임</h3>
@@ -600,7 +602,8 @@
           <h3>소리</h3>
           <label class="opt"><input type="checkbox" id="opt-sound" ${o.sound ? 'checked' : ''}> 드론과 효과음</label>
           <h3>조작</h3>
-          <p class="muted">W/↑ 앞 · S/↓ 뒤 · A/← D/→ 회전 · Q/E 옆걸음 · Space/Enter 조사·확인 · M 지도 · Esc 메뉴 · 선택지는 숫자 키로도 고를 수 있다.</p>`;
+          <p class="muted only-key">W/↑ 앞 · S/↓ 뒤 · A/← D/→ 회전 · Q/E 옆걸음 · Space/Enter 조사·확인 · M 지도 · Esc 메뉴 · 선택지는 숫자 키로도 고를 수 있다.</p>
+          <p class="muted only-touch">아래 패드: 화살표로 걷고 돌기 · 가운데 버튼 조사·확인 · 선택지는 눌러서 고른다. 화면을 눌러도 대사가 넘어간다.</p>`;
       } else if (this.menuTab === 'record') {
         const has = g.saveStore.exists();
         h += `<p>기록은 간호사 스테이션 단말기나 공중전화 같은 곳에서만 남길 수 있다.</p>
@@ -628,6 +631,7 @@
       const bind = (id, fn) => { const e = body.querySelector('#' + id); if (e) e.addEventListener('change', fn); };
       bind('opt-anim', e => this.setOption('anim', e.target.checked));
       bind('opt-dither', e => this.setOption('dither', e.target.checked));
+      bind('opt-filter', e => this.setOption('filter', e.target.value));
       bind('opt-wire', e => this.setOption('wire', e.target.value === '1'));
       bind('opt-sound', e => this.setOption('sound', e.target.checked));
       bind('opt-enc', e => this.setOption('encRate', Number(e.target.value)));
@@ -647,6 +651,7 @@
       this.saveOptions && this.saveOptions(this.options);
       if (k === 'anim') this.game.animate = v;
       if (k === 'dither') this.renderer.dither = v;
+      if (k === 'filter') this.renderer.filter = v;
       if (k === 'wire') this.renderer.mode = v ? 'wire' : 'raycast';
       if (k === 'sound') this.audio.setEnabled(v);
       if (k === 'encRate' && this.encOverride == null) this.game.encounterRate = v;

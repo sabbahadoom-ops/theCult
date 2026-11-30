@@ -6,7 +6,7 @@
 
   function loadOptions() {
     const reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const def = { anim: !reduced, dither: true, wire: false, sound: true, encRate: 1, msgSpeed: 'normal' };
+    const def = { anim: !reduced, dither: true, wire: false, sound: true, encRate: 1, msgSpeed: 'normal', filter: 'none' };
     let o = def;
     try { o = Object.assign(def, JSON.parse(root.localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { /* 기본값 */ }
     if (o.encounters === false && o.encRate === 1) o.encRate = 0;   // 예전 켬/끔 설정 호환
@@ -58,6 +58,7 @@
     const renderer = new HE.Renderer(doc.getElementById('screen'), game);
     renderer.mode = options.wire ? 'wire' : 'raycast';
     renderer.dither = options.dither;
+    renderer.filter = options.filter || 'none';   // 화면 필터 (시험 중, 기본은 끔)
     ui.attach({ game, renderer, audio, options, saveOptions, playtest, encOverride, toTitle: () => title() });
     // 탭을 떠나 있는 동안은 플레이 시간에 넣지 않는다
     doc.addEventListener('visibilitychange', () => (doc.hidden ? playtest.pause() : playtest.resume()));

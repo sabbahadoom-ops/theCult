@@ -260,7 +260,14 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .pad { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: min(420px, 100%); }
 @media (hover: none), (pointer: coarse) {
   .pad { display: grid; }
-  .keyhelp { display: none; }
+  .keyhelp, .only-key { display: none; }
+  /* 터치에서는 숫자 키가 없으니 번호를 감추고, 대신 손가락으로 누르기 쉽게 칸을 키운다 */
+  .choices li .n { display: none; }
+  .choices li { padding: 0.4em 0.6em; border: 1px solid #b9b09a; }
+  .choices { gap: 0.3em; }
+}
+@media not ((hover: none) or (pointer: coarse)) {
+  .only-touch { display: none; }
 }
 .pad button {
   display: grid; place-items: center; gap: 0;

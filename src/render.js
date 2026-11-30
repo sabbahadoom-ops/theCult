@@ -255,7 +255,7 @@
       this.now = t;
       if (game.scene && HE.Scenes) {
         this.drawScene(game.scene, R.isDark(fl.id, game.state.x, game.state.y));
-        if (this.dither) this.applyDither();
+        this.postProcess();
         this.ctx.putImageData(this.img, 0, 0);
         return;
       }
@@ -267,7 +267,7 @@
         this.drawObjects(fl, cam, t);
       }
       if (game.inBattle) this.drawEnemies(game.inBattle, t);
-      if (this.dither) this.applyDither();
+      this.postProcess();
       this.ctx.putImageData(this.img, 0, 0);
     }
 
@@ -819,6 +819,37 @@
     }
 
     resetEnemyFx() { this.enemyFx = []; }
+
+    // 마지막 한 번: 디더링 또는 화면 필터 (설정 › 화면 필터, 시험 중)
+    postProcess() {
+      if (this.filter && this.filter !== 'none') this.applyFilter(this.filter);
+      else if (this.dither) this.applyDither();
+    }
+
+    // 층 조명의 잉크 색(어두운 쪽)과 종이 색(밝은 쪽) 사이로 밝기를 옮긴다.
+    //   duo: 두 색만 (1비트 판화)   ink5: 5단계   sepia: 원래 색을 30% 남기고 잉크·종이 쪽으로
+    applyFilter(mode) {
+      const px = this.px;
+      const ink = HE.hexToRgb(this.L.inkColor || '#1c2420'), paper = HE.hexToRgb(this.L.paperColor || '#e2dac4');
+      const lo = 8, hi = 228;
+      const L = mode === 'ink5' ? 5 : 10;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const b = BAYER[(y & 3) * 4 + (x & 3)];
+          const i = (y * W + x) * 4;
+          const lum = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+          let t = Math.max(0, Math.min(1, (lum - lo) / (hi - lo)));
+          if (mode === 'duo') t = t > b ? 1 : 0;
+          else if (mode === 'ink5') t = Math.min(L - 1, Math.floor(t * (L - 1) + b)) / (L - 1);
+          let r = ink[0] + (paper[0] - ink[0]) * t, g = ink[1] + (paper[1] - ink[1]) * t, bl = ink[2] + (paper[2] - ink[2]) * t;
+          if (mode === 'sepia') {
+            r = r * 0.7 + px[i] * 0.3; g = g * 0.7 + px[i + 1] * 0.3; bl = bl * 0.7 + px[i + 2] * 0.3;
+            r = Math.floor(r / 255 * (L - 1) + b) * 255 / (L - 1); g = Math.floor(g / 255 * (L - 1) + b) * 255 / (L - 1); bl = Math.floor(bl / 255 * (L - 1) + b) * 255 / (L - 1);
+          }
+          px[i] = r; px[i + 1] = g; px[i + 2] = bl;
+        }
+      }
+    }
 
     applyDither() {
       const px = this.px;

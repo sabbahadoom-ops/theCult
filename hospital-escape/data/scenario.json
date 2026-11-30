@@ -56,6 +56,7 @@
       "wallSideShade": 0.82,
       "flicker": 0.08,
       "inkColor": "#1c2420",
+      "paperColor": "#dcdccc",
       "darkZone": {
         "fogDistance": 1.6,
         "fogColor": "#000000"
@@ -556,6 +557,8 @@
         "tint": "#e6c4bc",
         "fogDistance": 4.0,
         "flicker": 0.15,
+        "inkColor": "#2a1210",
+        "paperColor": "#ecd2c6",
         "note": "비상등만 켜진 붉은 조명"
       },
       "doors": {
@@ -1206,6 +1209,8 @@
       "map": "maps/3F.txt",
       "biome": "hospital",
       "lighting": {
+        "inkColor": "#14211c",
+        "paperColor": "#dfe2d2",
         "note": "형광등 일부만 켜짐 (기본 병원 조명)"
       },
       "doors": {
@@ -2067,6 +2072,8 @@
       "map": "maps/2F.txt",
       "biome": "hospital",
       "lighting": {
+        "inkColor": "#16191e",
+        "paperColor": "#d8dad2",
         "note": "전원 복구 전: 서쪽 절반 정전(다크존). 복구 후: 기본 병원 조명"
       },
       "doors": {
@@ -2829,6 +2836,8 @@
       "biome": "hospital",
       "lighting": {
         "tint": "#c8d4e6",
+        "inkColor": "#111a2c",
+        "paperColor": "#d4dde8",
         "note": "새벽 직전의 푸른 빛이 정문으로 스며듦"
       },
       "doors": {
