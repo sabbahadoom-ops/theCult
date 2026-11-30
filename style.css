@@ -15,6 +15,7 @@
   --font-display: "Song Myung", "Nanum Myeongjo", "Batang", serif;
   --font-body: "Gowun Batang", "Nanum Myeongjo", "Batang", "Noto Serif KR", serif;
   --font-mono: "Nanum Gothic Coding", "D2Coding", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Nanum Gothic", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Gulim", sans-serif;   /* 표지판 (문패) */
   --chrome: 360px;   /* 화면(뷰파인더) 말고 나머지가 차지하는 높이: 위 팔찌, 메시지 칸, 상태줄, 조작 */
 }
 @media (hover: none), (pointer: coarse) {
@@ -127,12 +128,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   display: flex; align-items: baseline; gap: 0.5em; flex-wrap: wrap; justify-content: center; max-width: 76%;
   background: #e9e6dc; color: #1d2a2a; border-top: 4px solid #2f6b62; border-radius: 2px;
   padding: 4px 12px 5px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.55);
+  font-family: var(--font-sans); font-weight: 700; font-variant-numeric: tabular-nums;
   font-size: clamp(12px, 2.4cqw, 17px); pointer-events: none; opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .doorplate.show { opacity: 1; transform: translate(-50%, 0); }
-.doorplate b { font-family: var(--font-mono); font-size: 1.25em; letter-spacing: 0.04em; }
+.doorplate b { font-weight: 800; font-size: 1.25em; letter-spacing: 0.02em; }
 .doorplate b::after { content: '호'; font-size: 0.7em; margin-left: 1px; }
-.doorplate small { flex-basis: 100%; text-align: center; font-size: 0.72em; color: #a33a2a; letter-spacing: 0.08em; }
+.doorplate small { flex-basis: 100%; text-align: center; font-size: 0.72em; font-weight: 400; color: #a33a2a; letter-spacing: 0.08em; }
 
 /* 전투 단서 팝업: 1인칭 화면 아래쪽 자막 자리 (몬스터 머리·몸통을 가리지 않게) */
 .cluepop {
