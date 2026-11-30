@@ -5,164 +5,172 @@
 (function (root) {
   'use strict';
   const HE = root.HE;
-  const W = HE.CONFIG.WIDTH, H = HE.CONFIG.HEIGHT, HZ = H / 2;
-  const F = 140;                    // 층참에서 두 계단이 다 들어오도록 1인칭 화면보다 조금 넓은 화각
-  const FY = -HE.CONFIG.HW;         // 층참 바닥 높이 (눈높이 0 기준)
-  const CY = HE.CONFIG.HW;          // 천장
-  const N = 8, RISE = 0.11, RUN = 0.18, ZN = 0.16;   // 경사 약 31도 (실제 계단 비율)
-  // 장면마다 바꾸는 시점: 지평선 높이(아래를 내려다볼수록 위로)와 층참 끝까지의 거리
-  let hz = HZ, Z0 = 0.62, ZEND = Z0 + N * RUN;
-  const cache = {};
-
-  const SW = W;                     // 그림 폭 (메시지 칸은 화면 밖 아래에 있다)
-  const P = (x, y, z) => [SW / 2 + x * F / z, hz - y * F / z];
-  const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
-  const fogK = z => Math.max(0.08, 1 - (z - 0.3) / 2.6);
+  const W = HE.CONFIG.WIDTH, H = HE.CONFIG.HEIGHT;
   const FONT = '"Nanum Gothic Coding", ui-monospace, monospace';
+  const cache = {};
+  const rgb = (c, k = 1) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
 
+  // ---------------------------------------------------------------- 계단실 (꺾인 계단, 층참에서 비스듬히 본다)
+  // 좌표: x 오른쪽, y 위 (눈높이 0), z 앞. 층참은 z < 0, 계단 두 줄은 z = 0에서 앞으로 뻗는다.
+  //   왼쪽 반: 올라가는 계단 → 위 중간 층참 (yI)    오른쪽 반: 내려가는 계단 → 아래 중간 층참 (yD)
+  //   위 중간 층참에서 되돌아오는 위층 계단이 오른쪽 머리 위를 지나간다 (밑면이 보인다).
+  const FY = -HE.CONFIG.HW;                 // 층참 바닥
+  const N = 8, RISE = 0.11, RUN = 0.18;     // 경사 약 31도
+  const XL = -0.62, XR = 0.62, XM = 0.03;   // 왼벽, 오른벽, 가운데 난간
+  const Z0 = 0, ZL = -0.8, ZEND = N * RUN, ZFAR = ZEND + 0.62;
+  const YI = FY + N * RISE, YD = FY - N * RISE, YTOP = FY + 2 * N * RISE, SLAB = 0.1, TOP = 2.4;
+  const NEAR = 0.035;
   const C = {
-    wall: [178, 172, 152],      // 위쪽 벽 (칠한 콘크리트)
-    dado: [76, 108, 90],        // 아래 녹색 띠 (병동과 같은 색)
-    tread: [166, 166, 156],
-    riser: [104, 104, 98],
-    strip: [210, 180, 70],      // 미끄럼 방지 띠
-    rail: [40, 42, 44],
-    railHi: [150, 150, 150],
-    metal: [126, 130, 132],
+    wall: [184, 178, 160], dado: [74, 106, 88], floor: [128, 130, 124],
+    tread: [172, 172, 162], riser: [118, 118, 110], strip: [214, 182, 70],
+    slab: [156, 154, 144], soffit: [138, 136, 128], rail: [196, 200, 204], dark: [30, 34, 30],
   };
+  let cam;
 
-  function poly(g, pts, fill) {
-    g.beginPath();
-    pts.forEach((p, i) => { const [x, y] = P(p[0], p[1], p[2]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
-    g.closePath();
-    g.fillStyle = fill;
-    g.fill();
+  // 월드 → 카메라 (yaw: 왼쪽으로 돈 각도)
+  function toCam(p) {
+    const dx = p[0] - cam.x, dz = p[2] - cam.z, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+    return [dx * c + dz * s, p[1] - (cam.y || 0), -dx * s + dz * c];
   }
-  function line(g, a, b, color, w) {
-    const [x0, y0] = P(...a), [x1, y1] = P(...b);
-    g.strokeStyle = color; g.lineWidth = w;
+  const proj = c => [W / 2 + c[0] * cam.f / c[2], cam.hz - c[1] * cam.f / c[2]];
+  const fog = z => Math.max(0.12, Math.min(1.05, 1.08 - z * 0.26));
+  // 화면 앞쪽(z < NEAR)을 잘라 낸 다각형
+  function clip(pts) {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const ain = a[2] >= NEAR, bin = b[2] >= NEAR;
+      if (ain) out.push(a);
+      if (ain !== bin) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+    }
+    return out;
+  }
+  // 면: 거리(가운데 깊이)로 어두워진다. k는 면 방향에 따른 밝기
+  function face(g, pts, color, k = 1) {
+    const c = clip(pts.map(toCam));
+    if (c.length < 3) return;
+    const z = c.reduce((a, p) => a + p[2], 0) / c.length;
+    g.beginPath();
+    c.forEach((p, i) => { const [x, y] = proj(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.closePath();
+    g.fillStyle = g.strokeStyle = rgb(color, k * fog(z));
+    g.fill();
+    g.lineWidth = 0.7; g.stroke();   // 이웃 조각과의 이음매가 비치지 않게
+  }
+  function line(g, a, b, color, w, k = 1) {
+    let p = toCam(a), q = toCam(b);
+    if (p[2] < NEAR && q[2] < NEAR) return;
+    if (p[2] < NEAR || q[2] < NEAR) {
+      const t = (NEAR - p[2]) / (q[2] - p[2]);
+      const m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, NEAR];
+      if (p[2] < NEAR) p = m; else q = m;
+    }
+    const [x0, y0] = proj(p), [x1, y1] = proj(q);
+    g.strokeStyle = rgb(color, k * fog((p[2] + q[2]) / 2)); g.lineWidth = Math.max(0.6, w * Math.min(1.6, 0.9 / ((p[2] + q[2]) / 2)));
     g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
   }
-  // 깊이 방향으로 어두워지는 면 (벽처럼 길게 뻗은 면)
-  function depthFill(g, x, y, za, zb, color) {
-    const [ax, ay] = P(x, y, za), [bx, by] = P(x, y, zb);
-    const gr = g.createLinearGradient(ax, ay, bx, by);
-    gr.addColorStop(0, rgb(color, fogK(za)));
-    gr.addColorStop(1, rgb(color, fogK(zb)));
-    return gr;
-  }
 
-  // 계단 단면: z에서의 디딤판 높이
-  function profile(dir, z) {
-    if (z <= Z0) return FY;
-    const i = Math.min(N, Math.floor((z - Z0) / RUN) + 1);
-    return dir === 'up' ? FY + i * RISE : FY - i * RISE;
-  }
-  const endY = dir => (dir === 'up' ? FY + N * RISE : FY - N * RISE);
+  // 계단 i번째 단의 디딤판 높이 (dir: 1 올라감, -1 내려감)
+  const treadY = (dir, i) => FY + dir * (i + 1) * RISE;
+  // 계단 경사선 (단 코를 잇는 선): z에서의 높이
+  const slope = (dir, z) => FY + dir * Math.max(0, Math.min(N, (z - Z0) / RUN)) * RISE;
 
-  // 벽과 계단이 만나는 선: 층참 → 단마다 챌판(세로)과 디딤판(가로)으로 꺾이는 톱니
-  function stepEdge(dir, x, lift = 0) {
-    const pts = [[x, FY + lift, ZN], [x, FY + lift, Z0]];
-    for (let i = 0; i < N; i++) {
-      const z = Z0 + i * RUN;
-      const yPrev = dir === 'up' ? FY + i * RISE : FY - i * RISE;
-      const y = dir === 'up' ? FY + (i + 1) * RISE : FY - (i + 1) * RISE;
-      pts.push([x, yPrev + lift, z], [x, y + lift, z], [x, y + lift, z + RUN]);
+  // 옆벽 (x 고정): 층참 → 계단 톱니 → 중간 층참. 띠 크기에 맞춰 조각내 그린다 (조각마다 안개)
+  function sideWall(g, x, dir, k) {
+    const parts = [];
+    for (let i = 0; i < 4; i++) parts.push([ZL + (Z0 - ZL) * i / 4, ZL + (Z0 - ZL) * (i + 1) / 4, FY]);
+    if (dir) for (let i = 0; i < N; i++) parts.push([Z0 + i * RUN, Z0 + (i + 1) * RUN, treadY(dir, i)]);
+    else parts.push([Z0, ZEND, FY]);
+    const yEnd = dir ? FY + dir * N * RISE : FY;
+    for (let i = 0; i < 2; i++) parts.push([ZEND + (ZFAR - ZEND) * i / 2, ZEND + (ZFAR - ZEND) * (i + 1) / 2, yEnd]);
+    const band = z => (dir ? slope(dir, z) : FY) + 0.24;
+    for (const [z0, z1, yb] of parts) {
+      face(g, [[x, yb, z0], [x, yb, z1], [x, TOP, z1], [x, TOP, z0]], C.wall, k);
+      const b0 = z0 < Z0 ? FY + 0.24 : z0 >= ZEND ? yEnd + 0.24 : band(z0);
+      const b1 = z1 <= Z0 ? FY + 0.24 : z1 > ZEND ? yEnd + 0.24 : band(z1);
+      face(g, [[x, yb, z0], [x, yb, z1], [x, Math.max(yb, b1), z1], [x, Math.max(yb, b0), z0]], C.dado, k);
     }
-    return pts;
+    // 걸레받이 (단을 따라 꺾이는 선)
+    let prev = [x, FY, ZL];
+    const edge = [[x, FY, Z0]];
+    if (dir) for (let i = 0; i < N; i++) { const z = Z0 + i * RUN; edge.push([x, treadY(dir, i - 1 < 0 ? -1 : i - 1) * 0 + (i ? treadY(dir, i - 1) : FY), z], [x, treadY(dir, i), z], [x, treadY(dir, i), z + RUN]); }
+    edge.push([x, yEnd, ZFAR]);
+    for (const p of edge) { line(g, prev, p, C.dark, 1.6); prev = p; }
+    // 벽 손잡이와 그 아래 간접등
+    if (dir) {
+      const hh = 0.3, off = x < 0 ? 0.03 : -0.03;
+      line(g, [x + off, FY + hh, ZL + 0.2], [x + off, FY + hh, Z0], C.rail, 2.2, 0.9);
+      line(g, [x + off, FY + hh, Z0], [x + off, FY + dir * N * RISE + hh, ZEND], C.rail, 2.2, 0.9);
+      line(g, [x, FY + hh - 0.03, Z0], [x, FY + dir * N * RISE + hh - 0.03, ZEND], [255, 240, 200], 1.4, 0.8);
+    }
   }
 
-  function sideWall(g, x, dir) {
-    const ye = endY(dir);
-    const top = dir === 'up' ? ye + 2 * CY + 0.4 : CY + 0.2;
-    const edge = stepEdge(dir, x);
-    // 벽 아래쪽은 계단 톱니를 따라 내려온다 (곧은 비탈이면 경사로처럼 보인다)
-    poly(g, edge.concat([[x, top, ZEND], [x, top, ZN]]), depthFill(g, x, 0, ZN, ZEND, C.wall));
-    // 녹색 띠: 윗선은 계단 경사를 따라 곧게, 아랫선은 걸레받이처럼 단을 따라 꺾인다
-    const band = dir === 'up' ? 0.24 : 0.2;
-    poly(g, edge.concat([[x, ye + band, ZEND], [x, FY + band, Z0], [x, FY + band, ZN]]), depthFill(g, x, FY, ZN, ZEND, C.dado));
-    // 걸레받이: 톱니를 따라 어두운 선
-    for (let i = 1; i < edge.length; i++) line(g, edge[i - 1], edge[i], rgb([30, 34, 30], 0.9), 2);
-    // 손잡이
-    const off = x < 0 ? 0.035 : -0.035, hh = 0.27;
-    line(g, [x + off, FY + hh, ZN + 0.05], [x + off, FY + hh, Z0], rgb(C.rail), 3);
-    line(g, [x + off, FY + hh, Z0], [x + off, ye + hh, ZEND], rgb(C.rail), 3);
-    line(g, [x + off, FY + hh + 0.012, ZN + 0.05], [x + off, FY + hh + 0.012, Z0], rgb(C.railHi, 0.7), 1);
-    line(g, [x + off, FY + hh + 0.012, Z0], [x + off, ye + hh + 0.012, ZEND], rgb(C.railHi, 0.5), 1);
-  }
-
+  // 계단 한 줄 (xa..xb)
   function flight(g, xa, xb, dir) {
-    const ye = endY(dir);
-    // 끝 벽 (아래층·위층 층참의 벽)
-    poly(g, [[xa, ye, ZEND], [xb, ye, ZEND], [xb, ye + 2 * CY + 0.6, ZEND], [xa, ye + 2 * CY + 0.6, ZEND]], rgb(C.wall, fogK(ZEND) * (dir === 'up' ? 1.25 : 0.7)));
-    poly(g, [[xa, ye, ZEND], [xb, ye, ZEND], [xb, ye + 0.2, ZEND], [xa, ye + 0.2, ZEND]], rgb(C.dado, fogK(ZEND)));
     for (let i = N - 1; i >= 0; i--) {
-      const z = Z0 + i * RUN;
-      const k = fogK(z + RUN / 2) * (dir === 'down' ? 1 - i * 0.03 : 1);
-      if (dir === 'down') {
-        const y = FY - (i + 1) * RISE;
-        poly(g, [[xa, y, z], [xb, y, z], [xb, y, z + RUN], [xa, y, z + RUN]], rgb(C.tread, k));
-        poly(g, [[xa, y, z + RUN - 0.035], [xb, y, z + RUN - 0.035], [xb, y, z + RUN], [xa, y, z + RUN]], rgb(C.riser, k * 0.7));
-        poly(g, [[xa, y, z], [xb, y, z], [xb, y, z + 0.03], [xa, y, z + 0.03]], rgb(C.strip, k));
+      const z = Z0 + i * RUN, y0 = i ? treadY(dir, i - 1) : FY, y1 = treadY(dir, i);
+      if (dir > 0) {
+        face(g, [[xa, y1, z], [xb, y1, z], [xb, y1, z + RUN], [xa, y1, z + RUN]], C.tread, 1.12);   // 디딤판 (눈높이 위면 안 보인다)
+        face(g, [[xa, y0, z], [xb, y0, z], [xb, y1, z], [xa, y1, z]], C.riser, 1);                   // 챌판
+        face(g, [[xa, y1 - RISE * 0.3, z], [xb, y1 - RISE * 0.3, z], [xb, y1 - 0.014, z], [xa, y1 - 0.014, z]], C.riser, 0.66);
+        face(g, [[xa, y1 - 0.014, z], [xb, y1 - 0.014, z], [xb, y1, z], [xa, y1, z]], C.strip, 1);
       } else {
-        // 올려다보는 계단: 눈높이 아래 단은 디딤판이 보이고, 위로는 챌판만 차곡차곡 쌓인다
-        const y0 = FY + i * RISE, y1 = y0 + RISE;
-        if (y1 < 0) poly(g, [[xa, y1, z], [xb, y1, z], [xb, y1, z + RUN], [xa, y1, z + RUN]], rgb(C.tread, k * 1.12));
-        poly(g, [[xa, y0, z], [xb, y0, z], [xb, y1, z], [xa, y1, z]], rgb(C.riser, k * 1.05));
-        // 디딤판 코가 챌판 위쪽에 드리우는 그림자, 아래쪽은 앞 단의 디딤판에 닿아 조금 어둡다
-        poly(g, [[xa, y1 - RISE * 0.32, z], [xb, y1 - RISE * 0.32, z], [xb, y1 - 0.014, z], [xa, y1 - 0.014, z]], rgb(C.riser, k * 0.62));
-        poly(g, [[xa, y0, z], [xb, y0, z], [xb, y0 + RISE * 0.12, z], [xa, y0 + RISE * 0.12, z]], rgb(C.riser, k * 0.8));
-        poly(g, [[xa, y1 - 0.014, z], [xb, y1 - 0.014, z], [xb, y1, z], [xa, y1, z]], rgb(C.strip, k));
+        face(g, [[xa, y1, z], [xb, y1, z], [xb, y1, z + RUN], [xa, y1, z + RUN]], C.tread, 1.0 - i * 0.04);
+        face(g, [[xa, y1, z + RUN - 0.03], [xb, y1, z + RUN - 0.03], [xb, y1, z + RUN], [xa, y1, z + RUN]], C.riser, 0.55);
+        face(g, [[xa, y1, z], [xb, y1, z], [xb, y1, z + 0.026], [xa, y1, z + 0.026]], C.strip, 0.95);
       }
     }
   }
 
-  function landing(g, xa, xb) {
-    poly(g, [[xa, FY, ZN], [xb, FY, ZN], [xb, FY, Z0], [xa, FY, Z0]], depthFill(g, 0, FY, ZN, Z0, [124, 126, 120]));
-    if (xa < 0 && xb > 0) line(g, [xa, FY, Z0], [xb, FY, Z0], rgb(C.strip, 0.9), 2);
+  // 올라가는 계단의 옆면 (가운데 쪽): 위는 단 톱니, 아래는 슬래브 밑선
+  function flightSide(g, x) {
+    const top = [[x, FY, Z0]];
+    for (let i = 0; i < N; i++) { const z = Z0 + i * RUN; top.push([x, treadY(1, i), z], [x, treadY(1, i), z + RUN]); }
+    const bottom = [[x, YI - SLAB - RISE, ZEND], [x, FY - SLAB, Z0]];
+    face(g, top.concat(bottom), C.slab, 0.78);
+    for (let i = 1; i < top.length; i++) line(g, top[i - 1], top[i], C.dark, 1.2);
+    line(g, bottom[0], bottom[1], C.dark, 1.2);
   }
 
-  // 막힌 상태 그림
+  // 난간: 살대 + 손잡이 (x 고정, dir 방향 계단 위)
+  function railing(g, x, dir, z0 = Z0, z1 = ZEND) {
+    const hh = 0.34;
+    for (let z = z0 + RUN / 2; z < z1; z += RUN / 2) {
+      const yb = dir ? treadY(dir, Math.min(N - 1, Math.floor((z - Z0) / RUN))) : FY;
+      line(g, [x, yb, z], [x, (dir ? slope(dir, z) : FY) + hh, z], C.rail, 1, 0.85);
+    }
+    line(g, [x, (dir ? slope(dir, z0) : FY) + hh, z0], [x, (dir ? slope(dir, z1) : FY) + hh, z1], C.rail, 2.4, 1);
+  }
+
+  // 막힌 상태
   function obstacle(g, xa, xb, dir, state, rng) {
     if (!state || state === 'open') return;
+    const xm = (xa + xb) / 2;
     if (state === 'rubble') {
-      const zc = Z0 + 3.2 * RUN;
-      const yc = profile(dir, zc);
-      for (let i = 0; i < 26; i++) {
-        const x = xa + (xb - xa) * rng(), z = zc + (rng() - 0.3) * 4 * RUN;
-        const y = profile(dir, z) + rng() * 0.22;
-        const s = 0.05 + rng() * 0.09;
-        const k = 0.45 + rng() * 0.5;
-        poly(g, [[x - s, y - s * 0.6, z], [x + s * 0.7, y - s, z], [x + s, y + s * 0.4, z], [x - s * 0.3, y + s, z]], rgb([150, 146, 138], k * fogK(z)));
+      for (let i = 0; i < 30; i++) {
+        const x = xa + (xb - xa) * rng(), z = Z0 + (2 + rng() * 3) * RUN;
+        const y = slope(dir, z) + rng() * 0.2, sz = 0.04 + rng() * 0.08;
+        face(g, [[x - sz, y - sz * 0.5, z], [x + sz * 0.7, y - sz, z], [x + sz, y + sz * 0.4, z], [x - sz * 0.3, y + sz, z]], [150, 144, 134], 0.5 + rng() * 0.5);
       }
-      line(g, [xa + 0.05, yc + 0.3, zc - 0.2], [xb - 0.05, yc + 0.05, zc + 0.5], rgb([70, 60, 50]), 3);   // 부러진 보
-      line(g, [xa + 0.1, yc + 0.35, zc], [xa + 0.3, yc + 0.5, zc + 0.3], rgb([60, 40, 30]), 1.5);         // 철근
+      line(g, [xa + 0.05, slope(dir, Z0 + 2.5 * RUN) + 0.3, Z0 + 2.5 * RUN], [xb - 0.05, slope(dir, Z0 + 4.5 * RUN) + 0.05, Z0 + 4.5 * RUN], [70, 60, 50], 3);
       return;
     }
     if (state === 'shutter') {
-      const z = Z0 + (dir === 'down' ? 1.5 : 1.2) * RUN;
-      const yb = profile(dir, z);
-      const yt = dir === 'up' ? yb + 2 * CY + 0.2 : CY;
-      const k = fogK(z);
-      poly(g, [[xa, yb, z], [xb, yb, z], [xb, yt, z], [xa, yt, z]], rgb([120, 124, 126], k));
-      for (let y = yb; y < yt; y += 0.045) line(g, [xa, y, z], [xb, y, z], rgb([60, 62, 64], k), 1);
-      poly(g, [[xa, yt - 0.06, z], [xb, yt - 0.06, z], [xb, yt, z], [xa, yt, z]], rgb([60, 62, 64], k));
+      const z = Z0 + 1.5 * RUN, yb = treadY(dir, 1), yt = dir > 0 ? yb + 0.9 : FY + 0.75;
+      face(g, [[xa, yb, z], [xb, yb, z], [xb, yt, z], [xa, yt, z]], [122, 126, 128], 1);
+      for (let y = yb; y < yt; y += 0.05) line(g, [xa, y, z], [xb, y, z], [60, 62, 64], 0.8);
       return;
     }
-    // welded / chain: 계단 끝 층참의 비상문
-    const z = ZEND - 0.001, ye = endY(dir);
-    const xm = (xa + xb) / 2, dw = Math.min(0.2, (xb - xa) * 0.35);
-    const k = fogK(z) * (dir === 'up' ? 1.3 : 0.9);
-    poly(g, [[xm - dw, ye, z], [xm + dw, ye, z], [xm + dw, ye + 0.5, z], [xm - dw, ye + 0.5, z]], rgb([98, 104, 104], k));
-    poly(g, [[xm - dw * 0.5, ye + 0.52, z], [xm + dw * 0.5, ye + 0.52, z], [xm + dw * 0.5, ye + 0.58, z], [xm - dw * 0.5, ye + 0.58, z]], rgb([40, 150, 80], k * 1.3));
+    // welded / chain: 계단 끝 층참 벽의 비상문
+    const y = dir > 0 ? YI : YD, z = ZFAR - 0.002, dw = 0.17;
+    face(g, [[xm - dw, y, z], [xm + dw, y, z], [xm + dw, y + 0.5, z], [xm - dw, y + 0.5, z]], [98, 104, 104], 1.1);
+    face(g, [[xm - dw * 0.5, y + 0.53, z], [xm + dw * 0.5, y + 0.53, z], [xm + dw * 0.5, y + 0.59, z], [xm - dw * 0.5, y + 0.59, z]], [40, 160, 80], 1.4);
     if (state === 'welded') {
-      line(g, [xm - dw, ye, z], [xm - dw, ye + 0.5, z], rgb([210, 120, 40], k * 1.4), 2);
-      line(g, [xm + dw, ye, z], [xm + dw, ye + 0.5, z], rgb([210, 120, 40], k * 1.4), 2);
-      line(g, [xm - dw, ye + 0.25, z], [xm + dw, ye + 0.25, z], rgb([210, 120, 40], k * 1.4), 2);
+      for (const [a, b] of [[[xm - dw, y, z], [xm - dw, y + 0.5, z]], [[xm + dw, y, z], [xm + dw, y + 0.5, z]], [[xm - dw, y + 0.25, z], [xm + dw, y + 0.25, z]]]) line(g, a, b, [220, 130, 40], 2, 1.3);
     } else {
-      line(g, [xm - dw, ye + 0.08, z], [xm + dw, ye + 0.42, z], rgb([170, 170, 160], k * 1.3), 2.5);
-      line(g, [xm + dw, ye + 0.08, z], [xm - dw, ye + 0.42, z], rgb([170, 170, 160], k * 1.3), 2.5);
-      poly(g, [[xm - 0.03, ye + 0.2, z], [xm + 0.03, ye + 0.2, z], [xm + 0.03, ye + 0.28, z], [xm - 0.03, ye + 0.28, z]], rgb([190, 160, 60], k));
+      line(g, [xm - dw, y + 0.08, z], [xm + dw, y + 0.42, z], [176, 176, 166], 2.4, 1.2);
+      line(g, [xm + dw, y + 0.08, z], [xm - dw, y + 0.42, z], [176, 176, 166], 2.4, 1.2);
+      face(g, [[xm - 0.03, y + 0.2, z], [xm + 0.03, y + 0.2, z], [xm + 0.03, y + 0.28, z], [xm - 0.03, y + 0.28, z]], [196, 164, 60], 1.1);
     }
   }
 
@@ -184,47 +192,70 @@
 
   function drawStairs(g, s) {
     const rng = HE.makeRng(HE.strHash(JSON.stringify(s)));
-    const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, 'rgb(14, 16, 15)'); bg.addColorStop(0.5, 'rgb(30, 32, 30)'); bg.addColorStop(1, 'rgb(10, 11, 10)');
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
     const up = s.up, down = s.down;
-    // 내려가는 계단은 층참 끝에 서서 내려다보고, 올라가는 계단은 아래에서 올려다본다
-    if (up && down) { hz = 78; Z0 = 0.42; }
-    else if (down) { hz = 46; Z0 = 0.3; }
-    else { hz = 118; Z0 = 0.62; }
-    ZEND = Z0 + N * RUN;
-    if (up && down) {
-      // 층참: 왼쪽은 올라가는 계단, 오른쪽은 내려가는 계단, 가운데 난간
-      // 옆벽을 먼저 그리고 계단을 그 위에 (계단이 벽보다 앞에 있다)
-      sideWall(g, 0.5, 'down');
-      flight(g, 0.03, 0.5, 'down'); obstacle(g, 0.03, 0.5, 'down', down, rng);
-      sideWall(g, -0.5, 'up');
-      flight(g, -0.5, -0.03, 'up'); obstacle(g, -0.5, -0.03, 'up', up, rng);
-      landing(g, -0.5, 0.5);
-      // 가운데 칸막이 벽과 난간
-      poly(g, [[-0.03, FY, Z0], [0.03, FY, Z0], [0.03, FY + 0.32, Z0], [-0.03, FY + 0.32, Z0]], rgb(C.wall, fogK(Z0) * 0.9));
-      line(g, [-0.03, FY + 0.32, Z0], [-0.03, endY('up') + 0.32, ZEND], rgb(C.rail), 3);
-      line(g, [0.03, FY + 0.32, Z0], [0.03, endY('down') + 0.32, ZEND], rgb(C.rail), 3);
-      for (let i = 1; i < N; i += 2) {
-        const z = Z0 + i * RUN;
-        line(g, [-0.03, profile('up', z), z], [-0.03, profile('up', z) + 0.32, z], rgb(C.rail, 0.9), 1.5);
-        line(g, [0.03, profile('down', z), z], [0.03, profile('down', z) + 0.32, z], rgb(C.rail, 0.9), 1.5);
-      }
-      // 난간 쪽 계단 옆모서리도 톱니로
-      for (const [x, dir] of [[-0.03, 'up'], [0.03, 'down']]) {
-        const e = stepEdge(dir, x);
-        for (let i = 2; i < e.length; i++) line(g, e[i - 1], e[i], rgb([36, 38, 36]), 1.5);
-      }
+    // 층참 오른쪽 앞에 서서 왼쪽 앞으로 비스듬히 본다 (계단의 옆모습과 머리 위 위층 계단이 보이게)
+    // 눈높이는 사람 키 (1인칭 화면보다 높게): 내려가는 계단이 층참 모서리 뒤로 숨지 않게
+    cam = Object.assign({ x: 0.16, y: 0.2, z: -0.42, yaw: 0.24, hz: H * 0.36, f: 112 }, s.cam || {});
+    if (!down) cam = Object.assign({ x: 0.0, y: 0.2, z: -0.5, yaw: 0.44, hz: H * 0.38, f: 112 }, s.cam || {});    // 올라가기만: 오른쪽은 창고 벽
+    if (!up) cam = Object.assign({ x: -0.16, y: 0.16, z: -0.32, yaw: -0.36, hz: H * 0.3, f: 128 }, s.cam || {});   // 내려가기만: 오른쪽 아래를 본다
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, 'rgb(10, 11, 10)'); bg.addColorStop(1, 'rgb(4, 5, 4)');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+    // 끝 벽 (중간 층참)
+    face(g, [[XL, YD - 0.4, ZFAR], [XR, YD - 0.4, ZFAR], [XR, TOP, ZFAR], [XL, TOP, ZFAR]], C.wall, 0.95);
+    if (up) face(g, [[XL, YI, ZFAR], [-XM, YI, ZFAR], [-XM, YI + 0.24, ZFAR], [XL, YI + 0.24, ZFAR]], C.dado, 1);
+    // 계단이 없는 쪽: 층참이 조금 더 나가다 계단 밑 창고 벽으로 막힌다
+    const ZW = Z0 + 0.3;
+    const closed = (xa, xb) => {
+      face(g, [[xa, FY, Z0], [xb, FY, Z0], [xb, FY, ZW], [xa, FY, ZW]], C.floor, 1);
+      face(g, [[xa, FY, ZW], [xb, FY, ZW], [xb, FY + 0.24, ZW], [xa, FY + 0.24, ZW]], C.dado, 0.95);
+      face(g, [[xa, FY + 0.24, ZW], [xb, FY + 0.24, ZW], [xb, TOP, ZW], [xa, TOP, ZW]], C.wall, 0.95);
+      line(g, [xa, FY, ZW], [xb, FY, ZW], C.dark, 1.6);
+    };
+    // 왼쪽 반 (멀다): 왼벽, 올라가는 계단과 옆면·난간
+    sideWall(g, XL, up ? 1 : 0, 0.92);
+    if (up) {
+      flight(g, XL, -XM, 1);
+      obstacle(g, XL, -XM, 1, up, rng);
+      flightSide(g, -XM);
+      railing(g, -XM, 1);
     } else {
-      const dir = up ? 'up' : 'down';
-      sideWall(g, -0.5, dir); sideWall(g, 0.5, dir);
-      flight(g, -0.5, 0.5, dir);
-      obstacle(g, -0.5, 0.5, dir, up || down, rng);
-      landing(g, -0.5, 0.5);
+      closed(XL, -XM);
     }
-    // 천장과 비상등
-    poly(g, [[-0.5, CY, ZN], [0.5, CY, ZN], [0.5, CY, Z0 * 0.9], [-0.5, CY, Z0 * 0.9]], rgb([70, 72, 68]));
-    g.fillStyle = 'rgb(240, 236, 210)'; g.fillRect(W / 2 - 14, 14, 28, 5);
+    // 오른쪽 반 (카메라 쪽): 오른벽, 아래 중간 층참, 내려가는 계단
+    sideWall(g, XR, down ? -1 : 0, 0.82);
+    if (down) {
+      face(g, [[XM, YD, ZEND], [XR, YD, ZEND], [XR, YD, ZFAR], [XM, YD, ZFAR]], C.floor, 0.8);
+      flight(g, XM, XR, -1);
+      obstacle(g, XM, XR, -1, down, rng);
+    } else {
+      closed(XM, XR);
+    }
+    if (up) {
+      // 머리 위: 위 중간 층참 밑면과 앞 모서리, 거기서 되돌아 올라오는 위층 계단의 밑면 (창고 벽 뒤는 가려진다)
+      const zLim = down ? ZEND : ZW;
+      const soffitY = z => YI - SLAB + (YTOP - YI) * (ZEND - z) / (ZEND - Z0);
+      if (down) {
+        face(g, [[XM, YI - SLAB, ZEND], [XR, YI - SLAB, ZEND], [XR, YI - SLAB, ZFAR], [XM, YI - SLAB, ZFAR]], C.soffit, 0.9);
+        face(g, [[XM, YI - SLAB, ZEND], [XR, YI - SLAB, ZEND], [XR, YI, ZEND], [XM, YI, ZEND]], C.slab, 1.05);
+      }
+      for (let i = 0; i < 6; i++) {
+        const za = zLim - (zLim - Z0) * i / 6, zb = zLim - (zLim - Z0) * (i + 1) / 6;
+        face(g, [[XM, soffitY(za), za], [XR, soffitY(za), za], [XR, soffitY(zb), zb], [XM, soffitY(zb), zb]], C.soffit, 0.8);
+      }
+      // 밑면의 선형 조명
+      for (const t of [0.25, 0.6]) {
+        const z = ZEND - (ZEND - Z0) * t;
+        if (z < zLim) line(g, [XM + 0.08, soffitY(z) - 0.002, z], [XR - 0.08, soffitY(z) - 0.002, z], [255, 246, 220], 2.2, 1.2);
+      }
+    }
+    // 층참 바닥과 끝의 미끄럼 방지 띠
+    face(g, [[XL, FY, ZL], [XR, FY, ZL], [XR, FY, Z0], [XL, FY, Z0]], C.floor, 1.04);
+    if (up) line(g, [XL, FY, Z0 - 0.02], [-XM, FY, Z0 - 0.02], C.strip, 2.4, 0.9);
+    if (down) line(g, [XM, FY, Z0 - 0.02], [XR, FY, Z0 - 0.02], C.strip, 2.4, 0.9);
+    if (down) railing(g, XM, -1);
+    if (up && down) line(g, [XM, FY + 0.34, Z0], [-XM, FY + 0.34, Z0], C.rail, 2.4, 1);   // 두 난간을 잇는 꺾임
     sign(g, s.floor, s.label, !!up, !!down);
   }
 
