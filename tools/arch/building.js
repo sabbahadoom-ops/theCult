@@ -276,6 +276,12 @@ function loadBuilding(data) {
       stops.push({ floor: fl.id, x, y, dir, elevation: fl.elevation });
     }
     if ((cd.stops || []).length < 2) err(`${cw}: 정차가 2개 이상이어야 한다`);
+    // 계단·엘리베이터 공간에 정차 칸 말고 다닐 수 있는 칸이 있으면 계단실 너머로 걸어 들어갈 수 있다
+    for (const s of stops) {
+      const fl = model.floorById[s.floor], sp = fl.space(s.x, s.y);
+      const extra = sp.rects.flatMap(rectCells).filter(([x, y]) => fl.space(x, y) === sp && !(x === s.x && y === s.y)).length;
+      if (extra) warn(`${cw} 정차 ${s.floor}: ${cd.type} 공간 ${sp.id}에 정차 칸 말고 다닐 수 있는 칸이 ${extra}개 있다 → 계단실 너머로 들어갈 수 있으니 나머지는 solid로`);
+    }
     const core = { ...cd, aligned, stops: stops.slice().sort((a, b) => a.elevation - b.elevation) };
     model.cores.push(core);
     model.coreById[cd.id] = core;

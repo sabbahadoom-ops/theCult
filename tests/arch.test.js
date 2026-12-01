@@ -69,7 +69,8 @@ test('층마다 크기가 다르고, 맵은 (2W+1)×(2H+1)', () => {
 test('벽은 공간 경계에서 저절로 생기고, 개구부가 문·창·트인 경계가 된다', () => {
   assert.equal(edgeCh('1F', 0, 0, 'E'), '.', '같은 공간(원무과) 안');
   assert.equal(edgeCh('1F', 2, 0, 'E'), '#', '원무과 | 계단');
-  assert.equal(edgeCh('1F', 3, 0, 'S'), '.', '계단 공간 안 (층참 → 정차 칸)');
+  assert.equal(edgeCh('1F', 3, 0, 'S'), '#', '계단실 뒤는 막힌 칸 (정차 칸 너머로 못 들어간다)');
+  assert.equal(cellCh('1F', 3, 0), 'X');
   assert.equal(edgeCh('1F', 3, 1, 'S'), 'D', '계단 문');
   for (let x = 2; x <= 7; x++) assert.equal(edgeCh('1F', x, 3, 'N'), '.', `로비 트인 경계 x=${x}`);
   assert.equal(edgeCh('1F', 1, 3, 'E'), '#', '약국 | 로비');

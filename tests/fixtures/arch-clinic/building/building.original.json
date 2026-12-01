@@ -16,7 +16,8 @@
       "footprint": { "rects": [{ "x": 0, "y": 0, "w": 6, "h": 6 }], "voids": [{ "x": 0, "y": 3, "w": 2, "h": 3 }] },
       "spaces": [
         { "id": "linen", "type": "room", "name": "린넨실", "use": "storage", "rects": [{ "x": 0, "y": 0, "w": 1, "h": 2 }] },
-        { "id": "stairs_2f", "type": "stairs", "rects": [{ "x": 1, "y": 0, "w": 1, "h": 2 }] },
+        { "id": "stairs_2f", "type": "stairs", "rects": [{ "x": 1, "y": 1, "w": 1, "h": 1 }] },
+        { "id": "stairs_2f_shaft", "type": "solid", "rects": [{ "x": 1, "y": 0, "w": 1, "h": 1 }], "note": "계단실 뒤 막힌 칸" },
         { "id": "ward_a", "type": "room", "name": "병실 A", "no": "201", "use": "ward", "rects": [{ "x": 2, "y": 0, "w": 3, "h": 2 }] },
         { "id": "shaft_2f", "type": "solid", "rects": [{ "x": 5, "y": 0, "w": 1, "h": 1 }] },
         { "id": "elev_2f", "type": "elevator", "rects": [{ "x": 5, "y": 1, "w": 1, "h": 1 }] },
@@ -43,7 +44,8 @@
       "size": { "w": 10, "h": 6 },
       "spaces": [
         { "id": "office", "type": "room", "name": "원무과", "no": "101", "use": "office", "rects": [{ "x": 0, "y": 0, "w": 3, "h": 2 }] },
-        { "id": "stairs_1f", "type": "stairs", "rects": [{ "x": 3, "y": 0, "w": 1, "h": 2 }] },
+        { "id": "stairs_1f", "type": "stairs", "rects": [{ "x": 3, "y": 1, "w": 1, "h": 1 }] },
+        { "id": "stairs_1f_shaft", "type": "solid", "rects": [{ "x": 3, "y": 0, "w": 1, "h": 1 }], "note": "계단실 뒤 막힌 칸" },
         { "id": "exam", "type": "room", "name": "진료실", "no": "102", "use": "exam", "rects": [{ "x": 4, "y": 0, "w": 3, "h": 2 }] },
         { "id": "shaft_1f", "type": "solid", "rects": [{ "x": 7, "y": 0, "w": 1, "h": 1 }] },
         { "id": "elev_1f", "type": "elevator", "rects": [{ "x": 7, "y": 1, "w": 1, "h": 1 }] },

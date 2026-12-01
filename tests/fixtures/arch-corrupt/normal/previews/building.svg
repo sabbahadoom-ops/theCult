@@ -96,7 +96,7 @@
 <rect x="408" y="136" width="26" height="26" fill="#93c7a0"/>
 <rect x="434" y="136" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="162" width="26" height="26" fill="#e4e0d6"/>
-<rect x="44" y="162" width="26" height="26" fill="#93c7a0"/>
+<rect x="44" y="162" width="26" height="26" fill="#55585a"/>
 <rect x="70" y="162" width="26" height="26" fill="#f3ead7"/>
 <rect x="96" y="162" width="26" height="26" fill="#f3ead7"/>
 <rect x="122" y="162" width="26" height="26" fill="#f3ead7"/>
@@ -110,7 +110,7 @@
 <rect x="330" y="162" width="26" height="26" fill="#f3ead7"/>
 <rect x="356" y="162" width="26" height="26" fill="#f3ead7"/>
 <rect x="382" y="162" width="26" height="26" fill="#f3ead7"/>
-<rect x="408" y="162" width="26" height="26" fill="#93c7a0"/>
+<rect x="408" y="162" width="26" height="26" fill="#55585a"/>
 <rect x="434" y="162" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="188" width="26" height="26" fill="#e4e0d6"/>
 <rect x="44" y="188" width="26" height="26" fill="#e4e0d6"/>
@@ -237,6 +237,7 @@
 <line x1="44" y1="136" x2="44" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="136" x2="18" y2="162" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="70" y1="136" x2="70" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="44" y1="162" x2="70" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="148" y1="136" x2="148" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="226" y1="136" x2="226" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="252" y1="136" x2="252" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
@@ -244,6 +245,7 @@
 <line x1="304" y1="136" x2="304" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="408" y1="136" x2="408" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="434" y1="136" x2="434" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="408" y1="162" x2="434" y2="162" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="460" y1="136" x2="460" y2="162" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="44" y1="162" x2="44" y2="188" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="162" x2="18" y2="188" stroke="#4f9fd6" stroke-width="4"/>
@@ -442,7 +444,7 @@
 <rect x="408" y="398" width="26" height="26" fill="#93c7a0"/>
 <rect x="434" y="398" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="424" width="26" height="26" fill="#e4e0d6"/>
-<rect x="44" y="424" width="26" height="26" fill="#93c7a0"/>
+<rect x="44" y="424" width="26" height="26" fill="#55585a"/>
 <rect x="70" y="424" width="26" height="26" fill="#f3ead7"/>
 <rect x="96" y="424" width="26" height="26" fill="#f3ead7"/>
 <rect x="122" y="424" width="26" height="26" fill="#f3ead7"/>
@@ -456,7 +458,7 @@
 <rect x="330" y="424" width="26" height="26" fill="#f3ead7"/>
 <rect x="356" y="424" width="26" height="26" fill="#f3ead7"/>
 <rect x="382" y="424" width="26" height="26" fill="#f3ead7"/>
-<rect x="408" y="424" width="26" height="26" fill="#93c7a0"/>
+<rect x="408" y="424" width="26" height="26" fill="#55585a"/>
 <rect x="434" y="424" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="450" width="26" height="26" fill="#e4e0d6"/>
 <rect x="44" y="450" width="26" height="26" fill="#e4e0d6"/>
@@ -583,6 +585,7 @@
 <line x1="44" y1="398" x2="44" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="398" x2="18" y2="424" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="70" y1="398" x2="70" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="44" y1="424" x2="70" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="174" y1="398" x2="174" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="226" y1="398" x2="226" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="252" y1="398" x2="252" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
@@ -590,6 +593,7 @@
 <line x1="356" y1="398" x2="356" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="408" y1="398" x2="408" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="434" y1="398" x2="434" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="408" y1="424" x2="434" y2="424" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="460" y1="398" x2="460" y2="424" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="44" y1="424" x2="44" y2="450" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="424" x2="18" y2="450" stroke="#4f9fd6" stroke-width="4"/>
@@ -787,7 +791,7 @@
 <rect x="408" y="660" width="26" height="26" fill="#93c7a0"/>
 <rect x="434" y="660" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="686" width="26" height="26" fill="#e4e0d6"/>
-<rect x="44" y="686" width="26" height="26" fill="#93c7a0"/>
+<rect x="44" y="686" width="26" height="26" fill="#55585a"/>
 <rect x="70" y="686" width="26" height="26" fill="#f3ead7"/>
 <rect x="96" y="686" width="26" height="26" fill="#f3ead7"/>
 <rect x="122" y="686" width="26" height="26" fill="#f3ead7"/>
@@ -801,7 +805,7 @@
 <rect x="330" y="686" width="26" height="26" fill="#f3ead7"/>
 <rect x="356" y="686" width="26" height="26" fill="#f3ead7"/>
 <rect x="382" y="686" width="26" height="26" fill="#f3ead7"/>
-<rect x="408" y="686" width="26" height="26" fill="#93c7a0"/>
+<rect x="408" y="686" width="26" height="26" fill="#55585a"/>
 <rect x="434" y="686" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="712" width="26" height="26" fill="#e4e0d6"/>
 <rect x="44" y="712" width="26" height="26" fill="#e4e0d6"/>
@@ -931,6 +935,7 @@
 <line x1="44" y1="660" x2="44" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="660" x2="18" y2="686" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="70" y1="660" x2="70" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="44" y1="686" x2="70" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="174" y1="660" x2="174" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="226" y1="660" x2="226" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="252" y1="660" x2="252" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
@@ -938,6 +943,7 @@
 <line x1="304" y1="660" x2="304" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="408" y1="660" x2="408" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="434" y1="660" x2="434" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="408" y1="686" x2="434" y2="686" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="460" y1="660" x2="460" y2="686" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="44" y1="686" x2="44" y2="712" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="686" x2="18" y2="712" stroke="#4f9fd6" stroke-width="4"/>
@@ -1134,7 +1140,7 @@
 <rect x="408" y="922" width="26" height="26" fill="#93c7a0"/>
 <rect x="434" y="922" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="948" width="26" height="26" fill="#e4e0d6"/>
-<rect x="44" y="948" width="26" height="26" fill="#93c7a0"/>
+<rect x="44" y="948" width="26" height="26" fill="#55585a"/>
 <rect x="70" y="948" width="26" height="26" fill="#f3ead7"/>
 <rect x="96" y="948" width="26" height="26" fill="#f3ead7"/>
 <rect x="122" y="948" width="26" height="26" fill="#f3ead7"/>
@@ -1148,7 +1154,7 @@
 <rect x="330" y="948" width="26" height="26" fill="#f3ead7"/>
 <rect x="356" y="948" width="26" height="26" fill="#f3ead7"/>
 <rect x="382" y="948" width="26" height="26" fill="#f3ead7"/>
-<rect x="408" y="948" width="26" height="26" fill="#93c7a0"/>
+<rect x="408" y="948" width="26" height="26" fill="#55585a"/>
 <rect x="434" y="948" width="26" height="26" fill="#e4e0d6"/>
 <rect x="18" y="974" width="26" height="26" fill="#e4e0d6"/>
 <rect x="44" y="974" width="26" height="26" fill="#e4e0d6"/>
@@ -1274,6 +1280,7 @@
 <line x1="44" y1="922" x2="44" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="922" x2="18" y2="948" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="70" y1="922" x2="70" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="44" y1="948" x2="70" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="148" y1="922" x2="148" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="226" y1="922" x2="226" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="252" y1="922" x2="252" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
@@ -1281,6 +1288,7 @@
 <line x1="304" y1="922" x2="304" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="408" y1="922" x2="408" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="434" y1="922" x2="434" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
+<line x1="408" y1="948" x2="434" y2="948" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="460" y1="922" x2="460" y2="948" stroke="#4f9fd6" stroke-width="4"/>
 <line x1="44" y1="948" x2="44" y2="974" stroke="#1d1d1d" stroke-width="3" stroke-linecap="square"/>
 <line x1="18" y1="948" x2="18" y2="974" stroke="#4f9fd6" stroke-width="4"/>

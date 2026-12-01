@@ -229,7 +229,9 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 아직 엔진에 없는 것은 근사하고 경고한다: `void`(아트리움) → 진입 불가 칸. 실내 유리는 엔진이 간유리로 그려서 아트리움 너머 아래층은 보이지 않는다.
 - 예시와 테스트: `tests/fixtures/arch-clinic/` (B1 12×8 · 1F 10×6 · 2F 6×6, origin이 서로 다름, 계단·엘리베이터·화물 리프트, 아트리움), `tests/arch.test.js`, `test_validate.py`의 `test_arch_clinic_passes`.
 
-## 건축물 생성기 (`tools/archgen/`, archgen-2)
+## 건축물 생성기 (`tools/archgen/`, archgen-2.1)
+
+> archgen-2.1: 계단실도 엘리베이터처럼 정차 칸 한 칸만 통행 공간이고 뒤는 막힌 샤프트(`<코어>_shaft`, solid). 2에서는 계단 공간이 가운데 블록 깊이 전체라 계단 칸을 지나 뒤 칸으로 들어갈 수 있었다 (플레이 테스트 지적). 배치·난수는 같아서 같은 seed면 계단 뒤 칸만 달라진다.
 
 seed와 건물 유형에서 `building.original.json` 초안을 만든다 (설계 노트 Phase B). 매 플레이마다 다른 맵을 만드는 용도가 아니라, 후보를 뽑아 보고 하나를 골라(채택) 손으로 고친 뒤 고정하는 도구다.
 

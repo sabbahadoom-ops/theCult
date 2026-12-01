@@ -25,7 +25,7 @@ const TYPES = require('./types');
 const { loadBuilding, DIRS, DV, edgeKey } = require('../arch/building');
 const { floorMetrics } = require('../arch/metrics');
 
-const VERSION = 'archgen-2';
+const VERSION = 'archgen-2.1';   // 2.1: 계단실도 정차 칸 한 칸 + 뒤는 막힌 샤프트
 
 class GenError extends Error {}
 
@@ -386,20 +386,15 @@ function attempt(typeName, T, opts, seed) {
       if (co.band === 'center') {
         if (lx < 1 || lx > W - 2) throw new GenError(`${co.id}가 ${lv.id}의 가운데 블록 밖이다`);
         const stopRow = co.door === 'N' ? c0 : c1;
-        if (co.type === 'stairs') fl.take(co.id, 'stairs', [{ x: lx, y: c0, w: 1, h: c }]);
-        else {
-          if (c > 1) fl.take(`${co.id}_shaft`, 'solid', [{ x: lx, y: co.door === 'N' ? c0 + 1 : c0, w: 1, h: c - 1 }]);
-          fl.take(co.id, 'elevator', [{ x: lx, y: stopRow, w: 1, h: 1 }]);
-        }
+        // 계단·엘리베이터 모두 정차 칸 한 칸만 통행 공간이고, 그 뒤는 막힌 샤프트 (계단실 너머로 들어가지 못하게)
+        if (c > 1) fl.take(`${co.id}_shaft`, 'solid', [{ x: lx, y: co.door === 'N' ? c0 + 1 : c0, w: 1, h: c - 1 }]);
+        fl.take(co.id, co.type, [{ x: lx, y: stopRow, w: 1, h: 1 }]);
         fl.open('door', lx, stopRow, co.door);
         co.stopRow = stopRow;
       } else {
         if (lx < 0 || lx >= W) throw new GenError(`${co.id}가 ${lv.id} 밖이다`);
-        if (co.type === 'stairs') fl.take(co.id, 'stairs', [{ x: lx, y: 0, w: 1, h: a }]);
-        else {
-          if (a > 1) fl.take(`${co.id}_shaft`, 'solid', [{ x: lx, y: 0, w: 1, h: a - 1 }]);
-          fl.take(co.id, 'elevator', [{ x: lx, y: a - 1, w: 1, h: 1 }]);
-        }
+        if (a > 1) fl.take(`${co.id}_shaft`, 'solid', [{ x: lx, y: 0, w: 1, h: a - 1 }]);
+        fl.take(co.id, co.type, [{ x: lx, y: a - 1, w: 1, h: 1 }]);
         fl.open('door', lx, a - 1, 'S');
         co.stopRow = a - 1;
       }

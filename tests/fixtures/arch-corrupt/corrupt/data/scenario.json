@@ -5,7 +5,7 @@
     "schemaVersion": 1,
     "source": {
       "by": "archgen",
-      "version": "archgen-2",
+      "version": "archgen-2.1",
       "type": "hospital",
       "seed": 412,
       "attempt": 0,
