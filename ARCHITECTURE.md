@@ -100,7 +100,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 종류째 해결 | 규칙을 풀면(증서·몸통 숨기기·공양·암호) 그 종류가 다시 나타나지 않는다. 해결 경험치. 도감에 "해결" 도장 | `Game.resolveSpecies`, `state.resolved` |
 | 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
-| 물건 그림 | 고전 DRPG식: 서 있는 물건은 내가 선 칸의 중심을 향한 그림 판(빌보드 — 화면이 아니라 자리를 보므로 제자리에서 돌 때는 판이 그대로 있고 원근대로 기울어 보인다. 세로줄마다 광선과 판의 교점으로 그린다. 서 있는 쪽에 따라 옆면·끝면), 벽걸이는 칸을 비우고 뒤쪽 벽 면에 붙인 그림(`render: "wall"`). 그림이 없는 것만 색 상자 | `Renderer.drawFaceSprite`, `drawWalls`(decals), `Game.wallObjectAhead` |
+| 물건 그림 | 고전 DRPG식: 서 있는 물건은 내가 선 칸의 중심을 향한 그림 판(빌보드 — 화면이 아니라 자리를 보므로 제자리에서 돌 때는 판이 그대로 있고 원근대로 기울어 보인다. 세로줄마다 광선과 판의 교점으로 그린다. 판은 상자의 내 쪽 앞면 자리로 당겨 세운다. 서 있는 쪽에 따라 옆면·끝면), 벽걸이는 칸을 비우고 뒤쪽 벽 면에 붙인 그림(`render: "wall"`). 그림이 없는 것만 색 상자 | `Renderer.drawFaceSprite`, `drawWalls`(decals), `Game.wallObjectAhead` |
 | 전투 연출 | 스프라이트 시트(`data/fx.json`, PVFX Foundry CC0)를 프레임 시간대로 재생한다. 맞힐 때: 무기별 자국(베기·타격·사격) + 급소·약점 번쩍임·내성 방패 + 적 흔들림 + 피해 숫자. 맞을 때: 화면 가운데 할퀸 자국·붉은 테두리·흔들림 (방어·주술 강공격은 다르게). 쓰러뜨림 터짐, 물러남 정화, 의례·봉인 문양, 회복 빛. 적에게 붙는 연출은 그 적 그림의 자리(`slot.geo`)를 따라간다. 시트가 없으면 점으로 그린 연출로 대신한다. 빗나감·회피·흡수 글자 | `Renderer.playFx`·`drawSpriteFx`·`drawBattleFx`, `UI.battleFx`·`pop`, `Battle.fx` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |

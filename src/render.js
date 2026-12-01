@@ -640,7 +640,13 @@
       let img = front, flip = false;
       if (end && longY === alongY) img = end;
       else if (end) flip = longY ? look === 'W' : look === 'S';
-      this.drawBillboard(o, cam, false, Object.assign(img, { worldH: m.h }), flip);
+      // 판은 칸 가운데가 아니라 물건의 내 쪽 가장자리에 세운다 (상자의 앞면 자리 — 가운데면 칸 안쪽 깊숙이 물러나 보인다).
+      // 상자 반폭 hx·hy를 나를 향한 방향으로 비춘 거리, 앞면이 정해진 물건은 동서를 보면 w·d가 바뀐다
+      const sideways = o.obj.facing === 'E' || o.obj.facing === 'W';
+      const hx = (sideways ? m.d : m.w) / 2, hy = (sideways ? m.w : m.d) / 2;
+      const vl = Math.hypot(vx, vy) || 1;
+      const ahead = Math.min(0.45, hx * Math.abs(vx) / vl + hy * Math.abs(vy) / vl);
+      this.drawBillboard(o, cam, false, Object.assign(img, { worldH: m.h }), flip, ahead);
       return true;
     }
 
@@ -738,7 +744,8 @@
     // 빌보드: 칸 가운데 선 판. 화면이 아니라 내가 서 있는 칸의 중심을 향한다 —
     // 제자리에서 돌 때는 판이 그대로 있고 원근대로 기울어 보인다 (화면을 향하면 돌 때마다 그림이 나를 따라 돈다).
     // 걸어서 자리를 옮기면 그쪽으로 천천히 돌아선다. 세로줄마다 광선과 판의 교점을 구해 그린다.
-    drawBillboard(o, cam, wire, sprite, flip) {
+    // forward: 판을 칸 가운데에서 나 쪽으로 당기는 거리 (물건의 앞면 자리, drawFaceSprite)
+    drawBillboard(o, cam, wire, sprite, flip, forward) {
       const spr = sprite || this.sprite(o.obj.model);
       if (!spr) return this.drawBox(o, cam, wire);
       let cx = o.x + 0.5, cy = o.y + 0.5;
@@ -749,7 +756,7 @@
       vx /= dist; vy /= dist;
       // 평소에는 칸 가운데. object.approach인 NPC는 조사(대화)하는 동안 앞쪽 경계를 살짝 넘어
       // 다가온다 (가까워지는 만큼 커진다). 끝나면 제자리로. 거리는 Game.approachInset.
-      const inset = o.obj.approach ? this.game.approachInset(this.floorId, o.L, this.now) : 0;
+      const inset = (o.obj.approach ? this.game.approachInset(this.floorId, o.L, this.now) : 0) + (forward || 0);
       cx += vx * inset; cy += vy * inset;
       // 판의 가로 방향: 판에서 나를 볼 때의 오른쪽 (카메라의 r = f를 돌린 것과 같은 쪽)
       const ux = vy, uy = -vx;
