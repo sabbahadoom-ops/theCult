@@ -15,7 +15,7 @@
 index.html, style.css     화면 뼈대와 스타일 (개발용: 로컬 서버로 연다)
 src/
   core.js       네임스페이스 HE, 방향, 설정값(CONFIG), 플레이어 기본값(PLAYER), 시드 난수, 조사(josa)
-  map.js        텍스트 맵 해석(Floor), 시나리오 읽기(buildWorld / loadWorld)
+  map.js        텍스트 맵 해석(Floor), 시나리오 읽기(buildWorld / loadWorld — data/fx.json 전투 연출은 있으면 world.fx)
   rules.js      상태(newState), 조건·플래그 범위·문·막는 오브젝트·구역·조명 (Rules)
   script.js     이벤트 명령 해석기 (runScript), ScriptAbort / GameOver
   combat.js     턴제 전투 (Battle), 보스 고유 규칙 (HE.Behaviors), 회복 아이템, 경험치, 자동 전투(테스트용)
@@ -101,7 +101,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
 | 물건 그림 | 고전 DRPG식: 서 있는 물건은 카메라를 보는 그림(빌보드, 보는 방향에 따라 옆면·끝면), 벽걸이는 칸을 비우고 뒤쪽 벽 면에 붙인 그림(`render: "wall"`). 그림이 없는 것만 색 상자 | `Renderer.drawFaceSprite`, `drawWalls`(decals), `Game.wallObjectAhead` |
-| 전투 연출 | 맞힐 때: 무기에 따라 베인 섬광·방사형 충격·폭발과 불꽃 + 적 흔들림 + 피해 숫자(약점·급소는 색과 크기, 한순간 흰 번쩍임). 맞을 때: 할퀸 붉은 자국·붉은 테두리·화면 흔들림 + 피해 숫자(주술 강공격은 더 굵게·크게). 빗나감·회피·흡수 글자 | `Renderer.drawBattleFx`, `UI.battleFx`·`pop` |
+| 전투 연출 | 스프라이트 시트(`data/fx.json`, PVFX Foundry CC0)를 프레임 시간대로 재생한다. 맞힐 때: 무기별 자국(베기·타격·사격) + 급소·약점 번쩍임·내성 방패 + 적 흔들림 + 피해 숫자. 맞을 때: 화면 가운데 할퀸 자국·붉은 테두리·흔들림 (방어·주술 강공격은 다르게). 쓰러뜨림 터짐, 물러남 정화, 의례·봉인 문양, 회복 빛. 적에게 붙는 연출은 그 적 그림의 자리(`slot.geo`)를 따라간다. 시트가 없으면 점으로 그린 연출로 대신한다. 빗나감·회피·흡수 글자 | `Renderer.playFx`·`drawSpriteFx`·`drawBattleFx`, `UI.battleFx`·`pop`, `Battle.fx` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |

@@ -121,6 +121,8 @@
         case 'crit': this.noise(t, 0.14, 'highpass', 1100, 0.45); this.tone(t, 320, 0.12, 'square', 0.09, 70); this.tone(t + 0.05, 900, 0.1, 'triangle', 0.06, 300); break;   // 급소·약점
         case 'hurt': this.tone(t, 60, 0.25, 'sine', 0.45); this.noise(t, 0.15, 'lowpass', 600, 0.35); break;
         case 'heal': this.tone(t, 440, 0.4, 'sine', 0.1, 880); break;
+        case 'spell': this.tone(t, 147, 1.1, 'sawtooth', 0.05, 98); this.tone(t, 220, 1.1, 'triangle', 0.07, 233); this.noise(t + 0.1, 0.8, 'bandpass', 900, 0.08, 6); break;   // 의례·봉인
+        case 'purify': [784, 988, 1175].forEach((f, i) => this.tone(t + i * 0.07, f, 0.8, 'sine', 0.05)); break;   // 물러남 (향·암호·증서·숨기기)
         case 'win': [392, 523, 659].forEach((f, i) => this.tone(t + i * 0.1, f, 0.5, 'triangle', 0.08)); break;
         case 'death': this.tone(t, 110, 2.2, 'sawtooth', 0.12, 30); break;
         default: break;

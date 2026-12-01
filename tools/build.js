@@ -12,9 +12,12 @@ const scenario = (process.argv[2] || 'hospital-escape').replace(/[^\w-]/g, '');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 
 const sc = JSON.parse(read(`${scenario}/data/scenario.json`));
+// 전투 연출 스프라이트 정의 (없어도 된다)
+const fxPath = path.join(ROOT, scenario, 'data', 'fx.json');
+const fx = fs.existsSync(fxPath) ? JSON.parse(fs.readFileSync(fxPath, 'utf8')) : {};
 const maps = {};
 for (const f of Object.values(sc.floors)) maps[f.map] = read(`${scenario}/${f.map}`);
-// 그림(몬스터 기본·상태별, 빌보드)은 data URI로 넣는다 (서버 없이 열어도, Artifact에서도 보이게)
+// 그림(몬스터 기본·상태별, 빌보드, 물건, 전투 연출)은 data URI로 넣는다 (서버 없이 열어도, Artifact에서도 보이게)
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const artPaths = [];
 for (const m of Object.values(sc.monsters || {})) {
@@ -23,6 +26,7 @@ for (const m of Object.values(sc.monsters || {})) {
 }
 for (const sp of Object.values(sc.sprites || {})) if (sp.image) artPaths.push(sp.image);
 for (const f of Object.values(sc.faces || {})) for (const k of ['image', 'open', 'end']) if (f[k]) artPaths.push(f[k]);   // 물건 그림 (앞면·연 모습·끝면)
+for (const d of Object.values(fx)) if (d && d.image) artPaths.push(d.image);   // 전투 연출 시트
 const images = {};
 for (const p of artPaths) {
   if (images[p]) continue;
@@ -30,7 +34,7 @@ for (const p of artPaths) {
   if (!mime) throw new Error(`그림 형식을 모른다: ${p}`);
   images[p] = `data:${mime};base64,` + fs.readFileSync(path.join(ROOT, scenario, p)).toString('base64');
 }
-const bundle = `window.HE_BUNDLE = ${JSON.stringify({ scenario: sc, maps, images }).replace(/</g, '\\u003c')};`;
+const bundle = `window.HE_BUNDLE = ${JSON.stringify({ scenario: sc, maps, images, fx }).replace(/</g, '\\u003c')};`;
 
 let html = read('index.html');
 html = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`);

@@ -300,6 +300,30 @@ class Game:
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
+        self.check_fx()
+
+    def check_fx(self):
+        # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다
+        p = os.path.join(self.root, 'data', 'fx.json')
+        if not os.path.isfile(p): return
+        try:
+            fx = json.load(open(p, encoding='utf-8'))
+        except ValueError as e:
+            self.errors.append(f'data/fx.json을 읽을 수 없음: {e}'); return
+        for name, d in fx.items():
+            if name.startswith('_'): continue
+            img = os.path.join(self.root, d.get('image', ''))
+            if not d.get('image') or not os.path.isfile(img):
+                self.errors.append(f'연출 {name}의 그림 {d.get("image")}이 없음'); continue
+            with open(img, 'rb') as f: head = f.read(24)
+            sw, sh = (int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')) if head[:8] == b'\x89PNG\r\n\x1a\n' else (None, None)
+            frames = d.get('frames') or []
+            if not frames: self.errors.append(f'연출 {name}에 프레임이 없음')
+            for i, fr in enumerate(frames):
+                if len(fr) != 5 or fr[4] <= 0:
+                    self.errors.append(f'연출 {name}의 프레임 {i}가 [x, y, w, h, ms] 꼴이 아님'); break
+                if sw is not None and (fr[0] + fr[2] > sw or fr[1] + fr[3] > sh):
+                    self.errors.append(f'연출 {name}의 프레임 {i}가 시트({sw}×{sh}) 밖'); break
 
     def check_items_and_topics(self):
         """소지품 칸(bag)·다 쓴 조건(doneWhen의 door)·단서 주제(journal topic, journalTopics)"""

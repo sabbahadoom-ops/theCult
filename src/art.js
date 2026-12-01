@@ -257,6 +257,9 @@
       return cache['s:' + model];
     },
     has: id => !!MONSTERS[id],
+    // 전투 연출 시트: { w, h, data, def: { size, pivot, frames: [[x, y, w, h, ms], …] } } 또는 null
+    fx(name) { return cache['fx:' + name] || null; },
+
     // 상자 오브젝트의 앞면 그림 (scenario faces.<model>.image). 없으면 null → 렌더러는 원래 무늬를 쓴다.
     //   side: 그림 좌우 가장자리의 평균 색 (상자 옆면·윗면 색으로 쓴다)
     face(model) {
@@ -347,6 +350,8 @@
         if (fc.image) add('f:' + model, fc.image, FACE_H);
         for (const k of ['open', 'end']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면
       }
+      // 전투 연출 스프라이트 시트 (data/fx.json) — 줄이지 않고 그대로 (렌더러가 프레임을 잘라 키운다)
+      for (const [name, d] of Object.entries(world.fx || {})) if (d && d.image) add('fx:' + name, d.image, Infinity, { def: d });
       for (const [model, sp] of Object.entries(sc.sprites || {})) {
         if (!sp.image) continue;
         const proc = this.sprite(model);

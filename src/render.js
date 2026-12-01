@@ -13,6 +13,8 @@
   const NEAR = 0.02;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
+  // 전투 연출 스프라이트(data/fx.json)를 키우는 배율 — 적 그림 폭(100~160점)에 맞춘다
+  const FX_SCALE = { slash: 1.05, blunt: 1.9, shot: 1.25, crit: 1.3, resist: 1.5, absorb: 1.3, burst: 1.35, ritual: 2.2, seal: 1.6, purify: 2.1, heal: 2.2, claw: 3.3 };
   const GLIDE_MS = 420;  // 떠도는 실루엣이 한 칸 미끄러지는 시간 (플레이어 걸음보다 느릿하게)
   const VANISH_MS = 900; // 환영이 흩어지는 시간
   const EYE = [215, 50, 36];
@@ -69,6 +71,8 @@
       this.dither = true;
       this.enemyFx = [];
       this.screenFx = [];   // 전투 중 화면 전체 연출 (맞았을 때 할퀸 자국)
+      this.sprFx = [];      // 재생 중인 연출 스프라이트 (playFx)
+      this.fxSeq = 0;
       // 세로줄별 광선 결과
       this.zbuf = new Float32Array(W);
       this.top = new Float32Array(W);
@@ -1011,19 +1015,107 @@
       }
     }
 
+    // 적 하나에 거는 연출. 스프라이트(data/fx.json)가 있으면 그것을, 없으면 drawBattleFx가 점으로 그린다.
+    //   hit {type, tag, crit, mode}  무기 종류별 자국 (베기·타격·사격) + 급소·약점이면 번쩍임, 내성이면 막히는 방패
+    //   absorb                       빨려 들어가는 소용돌이 (코아굴라)
+    //   kill {pacified, quiet}       쓰러지면 터짐, 물러나면(향·암호·증서·숨기기) 정화되는 빛, quiet면 아무것도
+    //   spell {fx}                   의례·봉인 같은 고유 명령의 연출 (fx 이름 그대로)
     enemyEffect(kind, idx, t, info) {
       const fx = this.enemyFx[idx] = this.enemyFx[idx] || {};
-      if (kind === 'hit') { fx.hitAt = t; fx.hitInfo = info || {}; }
-      if (kind === 'absorb') fx.absorbAt = t;
-      if (kind === 'kill') fx.killAt = t;
+      info = info || {};
+      if (kind === 'hit') {
+        fx.hitAt = t; fx.hitInfo = info;
+        const hot = info.crit || info.tag === 'weak';
+        const name = info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt';
+        fx.hitSprite = this.playFx(name, t, { at: idx, ay: 0.42, jitter: 8, scale: FX_SCALE[name] * (hot ? 1.2 : 1), flip: (this.fxSeq & 1) === 1 });
+        if (hot) this.playFx('crit', t, { at: idx, ay: 0.42, scale: FX_SCALE.crit, delay: 60 });
+        else if (info.tag === 'resist') this.playFx('resist', t, { at: idx, ay: 0.45, scale: FX_SCALE.resist, delay: 40 });
+      }
+      if (kind === 'absorb') { fx.absorbAt = t; fx.absorbSprite = this.playFx('absorb', t, { at: idx, ay: 0.45, scale: FX_SCALE.absorb }); }
+      if (kind === 'kill') {
+        fx.killAt = t;
+        if (info.pacified) this.playFx('purify', t, { at: idx, ay: 0.97, scale: FX_SCALE.purify });
+        else if (!info.quiet) this.playFx('burst', t, { at: idx, ay: 0.5, scale: FX_SCALE.burst, delay: 120 });
+      }
+      if (kind === 'spell' && info.fx) this.playFx(info.fx, t, { at: idx, ay: 0.5, scale: FX_SCALE[info.fx] || 1.5 });
     }
 
-    resetEnemyFx() { this.enemyFx = []; this.screenFx = []; }
+    resetEnemyFx() { this.enemyFx = []; this.screenFx = []; this.sprFx = []; }
 
-    // 화면 전체 연출: claw — 내가 맞았을 때 대각선으로 할퀸 붉은 자국과 붉은 테두리 (주술 강공격이면 더 굵고 많이)
-    screenEffect(kind, t, info) { this.screenFx.push({ kind, t0: t, info: info || {} }); }
+    // 화면 전체 연출
+    //   claw {special, defend}  내가 맞았을 때: 화면 가운데를 할퀴는 자국 + 붉은 테두리 (주술 강공격이면 터짐까지, 방어 중이면 방패)
+    //   bleed                   스스로 치른 대가 (의례): 붉은 테두리만
+    //   heal                    회복: 화면 아래에서 빛이 솟는다
+    screenEffect(kind, t, info) {
+      info = info || {};
+      const f = { kind, t0: t, info };
+      if (kind === 'claw') {
+        const off = ((this.fxSeq * 29) % 41) - 20;
+        f.sprite = this.playFx('claw', t, { x: W / 2 + off, y: H * 0.47, scale: FX_SCALE.claw * (info.defend ? 0.75 : info.special ? 1.15 : 1), flip: (this.fxSeq & 1) === 1 });
+        if (info.special) this.playFx('burst', t, { x: W / 2, y: H * 0.5, scale: 2.2 });
+        if (info.defend) this.playFx('resist', t, { x: W / 2, y: H * 0.66, scale: 2.4, delay: 30 });
+      }
+      if (kind === 'heal') this.playFx('heal', t, { x: W / 2, y: H - 8, scale: FX_SCALE.heal });
+      this.screenFx.push(f);
+    }
 
-    // ---------------------------------------------------------------- 전투 연출 (점 단위로 그린다)
+    // 연출 스프라이트 하나를 재생 목록에 넣는다. 그림이 없으면 false (점으로 그린 연출로 대신한다).
+    //   at: 적 번호 (그 적 그림 위 ax·ay 비율 자리에 붙는다) 또는 x·y: 화면 좌표. pivot이 그 자리에 온다.
+    //   scale · flip(좌우) · delay(ms) · jitter(자리를 조금씩 흩는 폭)
+    playFx(name, t, o) {
+      const sheet = HE.Art && HE.Art.fx ? HE.Art.fx(name) : null;
+      if (!sheet || !sheet.def || !sheet.def.frames || !sheet.def.frames.length) return false;
+      const seq = ++this.fxSeq, j = o.jitter || 0;
+      const total = sheet.def.frames.reduce((a, f) => a + f[4], 0);
+      this.sprFx.push(Object.assign({ ax: 0.5, ay: 0.5, scale: 1, flip: false },
+        o, { sheet, t0: t + (o.delay || 0), total, dx: j ? (seq * 37) % (2 * j + 1) - j : 0, dy: j ? (seq * 53) % (2 * j + 1) - j : 0 }));
+      if (this.sprFx.length > 24) this.sprFx.shift();
+      return true;
+    }
+
+    drawSpriteFx(t) {
+      this.sprFx = this.sprFx.filter(s => t - s.t0 < s.total);
+      for (const s of this.sprFx) {
+        const age = t - s.t0;
+        if (age < 0) continue;
+        const fr = s.sheet.def.frames;
+        let k = 0, acc = fr[0][4];
+        while (k < fr.length - 1 && age >= acc) acc += fr[++k][4];
+        let x = s.x, y = s.y;
+        if (s.at != null) {
+          const g = this.enemyFx[s.at] && this.enemyFx[s.at].geo;
+          if (g && g.w != null) { x = g.cx - g.w / 2 + s.ax * g.w; y = g.top + s.ay * g.h; }
+          else { x = W / 2; y = H * 0.45; }
+        }
+        this.blitFx(s.sheet, fr[k], x + s.dx, y + s.dy, s.scale, s.flip);
+      }
+    }
+
+    // 시트의 프레임 하나를 pivot이 (x, y)에 오게 scale배로 찍는다 (가까운 점, 알파 섞기)
+    blitFx(sheet, f, x, y, scale, flip) {
+      const [sx, sy, fw, fh] = f, piv = sheet.def.pivot || [fw / 2, fh / 2];
+      const px = this.px, data = sheet.data, sw = sheet.w;
+      const left = x - (flip ? fw - piv[0] : piv[0]) * scale, top = y - piv[1] * scale;
+      const xa = Math.max(0, Math.floor(left)), xb = Math.min(W - 1, Math.ceil(left + fw * scale));
+      const ya = Math.max(0, Math.floor(top)), yb = Math.min(H - 1, Math.ceil(top + fh * scale));
+      for (let yy = ya; yy <= yb; yy++) {
+        const ty = Math.floor((yy + 0.5 - top) / scale);
+        if (ty < 0 || ty >= fh) continue;
+        const row = (sy + ty) * sw + sx;
+        for (let xx = xa; xx <= xb; xx++) {
+          let tx = Math.floor((xx + 0.5 - left) / scale);
+          if (tx < 0 || tx >= fw) continue;
+          if (flip) tx = fw - 1 - tx;
+          const si = (row + tx) * 4, a = data[si + 3] / 255;
+          if (a < 0.04) continue;
+          const i = (yy * W + xx) * 4;
+          px[i] += (data[si] - px[i]) * a; px[i + 1] += (data[si + 1] - px[i + 1]) * a; px[i + 2] += (data[si + 2] - px[i + 2]) * a;
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- 전투 연출
+    // 스프라이트가 없으면 점 단위로 그린 연출(베인 섬광·충격선·불꽃·고리·할퀸 자국)로 대신한다
     drawBattleFx(t) {
       const ease = k => 1 - (1 - k) * (1 - k);
       // 적에게 맞힌 자국: 베기 — 대각선 섬광 두 줄, 타격 — 방사형 충격선과 퍼지는 고리, 사격 — 작은 폭발과 튀는 불꽃
@@ -1032,7 +1124,9 @@
         const g = fx.geo, cx = g.cx, cy = g.top + g.h * 0.42, R = Math.max(18, Math.min(g.w, g.h) * 0.42);
         if (fx.hitAt != null) {
           const age = t - fx.hitAt, info = fx.hitInfo || {};
-          if (age < 420) {
+          // 급소·약점: 한순간 화면 전체가 하얗게 (스프라이트가 있어도)
+          if (fx.hitSprite && (info.tag === 'weak' || info.crit) && age < 60) this.tintAll([255, 255, 240], 0.35 * (1 - age / 60));
+          if (age < 420 && !fx.hitSprite) {
             const draw = Math.min(1, age / 110), fade = age < 140 ? 1 : 1 - (age - 140) / 280;
             const hot = info.tag === 'weak' || info.crit;
             const core = [255, 252, 240], glow = hot ? [255, 160, 50] : [200, 220, 255];
@@ -1064,18 +1158,19 @@
             if (hot && age < 60) this.tintAll([255, 255, 240], 0.35 * (1 - age / 60));
           }
         }
-        if (fx.absorbAt != null) {
+        if (fx.absorbAt != null && !fx.absorbSprite) {
           const age = t - fx.absorbAt;
           if (age < 500) this.ring(cx, cy, R * 1.2 * (1 - age / 500) + 4, 3, [190, 130, 255], 0.8 * (1 - age / 500));
         }
       });
-      // 내가 맞았을 때: 할퀸 자국 + 붉은 테두리
+      this.drawSpriteFx(t);
+      // 내가 맞았을 때: 할퀸 자국(스프라이트가 없을 때) + 붉은 테두리
       this.screenFx = this.screenFx.filter(f => t - f.t0 < 520);
       for (const f of this.screenFx) {
-        if (f.kind !== 'claw') continue;
+        if (f.kind !== 'claw' && f.kind !== 'bleed') continue;
         const age = t - f.t0, sp = f.info.special;
         const draw = ease(Math.min(1, age / 130)), fade = age < 160 ? 1 : 1 - (age - 160) / 360;
-        const n = sp ? 4 : 3, wdt = sp ? 6 : 4.2;
+        const n = f.sprite || f.kind === 'bleed' ? 0 : sp ? 4 : 3, wdt = sp ? 6 : 4.2;
         for (let k = 0; k < n; k++) {
           const off = (k - (n - 1) / 2) * 26;
           const x0 = W * 0.72 + off, y0 = H * 0.14, x1 = W * 0.3 + off, y1 = H * 0.86;

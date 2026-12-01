@@ -189,7 +189,8 @@
       this.lastTip = text;
       this.game.ui.cluePop && this.game.ui.cluePop(text);
     }
-    // 화면 연출: hit(공격이 맞음 {dmg, type, tag, crit}) · miss · absorb · kill · hurt(내가 맞음 {dmg, special}) · dodge · heal
+    // 화면 연출: hit(공격이 맞음 {dmg, type, tag, crit}) · miss · absorb · kill({pacified: 물러남, quiet: 연출 없음})
+    //   · spell({fx: 'ritual' | 'seal'}) · hurt(내가 맞음 {dmg, special, defend, self: 스스로 치른 대가}) · dodge · heal
     fx(kind, target, info) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target, info); }
 
     // opts.special: 악마의 주술 공격 (예고 뒤 강공격, 선공) — 마력이 줄인다
@@ -445,7 +446,8 @@
       async ritual(b, e) {
         const self = HE.Behaviors.solveCoagula, r = self.p(e).ritual;
         b.state.hp = Math.max(1, b.state.hp - Math.max(r.hpCost ? 1 : 0, (r.hpCost || 0) - HE.statFx(b.state).ritualDiscount));
-        b.fx('hurt');
+        b.fx('hurt', null, { self: true });
+        b.fx('spell', b.enemies.indexOf(e), { fx: 'ritual' });
         await b.log(r.text);
         if (e.bs.phase === 'coagula') {
           e.bs.phase = 'imbalance'; e.bs.t = 0; e.charging = false;
@@ -458,11 +460,12 @@
       },
       async seal(b, e) {
         const s = HE.Behaviors.solveCoagula.p(e).seal;
+        b.fx('spell', b.enemies.indexOf(e), { fx: 'seal' });
         await b.log(s.text, 'good');
         if (s.flag) b.rules.setFlag(s.flag);
         b.resolution = 'seal';
         e.hp = 0;
-        b.fx('kill', b.enemies.indexOf(e));
+        b.fx('kill', b.enemies.indexOf(e), { quiet: true });
         return null;
       },
     },
@@ -581,7 +584,7 @@
       const targets = b.alive().filter(x => x.beh === self);
       for (const x of targets) {
         x.hp = 0; x.pacified = true; x.expMult = def.expMult != null ? def.expMult : 0.5;
-        b.fx('kill', b.enemies.indexOf(x));
+        b.fx('kill', b.enemies.indexOf(x), { pacified: true });
         await b.log(def.passText.replace('{name}', x.name), 'good');
       }
     })();

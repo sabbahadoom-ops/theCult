@@ -235,7 +235,8 @@
       });
     }
 
-    // 전투 연출: 맞힐 때는 무기에 따라 베인 자국·충격·불꽃(렌더러) + 피해 숫자, 맞을 때는 할퀸 자국·붉은 테두리·흔들림 + 피해 숫자
+    // 전투 연출: 맞힐 때는 무기에 따라 베인 자국·충격·불꽃(렌더러) + 피해 숫자, 맞을 때는 할퀸 자국·붉은 테두리·흔들림 + 피해 숫자.
+    // 물러나게 하면 정화되는 빛, 의례·봉인은 그 문양, 회복은 솟는 빛 (그림은 data/fx.json, 없으면 렌더러가 점으로 그린다)
     battleFx(kind, target, info = {}) {
       const t = now(), R = this.renderer;
       if (kind === 'hit') {
@@ -247,15 +248,19 @@
       }
       if (kind === 'miss') this.pop(target, '빗나감', 'miss');
       if (kind === 'absorb') { R && R.enemyEffect('absorb', target, t); this.pop(target, '흡수', 'absorb'); this.audio && this.audio.play('hit'); }
-      if (kind === 'kill') { R && R.enemyEffect('kill', target, t); }
+      if (kind === 'kill') {
+        R && R.enemyEffect('kill', target, t, info);
+        if (info.pacified) this.audio && this.audio.play('purify');
+      }
+      if (kind === 'spell') { R && R.enemyEffect('spell', target, t, info); this.audio && this.audio.play('spell'); }
       if (kind === 'hurt') {
         this.flash('hurt'); this.shake(info.special ? 'big' : null);
-        R && R.screenEffect('claw', t, info);
+        R && R.screenEffect(info.self ? 'bleed' : 'claw', t, info);   // self: 의례처럼 스스로 치른 대가 — 할퀸 자국 없이 붉은 테두리만
         this.audio && this.audio.play('hurt');
         if (info.dmg != null) this.pop(null, `-${info.dmg}`, 'hurt' + (info.special ? ' big' : ''));
       }
       if (kind === 'dodge') this.pop(null, '회피', 'dodge');
-      if (kind === 'heal') { this.flash('heal'); this.audio && this.audio.play('heal'); }
+      if (kind === 'heal') { this.flash('heal'); R && R.screenEffect('heal', t); this.audio && this.audio.play('heal'); }
       this.renderEnemies();
       this.update(this.game);
     }
