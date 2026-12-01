@@ -132,6 +132,7 @@
       const fx = Math.sin(p.a), fy = -Math.cos(p.a);
       return {
         x: p.cx - fx * C.CAMERA_OFFSET, y: p.cy - fy * C.CAMERA_OFFSET,
+        cx: p.cx, cy: p.cy,   // 내가 선 칸의 중심 (제자리에서 돌아도 그대로 — 빌보드가 이쪽을 본다)
         a: p.a, fx, fy, rx: -fy, ry: fx,
       };
     }

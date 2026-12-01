@@ -12,6 +12,8 @@
   const TS = 64;
   const NEAR = 0.02;
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+  // 빌보드가 바라보는 자리: 내가 선 칸의 중심 (카메라는 그보다 조금 뒤에 있어서, 돌 때 카메라를 보면 판이 따라 돈다)
+  const stand = cam => (cam.cx != null ? { x: cam.cx, y: cam.cy } : cam);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
   // 전투 연출 스프라이트(data/fx.json)를 키우는 배율 — 적 그림 폭(100~160점)에 맞춘다
   const FX_SCALE = { slash: 1.05, blunt: 1.9, shot: 1.25, crit: 1.3, resist: 1.5, absorb: 1.3, burst: 1.35, ritual: 2.2, seal: 1.6, purify: 2.1, heal: 2.2, claw: 3.3 };
@@ -619,9 +621,10 @@
       }
     }
 
-    // 그림이 있는 물건(scenario faces)은 늘 카메라를 보는 그림으로 (고전 DRPG처럼 — 칸 이동이라 언제나 정면에서 본다).
-    // 보는 방향에 따라 그림을 고른다: 끝면 그림(faces.<model>.end)이 있으면 긴 쪽을 따라 볼 때는 끝면.
-    // 옆면은 서쪽·북쪽에서 볼 때 그대로, 반대쪽에서 볼 때 좌우를 뒤집는다 (침대 머리가 늘 같은 쪽에)
+    // 그림이 있는 물건(scenario faces)은 내가 서 있는 자리를 향한 판으로 (drawBillboard).
+    // 어느 쪽에 서 있는지에 따라 그림을 고른다 (보는 방향이 아니라 — 제자리에서 돌아도 그림이 바뀌지 않게):
+    // 끝면 그림(faces.<model>.end)이 있으면 긴 쪽 끝에 서 있을 때는 끝면.
+    // 옆면은 동쪽·남쪽에 서 있을 때 그대로, 반대쪽에서는 좌우를 뒤집는다 (침대 머리가 늘 같은 쪽에)
     drawFaceSprite(o, cam) {
       const A = HE.Art;
       if (!A || !A.face) return false;
@@ -630,7 +633,9 @@
       if (!front) return false;
       const m = HE.MODELS[model] || DEFAULT_MODEL;
       const end = A.face(model + '@end');
-      const look = Math.abs(cam.fx) > Math.abs(cam.fy) ? (cam.fx > 0 ? 'E' : 'W') : (cam.fy > 0 ? 'S' : 'N');
+      // 물건에서 나를 향한 방향의 반대 = 내가 물건을 보는 방향 (가장 가까운 동서남북)
+      const vx = stand(cam).x - (o.x + 0.5), vy = stand(cam).y - (o.y + 0.5);
+      const look = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'W' : 'E') : (vy > 0 ? 'N' : 'S');
       const longY = m.d > m.w, alongY = look === 'N' || look === 'S';
       let img = front, flip = false;
       if (end && longY === alongY) img = end;
@@ -730,31 +735,53 @@
       }
     }
 
+    // 빌보드: 칸 가운데 선 판. 화면이 아니라 내가 서 있는 칸의 중심을 향한다 —
+    // 제자리에서 돌 때는 판이 그대로 있고 원근대로 기울어 보인다 (화면을 향하면 돌 때마다 그림이 나를 따라 돈다).
+    // 걸어서 자리를 옮기면 그쪽으로 천천히 돌아선다. 세로줄마다 광선과 판의 교점을 구해 그린다.
     drawBillboard(o, cam, wire, sprite, flip) {
       const spr = sprite || this.sprite(o.obj.model);
       if (!spr) return this.drawBox(o, cam, wire);
-      const dx = o.x + 0.5 - cam.x, dy = o.y + 0.5 - cam.y;
+      let cx = o.x + 0.5, cy = o.y + 0.5;
+      const me = stand(cam);
+      let vx = me.x - cx, vy = me.y - cy;
+      const dist = Math.hypot(vx, vy);
+      if (dist < 0.05) return;
+      vx /= dist; vy /= dist;
       // 평소에는 칸 가운데. object.approach인 NPC는 조사(대화)하는 동안 앞쪽 경계를 살짝 넘어
       // 다가온다 (가까워지는 만큼 커진다). 끝나면 제자리로. 거리는 Game.approachInset.
       const inset = o.obj.approach ? this.game.approachInset(this.floorId, o.L, this.now) : 0;
-      const depth = dx * cam.fx + dy * cam.fy - inset;
-      if (depth < 0.15) return;
-      const lat = dx * cam.rx + dy * cam.ry;
-      const sc = W / 2 + lat / depth * F;
-      const hScreen = spr.worldH * 2 * HW * F / depth;
-      const wScreen = hScreen * spr.w / spr.h;
-      const bottom = HZ + HW * F / depth, topY = bottom - hScreen;
-      const f = this.fog(depth, o.dark), fi = 1 - f;
+      cx += vx * inset; cy += vy * inset;
+      // 판의 가로 방향: 판에서 나를 볼 때의 오른쪽 (카메라의 r = f를 돌린 것과 같은 쪽)
+      const ux = vy, uy = -vx;
+      const hw = spr.worldH * 2 * HW * spr.w / spr.h / 2;
+      const p1x = cx - ux * hw, p1y = cy - uy * hw, ex = ux * hw * 2, ey = uy * hw * 2;
+      // 그릴 세로줄 범위: 판 양 끝을 화면에 비춘 사이 (한쪽이 카메라 뒤면 화면 전체에서 찾는다)
+      let xa = 0, xb = W - 1;
+      const d1 = (p1x - cam.x) * cam.fx + (p1y - cam.y) * cam.fy, d2 = (p1x + ex - cam.x) * cam.fx + (p1y + ey - cam.y) * cam.fy;
+      if (d1 < 0.15 && d2 < 0.15) return;
+      if (d1 > 0.05 && d2 > 0.05) {
+        const s1 = W / 2 + ((p1x - cam.x) * cam.rx + (p1y - cam.y) * cam.ry) / d1 * F;
+        const s2 = W / 2 + ((p1x + ex - cam.x) * cam.rx + (p1y + ey - cam.y) * cam.ry) / d2 * F;
+        xa = Math.max(0, Math.floor(Math.min(s1, s2)) - 1); xb = Math.min(W - 1, Math.ceil(Math.max(s1, s2)) + 1);
+      }
       const fog = o.dark ? this.fogD : this.fogN;
       const px = this.px;
-      const xa = Math.max(0, Math.floor(sc - wScreen / 2)), xb = Math.min(W - 1, Math.ceil(sc + wScreen / 2));
-      const ya = Math.max(0, Math.ceil(topY)), yb = Math.min(H - 1, Math.floor(bottom));
+      const qx = p1x - cam.x, qy = p1y - cam.y;
       for (let sx = xa; sx <= xb; sx++) {
-        if (depth >= this.zbuf[sx]) continue;
-        let u = (sx + 0.5 - (sc - wScreen / 2)) / wScreen;
+        const k = (sx + 0.5 - W / 2) / F;
+        const rx = cam.fx + cam.rx * k, ry = cam.fy + cam.ry * k;
+        const den = rx * ey - ry * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const depth = (qx * ey - qy * ex) / den;      // 광선 위 거리 = 앞쪽 깊이 (f·f = 1, f·r = 0)
+        if (depth < 0.15 || depth >= this.zbuf[sx]) continue;
+        let u = (qx * ry - qy * rx) / den;            // 판 위 자리 0..1 (왼쪽 → 오른쪽)
         if (u < 0 || u >= 1) continue;
         if (flip) u = 0.9999 - u;
         const tx = (u * spr.w) | 0;
+        const hScreen = spr.worldH * 2 * HW * F / depth;
+        const bottom = HZ + HW * F / depth, topY = bottom - hScreen;
+        const f = this.fog(depth, o.dark), fi = 1 - f;
+        const ya = Math.max(0, Math.ceil(topY)), yb = Math.min(H - 1, Math.floor(bottom));
         for (let y = ya; y <= yb; y++) {
           const ty = Math.min(spr.h - 1, (((y - topY) / hScreen) * spr.h) | 0);
           const si = (ty * spr.w + tx) * 4;
@@ -817,11 +844,15 @@
       const fog = o.dark ? this.fogD : this.fogN;
       const px = this.px;
       const n = o.n;
+      // 나를 향한 방향 (빌보드처럼 화면이 아니라 내 자리를 기준으로 — 제자리에서 돌아도 무리가 따라 돌지 않는다)
+      const me = stand(cam);
+      const vd = Math.hypot(me.x - o.px, me.y - o.py) || 1;
+      const vx = (me.x - o.px) / vd, vy = (me.y - o.py) / vd;
       for (let k = 0; k < n; k++) {
         // 무리면 옆으로 조금씩 비켜 겹쳐 그린다 (뒤쪽 것은 옅게)
         const off = (k - (n - 1) / 2) * 0.26;
         const back = k === 0 ? 0 : 0.08;
-        const wx = o.px + cam.rx * off + cam.fx * back, wy = o.py + cam.ry * off + cam.fy * back;
+        const wx = o.px + vy * off - vx * back, wy = o.py - vx * off - vy * back;
         const dx = wx - cam.x, dy = wy - cam.y;
         const depth = dx * cam.fx + dy * cam.fy;
         if (depth < 0.2) continue;
