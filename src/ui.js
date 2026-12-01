@@ -737,11 +737,7 @@
           <label class="opt">화면 필터 (시험)
             <select id="opt-filter">${[['none', '기본'], ['duo', '잉크 2색'], ['ink5', '잉크 5단'], ['sepia', '세피아']].map(([v, l]) => `<option value="${v}" ${(o.filter || 'none') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="opt">화면 방식
-            <select id="opt-view" ${this.viewOverride ? 'disabled' : ''}>${[['raycast', '레이캐스팅'], ['strip', '조립식 (SFC)'], ['wire', '와이어프레임']].map(([v, l]) => `<option value="${v}" ${this.renderer.mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          ${this.renderer.mode === 'strip' ? `<p class="muted">고전 SFC 던전 RPG처럼, 미리 정해 둔 벽 자리(슬롯)마다 벽 띠를 먼 곳부터 덮어써서 화면을 짓는다. 칸 단위로 끊어 보인다.</p>
-          <label class="opt"><input type="checkbox" id="opt-strip-bands" ${o.stripBands !== false ? 'checked' : ''}> 바닥·천장을 줄무늬 띠로 (계단·물웅덩이 같은 칸만 무늬)</label>
-          <label class="opt"><input type="checkbox" id="opt-strip-debug" ${o.stripDebug ? 'checked' : ''}> 조립 칸 표시 (슬롯 경계·그린 수·생략한 수)</label>` : ''}
-          ${this.viewOverride ? `<p class="muted">지금은 주소의 view 값을 쓰고 있다. 바꾸려면 주소에서 view를 빼고 다시 열어 줘.</p>` : ''}
+            <select id="opt-wire"><option value="0" ${o.wire ? '' : 'selected'}>레이캐스팅</option><option value="1" ${o.wire ? 'selected' : ''}>와이어프레임</option></select></label>
           <h3>게임</h3>
           <label class="opt">떠도는 적
             <select id="opt-enc" ${this.encOverride != null ? 'disabled' : ''}>${[['symbol', '실루엣 (시험)'], ['0.5', '랜덤 인카운트 절반'], ['1', '랜덤 인카운트 기본'], ['2', '랜덤 인카운트 두 배'], ['0', '끔 (고정 전투만)']].map(([v, l]) => `<option value="${v}" ${encValue(o) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -799,9 +795,7 @@
       bind('opt-anim', e => this.setOption('anim', e.target.checked));
       bind('opt-dither', e => this.setOption('dither', e.target.checked));
       bind('opt-filter', e => this.setOption('filter', e.target.value));
-      bind('opt-view', e => { this.setOption('view', e.target.value); this.renderMenu(); });
-      bind('opt-strip-bands', e => this.setOption('stripBands', e.target.checked));
-      bind('opt-strip-debug', e => this.setOption('stripDebug', e.target.checked));
+      bind('opt-wire', e => this.setOption('wire', e.target.value === '1'));
       bind('opt-sound', e => this.setOption('sound', e.target.checked));
       bind('opt-enc', e => {
         const v = e.target.value;
@@ -826,9 +820,7 @@
       if (k === 'anim') this.game.animate = v;
       if (k === 'dither') this.renderer.dither = v;
       if (k === 'filter') this.renderer.filter = v;
-      if (k === 'view') { this.renderer.mode = v; this.options.wire = v === 'wire'; this.saveOptions && this.saveOptions(this.options); }
-      if (k === 'stripBands') this.renderer.stripBands = v;
-      if (k === 'stripDebug') this.renderer.stripDebug = v;
+      if (k === 'wire') this.renderer.mode = v ? 'wire' : 'raycast';
       if (k === 'sound') this.audio.setEnabled(v);
       if (k === 'encRate' && this.encOverride == null) this.game.encounterRate = v;
       if (k === 'encMode' && this.encOverride == null) this.game.encMode = v;

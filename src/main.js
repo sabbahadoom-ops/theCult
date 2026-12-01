@@ -7,13 +7,11 @@
   function loadOptions() {
     const reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // encMode: 'symbol' = 떠도는 실루엣 (시험 중, 기본) | 'random' = 랜덤 인카운트 (encRate 배율)
-    // view: 화면 방식 'raycast' | 'strip'(조립식, SFC) | 'wire'. 예전 wire 켬/끔 설정은 아래에서 옮긴다
-    const def = { anim: !reduced, dither: true, wire: false, sound: true, encMode: 'symbol', encRate: 1, msgSpeed: 'normal', filter: 'none', hints: false, stripBands: true, stripDebug: false };
+    const def = { anim: !reduced, dither: true, wire: false, sound: true, encMode: 'symbol', encRate: 1, msgSpeed: 'normal', filter: 'none', hints: false };
     let o = def;
     try { o = Object.assign(def, JSON.parse(root.localStorage.getItem(OPT_KEY) || '{}')); } catch (e) { /* 기본값 */ }
     if (o.encounters === false && o.encRate === 1) o.encRate = 0;   // 예전 켬/끔 설정 호환
     delete o.encounters;
-    if (!HE.VIEWS.includes(o.view)) o.view = o.wire ? 'wire' : 'raycast';
     return o;
   }
   function saveOptions(o) {
@@ -43,14 +41,11 @@
     const encOverride = encParam === 'symbol' ? 1
       : encParam != null && encParam !== '' && isFinite(Number(encParam)) ? Math.max(0, Math.min(4, Number(encParam))) : null;
     const encMode = encOverride != null ? encModeOverride : options.encMode;
-    // 화면 방식도 링크로: ?view=strip|raycast|wire 또는 #view-strip … (저장하지 않음)
-    const viewParam = params.get('view') || (root.location.hash.match(/^#view-(\w+)$/) || [])[1];
-    const viewOverride = HE.VIEWS.includes(viewParam) ? viewParam : null;
     const playtest = new HE.Playtest('he-playtest-v1:' + base);
     const ptMeta = () => ({
       scenario: base, encMode: encOverride != null ? encMode : options.encMode,
       encounterRate: encOverride != null ? encOverride : options.encRate, encFromUrl: encOverride != null,
-      msgSpeed: options.msgSpeed, anim: options.anim, hints: !!options.hints, view: viewOverride || options.view,
+      msgSpeed: options.msgSpeed, anim: options.anim, hints: !!options.hints,
       touch: !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches),
       viewport: `${root.innerWidth}x${root.innerHeight}`,
     });
@@ -69,12 +64,10 @@
       onTitle: () => title(),
     });
     const renderer = new HE.Renderer(doc.getElementById('screen'), game);
-    renderer.mode = viewOverride || options.view;
-    renderer.stripBands = options.stripBands !== false;
-    renderer.stripDebug = !!options.stripDebug;
+    renderer.mode = options.wire ? 'wire' : 'raycast';
     renderer.dither = options.dither;
     renderer.filter = options.filter || 'none';   // 화면 필터 (시험 중, 기본은 끔)
-    ui.attach({ game, renderer, audio, options, saveOptions, playtest, encOverride, encModeOverride, viewOverride, toTitle: () => title() });
+    ui.attach({ game, renderer, audio, options, saveOptions, playtest, encOverride, encModeOverride, toTitle: () => title() });
     // 탭을 떠나 있는 동안은 플레이 시간에 넣지 않는다
     doc.addEventListener('visibilitychange', () => (doc.hidden ? playtest.pause() : playtest.resume()));
     HE.bindInput(ui, game, doc);

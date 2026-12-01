@@ -34,8 +34,7 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 
 ## 구현된 것
 
-- 얇은 내벽·외벽·진입 불가 칸을 함께 쓰는 맵, 이동·회전 보간(끌 수 있음), 화면 방식 3가지(레이캐스팅 / 조립식(SFC) / 와이어프레임), 디더링
-- 조립식(SFC): 고전 SFC 던전 RPG처럼, 미리 정해 둔 벽 자리(슬롯 90개)마다 벽 띠를 먼 곳부터 덮어써서 화면을 짓는다. 칸 단위로 끊어 보이고, 바닥·천장은 거리별 띠. 설정 › 화면 방식, 또는 주소 `?view=strip` · `#view-strip`. "조립 칸 표시"를 켜면 슬롯 경계와 그린 수·생략한 수가 보인다
+- 얇은 내벽·외벽·진입 불가 칸을 함께 쓰는 맵, 이동·회전 보간(끌 수 있음), 레이캐스팅/와이어프레임 전환, 디더링
 - 문 5종(잠김·전원·셔터·막힘·일방통행), 조사·step 이벤트, 플래그 3종(전역·맵별·이벤트 자기 상태)
 - 이벤트 명령 전부(text, if, choice, give, setFlag, setSelf, setObjectState, battle, heal, save, teleport, elevatorMenu, ending)
 - 계단·엘리베이터 층 이동(계단 장면·엘리베이터 장면), 정전 다크존 → 발전기 → 조명 변화, 데미지 바닥
@@ -56,8 +55,6 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 
 임시로 정한 전투·게임 오버 규칙과 모듈 구조는 [ARCHITECTURE.md](ARCHITECTURE.md), 시나리오 설계는 [hospital-escape/README.md](hospital-escape/README.md).
 
-조립식 화면만 따로 떼어 낸 프로토타입(맵 편집용 ASCII 맵, 코드로 그린 벽 조각, 단계별 조립 보기)은 [prototypes/strip-view/](prototypes/strip-view/README.md).
-
 ## 플레이 테스트 하는 법
 
 1. 테스트할 사람에게 링크만 준다. 설명은 하지 않는다.
@@ -70,7 +67,7 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 ## 테스트
 
 ```
-npm test             # 단위 테스트 + 봇이 엔진을 조작해 처음부터 엔딩까지 (Node 18+) + 조립식이 광선 추적과 같은지
+npm test             # 단위 테스트 + 봇이 엔진을 조작해 처음부터 엔딩까지 (Node 18+)
 npm run validate     # 시나리오 검증기와 검증기 자체 테스트 (Python 3)
 npm run e2e          # 브라우저 종단 테스트, 실제 키 입력 (Playwright와 Chromium 필요). --touch로 휴대폰 터치
 ```
