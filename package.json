@@ -1,0 +1,11 @@
+{
+  "name": "thecult",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "theCult - first-person view prototype (tile-strip corridor renderer)",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/*.test.js"
+  }
+}

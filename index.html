@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>theCult — corridor view prototype</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <section class="stage">
+      <div class="screen-wrap">
+        <canvas id="screen"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
+      <p class="keys">
+        <kbd>↑</kbd><kbd>W</kbd> 전진 · <kbd>↓</kbd><kbd>S</kbd> 후진 · <kbd>←</kbd><kbd>A</kbd>/<kbd>→</kbd><kbd>D</kbd> 회전 ·
+        <kbd>Q</kbd>/<kbd>E</kbd> 옆걸음 · <kbd>N</kbd>/<kbd>Space</kbd> 다음 단계 · <kbd>B</kbd> 이전 단계
+      </p>
+    </section>
+
+    <aside class="panel">
+      <h1>theCult · 복도 뷰 프로토타입</h1>
+      <p class="sub">벽 조각(세로 띠)을 먼 곳 → 가까운 곳 순서로 덮어쓰는 타일 조립식 1인칭 뷰</p>
+
+      <div class="buttons">
+        <button id="bGrid" data-act="grid">G 타일 격자</button>
+        <button id="bGrad" data-act="gradient">H 스캔라인 그라데이션</button>
+        <button id="bCull" data-act="cull">C 가림 생략</button>
+        <button id="bMood" data-act="mood">M 의식 팔레트</button>
+        <button id="bStep" data-act="step">O 조립 단계 보기</button>
+      </div>
+
+      <dl>
+        <dt>위치</dt><dd id="pos"></dd>
+        <dt>이번 화면</dt><dd id="view"></dd>
+        <dt>조립 단계</dt><dd id="step"></dd>
+        <dt>타일 뱅크</dt><dd id="bake"></dd>
+      </dl>
+
+      <canvas id="minimap"></canvas>
+      <p class="legend">
+        <span class="sw drawn"></span>그린 슬롯
+        <span class="sw culled"></span>가려서 생략
+        <span class="sw empty"></span>벽 없음
+      </p>
+    </aside>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
