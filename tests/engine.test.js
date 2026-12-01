@@ -1176,17 +1176,18 @@ test('벽 그림 오브젝트: 칸은 지나갈 수 있고, 칸 안에서 벽을
   assert.ok(ui.lines.some(l => l.includes('소화전함')));
 });
 
-test('전투 연출: 렌더러가 부르는 스프라이트 이름은 모두 data/fx.json에 있고, 프레임 시간이 있다', () => {
+test('전투 연출: 렌더러가 부르는 스프라이트 이름은 모두 data/fx.json에 있고, 배율·프레임 시간이 있다', () => {
   const fs = require('fs'), path = require('path');
   const root = path.join(__dirname, '..');
   const fx = JSON.parse(fs.readFileSync(path.join(root, 'hospital-escape/data/fx.json'), 'utf8'));
   const src = fs.readFileSync(path.join(root, 'src/render.js'), 'utf8');
   const named = new Set([...src.matchAll(/playFx\('(\w+)'/g)].map(m => m[1]));
-  for (const m of src.match(/const FX_SCALE = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)) named.add(m[1]);
+  for (const n of ['slash', 'blunt', 'shot']) named.add(n);   // enemyEffect가 무기 종류로 고른다
   named.add('ritual'); named.add('seal');   // combat.js가 spell {fx}로 넘긴다
   for (const name of named) {
     const d = fx[name];
     assert.ok(d, `fx.json에 ${name}이 없다`);
+    assert.ok(d.scale > 0, `${name}에 화면 배율(scale)이 없다`);
     assert.ok(fs.existsSync(path.join(root, 'hospital-escape', d.image)), `${d.image}이 없다`);
     assert.ok(d.frames.length > 0 && d.frames.every(f => f.length === 5 && f[4] > 0), `${name} 프레임`);
   }

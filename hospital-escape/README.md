@@ -12,7 +12,7 @@ hospital-escape/
 ├─ preview.png             4개 층 평면도 미리보기
 ├─ maps/4F.txt … 1F.txt    텍스트 맵 (칸 레이어 + 경계 레이어)
 ├─ data/scenario.json      문, 이벤트, 구역, 아이템, 몬스터, 플래그, 바이옴
-├─ data/fx.json            전투 연출 스프라이트 정의 (PVFX Foundry, CC0)
+├─ data/fx.json            전투 연출 스프라이트 정의 (PVFX Foundry CC0 + PixelFX MIT)
 ├─ data/sfx.json           효과음 정의 (itch.io CC0 팩 셋)
 ├─ sfx/                    효과음 MP3
 ├─ art/                    몬스터·빌보드·물건 그림, art/fx/ 전투 연출 시트
@@ -21,6 +21,7 @@ hospital-escape/
    ├─ render_preview.py    preview.png 생성
    ├─ cut_monsters.py, cut_objects.py   ChatGPT 그림 시트를 잘라 art/에
    ├─ prep_fx.py           PVFX Foundry 팩에서 전투 연출을 골라 art/fx/와 data/fx.json
+   ├─ prep_pixelfx.py      PixelFX 효과 코드를 돌려 할퀴기·의례 시트를 구워 art/fx/와 data/fx.json (도우미 pixelfx_frames.mjs)
    └─ prep_sfx.py          itch.io CC0 효과음 팩에서 골라 잘라 sfx/와 data/sfx.json
 ```
 
@@ -691,18 +692,24 @@ hospital-escape/
 
 ### 전투 연출 (`data/fx.json`)
 
-공격할 때와 맞을 때 화면에 스프라이트 연출을 띄운다. 그림은 **PVFX Foundry 1.2** (nerijs, https://nerijs.itch.io/pvfx-foundry — 스프라이트 시트와 manifest는 CC0)에서 골랐다.
+공격할 때와 맞을 때 화면에 스프라이트 연출을 띄운다. 그림은 두 군데서 왔다.
+
+- **PVFX Foundry 1.2** (nerijs, https://nerijs.itch.io/pvfx-foundry — 스프라이트 시트와 manifest는 CC0): 할퀴기·의례를 뺀 나머지
+- **PixelFX** (patch-gg, https://github.com/patch-gg/pixelfx — MIT): `claw` (melee/claw-swipe), `ritual` (shadow/hex-sigil). 효과가 그림이 아니라 코드라서, 그 코드를 돌려 시트로 구웠다
 
 ```json
-"slash": { "image": "art/fx/slash.png", "size": [128, 104], "pivot": [66, 50], "source": "PVFX Foundry 1.2 melee/axe-smear (CC0)",
+"slash": { "image": "art/fx/slash.png", "size": [128, 104], "pivot": [66, 50], "scale": 1.05, "source": "PVFX Foundry 1.2 melee/axe-smear (CC0)",
   "frames": [[0, 0, 128, 104, 80], [128, 0, 128, 104, 80], …] }
 ```
 
-- `frames`: 시트 안의 [x, y, w, h, 보여 줄 ms]. `pivot`: 프레임 안에서 붙일 자리(적 그림 위의 한 점, 또는 화면 좌표)에 올 점.
+- `frames`: 시트 안의 [x, y, w, h, 보여 줄 ms]. `pivot`: 프레임 안에서 붙일 자리(적 그림 위의 한 점, 또는 화면 좌표)에 올 점. `scale`: 화면에 그릴 배율 (적 그림 폭 100~160점에 맞춤, 없으면 1). 렌더러는 상황에 따라 여기에 곱한다 (급소면 1.2배, 방어 중에 맞으면 0.75배 등).
 - 시나리오 파일과 따로 둔다 (프레임 표가 길어서). 없어도 게임은 돌아가고, 그때는 렌더러가 점으로 그린 연출(베인 섬광·충격선·불꽃·할퀸 자국)을 쓴다.
-- 만드는 법: 팩을 받아 풀고 `python3 -I tools/prep_fx.py <풀어 둔 폴더>` → `art/fx/*.png`와 `data/fx.json`. 팩에서 고른 효과·색은 `prep_fx.py`의 `EFFECTS`.
-- 팩의 라이선스 원문은 `art/fx/LICENSE-PVFX-Foundry.txt` (CC0는 시트와 manifest에만 — 이름·상표와 제작 도구는 아님).
-- 배율은 render.js `FX_SCALE` (적 그림 폭 100~160점에 맞춤). 그림은 가까운 점으로 키우고 알파로 섞은 뒤 디더링을 거친다.
+- 만드는 법 (두 스크립트는 자기 항목만 고치고 나머지는 둔다)
+  - PVFX: 팩을 받아 풀고 `python3 -I tools/prep_fx.py <풀어 둔 폴더>`. 고른 효과·배율은 `prep_fx.py`의 `EFFECTS`.
+  - PixelFX: 저장소를 받아 `python3 -I tools/prep_pixelfx.py <PixelFX 폴더>` (Node 18+). PixelFX의 코드를 실행하므로 먼저 저장소를 읽어 볼 것. 고른 효과·팔레트·배속·배율은 `prep_pixelfx.py`의 `EFFECTS`. 빈 테두리를 자르고 256색 팔레트로 줄여 쓴다 (의례 280KB → 76KB).
+- 라이선스 원문: `art/fx/LICENSE-PVFX-Foundry.txt` (CC0는 시트와 manifest에만 — 이름·상표와 제작 도구는 아님), `art/fx/LICENSE-PixelFX.txt` (MIT, Hugo Duprez의 Sprite Fusion 효과를 고친 부분 포함).
+- PixelFX 효과는 옆에서 본 화면 기준이다 (원점이 바닥, 파편이 바닥에 튐, 캐릭터 몸에 그리는 효과는 회색 인형 모양). 그래서 바닥·몸에 기대지 않는 것만 골랐다. 실제 전투 화면에서 지금 연출과 나란히 비교해 보니, 타격(impacts/blunt-hit)은 먼지 구름 위주라 회색 몬스터 위에서 흐렸고, 급소(impacts/crit-hit)는 비슷했다.
+- 그림은 가까운 점으로 키우고 알파로 섞은 뒤 디더링을 거친다. PixelFX의 더하는 빛은 굽는 단계에서 알파로 합쳤다 (따로 더해 그려도 번쩍이는 순간 말고는 차이가 작았다).
 
 | 일 | 연출 | 자리 |
 |---|---|---|
@@ -712,8 +719,8 @@ hospital-escape/
 | 흡수 (코아굴라) | `absorb` 소용돌이 | 적 |
 | 쓰러뜨림 | `burst` (그림이 사라지는 동안) | 적 |
 | 물러남 (향·암호·증서·몸 숨기기) | `purify` 솟는 빛 | 적 발치 |
-| 의례 / 봉인 | `ritual` 문양 / `seal` 빛의 고리 (봉인 뒤에는 터짐 없음) | 바포메트 |
-| 내가 맞음 | `claw` 할퀸 자국 + 붉은 테두리 (방어 중이면 작게 + `resist`, 주술 강공격이면 크게 + `burst`) | 화면 가운데 |
+| 의례 / 봉인 | `ritual` 피로 긋는 문양이 그어지고 번쩍인 뒤 불씨로 무너짐 (2.5초) / `seal` 빛의 고리 (봉인 뒤에는 터짐 없음) | 바포메트 |
+| 내가 맞음 | `claw` 세 줄 할퀸 자국 (하얗게 달았다 피 색으로 식고 점선 흉터) + 붉은 테두리 (방어 중이면 작게 + `resist`, 주술 강공격이면 크게 + `burst`) | 화면 가운데 |
 | 의례의 대가 | 붉은 테두리만 | 화면 |
 | 회복 | `heal` | 화면 아래 |
 
@@ -819,7 +826,7 @@ hospital-escape/
 - **벽 장식**: 거울
 - **바닥 그림**: 배수구
 - **몬스터 정면 그림**: ~~갓파, 로쿠로쿠비, 온모라키, 바포메트, 경비원~~ (ChatGPT 생성 그림으로 채움, 갓파·바포메트는 상태별 그림까지)
-- **전투 연출**: ~~타격·할퀴기·터짐·의례·봉인·정화·회복~~ (PVFX Foundry, CC0)
+- **전투 연출**: ~~타격·할퀴기·터짐·의례·봉인·정화·회복~~ (PVFX Foundry CC0, 할퀴기·의례는 PixelFX MIT)
 - **대화 초상화**: 간호사
 - **소리**: ~~발소리, 문, 셔터, 레버, 전투 시작, 세이브, 타격·주술~~ (itch.io CC0 팩), 엘리베이터, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
 

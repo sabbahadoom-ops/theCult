@@ -25,14 +25,14 @@
 - 엔진은 바닐라 JS, `HE` 네임스페이스, 빌드 도구 없음. 시나리오는 데이터(`hospital-escape/data/*.json`)로.
 - 연출·효과음 정의는 시나리오 밖 파일: `data/fx.json`(전투 연출 스프라이트), `data/sfx.json`(효과음). 없어도 엔진은 점으로 그린 연출·합성음으로 돈다.
 - 외부 에셋은 CC0(또는 저장소에 넣어도 되는 라이선스)만. 출처는 README와 각 폴더의 LICENSE 파일에.
-  - 그림: ChatGPT 생성(사용자 제공), 전투 연출: PVFX Foundry 1.2 (nerijs, CC0)
+  - 그림: ChatGPT 생성(사용자 제공), 전투 연출: PVFX Foundry 1.2 (nerijs, CC0) + 할퀴기·의례는 PixelFX (patch-gg, MIT — 코드를 돌려 구움, `tools/prep_pixelfx.py`)
   - 효과음: Lo-Fi Horror SFX (The2000demon), Magic Sound Effects (Qvantor), Action Game SFX Starter (sfxmint) — 모두 CC0
 - 받은 팩·압축은 스크래치 폴더에 풀고, 가공 스크립트(`hospital-escape/tools/prep_*.py`)는 `python3 -I`로 경로를 넘겨 돌린다. 팩 원본은 저장소에 넣지 않는다.
-- 외부 저장소 코드를 실행하는 일(예: PixelFX 도구)은 사용자에게 먼저 묻는다.
+- 외부 저장소 코드를 실행하는 일(예: PixelFX 도구)은 사용자에게 먼저 묻는다. (`prep_pixelfx.py`를 다시 돌릴 때도)
 - 렌더러: 320×220 레이캐스터. 빌보드는 화면이 아니라 내가 선 칸 중심을 향한 판이고, 물건은 앞면 자리로 당겨 세운다 (`Renderer.drawBillboard`, `drawFaceSprite`).
 
 ## 남은 일 (최근 대화에서)
-- PixelFX(patch-gg/pixelfx, MIT) 시험: 도구 실행 허락을 받으면 후보(blunt-hit, crit-hit, claw-swipe, curse, hex-sigil, heal, holy-pillar, dissolve-burn, soul-rise 등)를 병원 톤 팔레트로 시트로 뽑아 지금 PVFX 연출과 비교
+- PixelFX: 실제 전투 화면 비교 끝에 할퀴기(claw-swipe)·의례(hex-sigil)만 바꿨다. 급소(crit-hit)는 비슷해서 보류, 타격(blunt-hit)은 회색 몬스터 위에서 흐려 안 씀. 쓰러짐(dissolve-burn·soul-rise)은 몬스터 그림 모양을 넘겨야 해서 게임 안에서 직접 그리는 연동이 필요 (안 함)
 - 배경 반복음: 공포 팩의 형광등 웅웅·심장 박동·낮은 드론을 밝은 층/어두운 구역/낮은 HP에
 - 엘리베이터 효과음, 효과음 크기 균형은 사용자가 들어 보고 조정
 - 플레이 기록 "파일로 받기"는 아티팩트 화면에서 안 된다 (아티팩트 downloads 기능으로 바꿀지)

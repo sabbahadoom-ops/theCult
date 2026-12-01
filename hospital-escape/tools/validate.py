@@ -328,7 +328,7 @@ class Game:
             for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
 
     def check_fx(self):
-        # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다
+        # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, scale은 양수, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다
         p = os.path.join(self.root, 'data', 'fx.json')
         if not os.path.isfile(p): return
         try:
@@ -342,6 +342,9 @@ class Game:
                 self.errors.append(f'연출 {name}의 그림 {d.get("image")}이 없음'); continue
             with open(img, 'rb') as f: head = f.read(24)
             sw, sh = (int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')) if head[:8] == b'\x89PNG\r\n\x1a\n' else (None, None)
+            sc = d.get('scale', 1)
+            if isinstance(sc, bool) or not isinstance(sc, (int, float)) or sc <= 0:
+                self.errors.append(f'연출 {name}의 scale {sc!r}은 양수여야 함')
             frames = d.get('frames') or []
             if not frames: self.errors.append(f'연출 {name}에 프레임이 없음')
             for i, fr in enumerate(frames):

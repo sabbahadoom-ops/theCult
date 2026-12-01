@@ -98,6 +98,29 @@ class ValidatorTest(unittest.TestCase):
             self.assertEqual(g.errors, ['몬스터 a(dry)의 그림 art/a-dry.png이 없음', '몬스터 b의 그림 art/b.png이 없음'])
 
 
+    def test_fx_sheets_scale_and_frames(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data'))
+            os.makedirs(os.path.join(root, 'maps'))
+            os.makedirs(os.path.join(root, 'art'))
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(scenario([]), f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            # 16×8 시트 (검증기는 PNG 머리의 크기만 읽는다)
+            with open(os.path.join(root, 'art', 's.png'), 'wb') as f:
+                f.write(b'\x89PNG\r\n\x1a\n' + (13).to_bytes(4, 'big') + b'IHDR' + (16).to_bytes(4, 'big') + (8).to_bytes(4, 'big'))
+            fx = {'_about': '설명',
+                  'ok': {'image': 'art/s.png', 'scale': 2.6, 'frames': [[0, 0, 8, 8, 60], [8, 0, 8, 8, 60]]},
+                  'noscale': {'image': 'art/s.png', 'frames': [[0, 0, 8, 8, 60]]},   # scale이 없으면 1
+                  'zero': {'image': 'art/s.png', 'scale': 0, 'frames': [[0, 0, 8, 8, 60]]},
+                  'text': {'image': 'art/s.png', 'scale': '2', 'frames': [[0, 0, 8, 8, 60]]},
+                  'out': {'image': 'art/s.png', 'scale': 1, 'frames': [[12, 0, 8, 8, 60]]},
+                  'gone': {'image': 'art/x.png', 'scale': 1, 'frames': [[0, 0, 8, 8, 60]]}}
+            with open(os.path.join(root, 'data', 'fx.json'), 'w', encoding='utf-8') as f: json.dump(fx, f)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, ["연출 zero의 scale 0은 양수여야 함", "연출 text의 scale '2'은 양수여야 함",
+                                        '연출 out의 프레임 0가 시트(16×8) 밖', '연출 gone의 그림 art/x.png이 없음'])
+
     def test_rooms_may_nest_but_not_cross(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))

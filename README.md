@@ -50,7 +50,7 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 - 플레이 테스트용: 떠도는 적 방식(실루엣/랜덤 배율/끔), 전투 메시지 속도, 화면 필터(시험), 플레이 기록과 JSON 복사
 - 몬스터 정면 그림과 간호사 빌보드: ChatGPT로 생성한 그림(사용자 제공). 갓파(접시 마름)와 바포메트(SOLVE·COAGULA·불균형)는 상태가 바뀌면 그림도 바뀐다
 - 오브젝트: 20종을 ChatGPT로 생성한 그림(사용자 제공)으로, 고전 DRPG처럼 그린다 — 서 있는 물건은 내가 선 칸을 향한 그림 판(제자리에서 돌아도 따라 돌지 않는다. 침대·수술대는 어느 쪽에 서 있느냐에 따라 옆면·끝면), 벽걸이는 칸을 비우고 벽에 붙인 그림. 문서 더미만 아직 색 상자
-- 전투 연출: 맞힐 때 무기별 타격 자국(베기·타격·사격, 급소·약점·내성)과 피해 숫자, 맞을 때 할퀸 자국·붉은 테두리·흔들림, 쓰러뜨림·물러남·의례·봉인·회복마다 다른 연출. 스프라이트는 [PVFX Foundry 1.2](https://nerijs.itch.io/pvfx-foundry) (nerijs, CC0)
+- 전투 연출: 맞힐 때 무기별 타격 자국(베기·타격·사격, 급소·약점·내성)과 피해 숫자, 맞을 때 할퀸 자국·붉은 테두리·흔들림, 쓰러뜨림·물러남·의례·봉인·회복마다 다른 연출. 스프라이트는 [PVFX Foundry 1.2](https://nerijs.itch.io/pvfx-foundry) (nerijs, CC0), 할퀴기·의례는 [PixelFX](https://github.com/patch-gg/pixelfx) (patch-gg, MIT) 효과 코드로 구운 시트
 - 효과음 30종: 발소리·문·자물쇠·셔터·발전기·단서·전투 시작(보스는 따로)·무기별 타격·급소·내성·흡수·맞음·의례·봉인·정화·회복·게임 오버. itch.io의 CC0 팩 [Lo-Fi Horror SFX](https://the2000demon.itch.io/lofi-horror-sfx) (The2000demon), [Magic Sound Effects](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals) (Qvantor), [Action Game SFX Starter](https://sfxmint.itch.io/action-game-sfx-starter) (sfxmint)에서 골랐다. 엘리베이터 소리와 배경 드론은 아직 합성음
 
 임시로 정한 전투·게임 오버 규칙과 모듈 구조는 [ARCHITECTURE.md](ARCHITECTURE.md), 시나리오 설계는 [hospital-escape/README.md](hospital-escape/README.md).

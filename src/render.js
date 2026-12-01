@@ -15,8 +15,6 @@
   // 빌보드가 바라보는 자리: 내가 선 칸의 중심 (카메라는 그보다 조금 뒤에 있어서, 돌 때 카메라를 보면 판이 따라 돈다)
   const stand = cam => (cam.cx != null ? { x: cam.cx, y: cam.cy } : cam);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
-  // 전투 연출 스프라이트(data/fx.json)를 키우는 배율 — 적 그림 폭(100~160점)에 맞춘다
-  const FX_SCALE = { slash: 1.05, blunt: 1.9, shot: 1.25, crit: 1.3, resist: 1.5, absorb: 1.3, burst: 1.35, ritual: 2.2, seal: 1.6, purify: 2.1, heal: 2.2, claw: 3.3 };
   const GLIDE_MS = 420;  // 떠도는 실루엣이 한 칸 미끄러지는 시간 (플레이어 걸음보다 느릿하게)
   const VANISH_MS = 900; // 환영이 흩어지는 시간
   const EYE = [215, 50, 36];
@@ -1065,17 +1063,17 @@
         fx.hitAt = t; fx.hitInfo = info;
         const hot = info.crit || info.tag === 'weak';
         const name = info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt';
-        fx.hitSprite = this.playFx(name, t, { at: idx, ay: 0.42, jitter: 8, scale: FX_SCALE[name] * (hot ? 1.2 : 1), flip: (this.fxSeq & 1) === 1 });
-        if (hot) this.playFx('crit', t, { at: idx, ay: 0.42, scale: FX_SCALE.crit, delay: 60 });
-        else if (info.tag === 'resist') this.playFx('resist', t, { at: idx, ay: 0.45, scale: FX_SCALE.resist, delay: 40 });
+        fx.hitSprite = this.playFx(name, t, { at: idx, ay: 0.42, jitter: 8, scale: hot ? 1.2 : 1, flip: (this.fxSeq & 1) === 1 });
+        if (hot) this.playFx('crit', t, { at: idx, ay: 0.42, delay: 60 });
+        else if (info.tag === 'resist') this.playFx('resist', t, { at: idx, ay: 0.45, delay: 40 });
       }
-      if (kind === 'absorb') { fx.absorbAt = t; fx.absorbSprite = this.playFx('absorb', t, { at: idx, ay: 0.45, scale: FX_SCALE.absorb }); }
+      if (kind === 'absorb') { fx.absorbAt = t; fx.absorbSprite = this.playFx('absorb', t, { at: idx, ay: 0.45 }); }
       if (kind === 'kill') {
         fx.killAt = t;
-        if (info.pacified) this.playFx('purify', t, { at: idx, ay: 0.97, scale: FX_SCALE.purify });
-        else if (!info.quiet) this.playFx('burst', t, { at: idx, ay: 0.5, scale: FX_SCALE.burst, delay: 120 });
+        if (info.pacified) this.playFx('purify', t, { at: idx, ay: 0.97 });
+        else if (!info.quiet) this.playFx('burst', t, { at: idx, ay: 0.5, delay: 120 });
       }
-      if (kind === 'spell' && info.fx) this.playFx(info.fx, t, { at: idx, ay: 0.5, scale: FX_SCALE[info.fx] || 1.5 });
+      if (kind === 'spell' && info.fx) this.playFx(info.fx, t, { at: idx, ay: 0.5 });
     }
 
     resetEnemyFx() { this.enemyFx = []; this.screenFx = []; this.sprFx = []; }
@@ -1089,24 +1087,26 @@
       const f = { kind, t0: t, info };
       if (kind === 'claw') {
         const off = ((this.fxSeq * 29) % 41) - 20;
-        f.sprite = this.playFx('claw', t, { x: W / 2 + off, y: H * 0.47, scale: FX_SCALE.claw * (info.defend ? 0.75 : info.special ? 1.15 : 1), flip: (this.fxSeq & 1) === 1 });
-        if (info.special) this.playFx('burst', t, { x: W / 2, y: H * 0.5, scale: 2.2 });
-        if (info.defend) this.playFx('resist', t, { x: W / 2, y: H * 0.66, scale: 2.4, delay: 30 });
+        f.sprite = this.playFx('claw', t, { x: W / 2 + off, y: H * 0.47, scale: info.defend ? 0.75 : info.special ? 1.15 : 1, flip: (this.fxSeq & 1) === 1 });
+        // 화면 한가운데라 burst·resist의 기본 배율보다 크게
+        if (info.special) this.playFx('burst', t, { x: W / 2, y: H * 0.5, scale: 1.63 });
+        if (info.defend) this.playFx('resist', t, { x: W / 2, y: H * 0.66, scale: 1.6, delay: 30 });
       }
-      if (kind === 'heal') this.playFx('heal', t, { x: W / 2, y: H - 8, scale: FX_SCALE.heal });
+      if (kind === 'heal') this.playFx('heal', t, { x: W / 2, y: H - 8 });
       this.screenFx.push(f);
     }
 
     // 연출 스프라이트 하나를 재생 목록에 넣는다. 그림이 없으면 false (점으로 그린 연출로 대신한다).
     //   at: 적 번호 (그 적 그림 위 ax·ay 비율 자리에 붙는다) 또는 x·y: 화면 좌표. pivot이 그 자리에 온다.
-    //   scale · flip(좌우) · delay(ms) · jitter(자리를 조금씩 흩는 폭)
+    //   scale: fx.json의 scale(적 그림 폭 100~160점에 맞춘 배율)에 곱하는 값 · flip(좌우) · delay(ms) · jitter(자리를 조금씩 흩는 폭)
     playFx(name, t, o) {
       const sheet = HE.Art && HE.Art.fx ? HE.Art.fx(name) : null;
       if (!sheet || !sheet.def || !sheet.def.frames || !sheet.def.frames.length) return false;
       const seq = ++this.fxSeq, j = o.jitter || 0;
       const total = sheet.def.frames.reduce((a, f) => a + f[4], 0);
-      this.sprFx.push(Object.assign({ ax: 0.5, ay: 0.5, scale: 1, flip: false },
-        o, { sheet, t0: t + (o.delay || 0), total, dx: j ? (seq * 37) % (2 * j + 1) - j : 0, dy: j ? (seq * 53) % (2 * j + 1) - j : 0 }));
+      this.sprFx.push(Object.assign({ ax: 0.5, ay: 0.5, flip: false },
+        o, { sheet, t0: t + (o.delay || 0), total, scale: (sheet.def.scale || 1) * (o.scale || 1),
+          dx: j ? (seq * 37) % (2 * j + 1) - j : 0, dy: j ? (seq * 53) % (2 * j + 1) - j : 0 }));
       if (this.sprFx.length > 24) this.sprFx.shift();
       return true;
     }
