@@ -89,6 +89,11 @@
       this.hitCell = new Int32Array(W);     // 광선이 닿은 벽 면: (칸 번호 × 4 + 방향), 없으면 -1 (벽 그림 찾기용)
       this.decals = new Map();
       this.floorId = null;
+      // 조립식(mode 'strip'): 세로줄마다 어느 슬롯이 그렸는지, 바닥·천장을 띠로 그릴지, 조립 칸 표시
+      this.colSlot = new Int16Array(W);
+      this.stripBands = true;
+      this.stripDebug = false;
+      this.stripStats = null;
     }
 
     // 시나리오 그림이 나중에 읽혀 바뀔 수 있으므로 여기서 붙잡아 두지 않는다 (HE.Art가 캐시한다)
@@ -140,6 +145,16 @@
       this.fogN = HE.hexToRgb(this.L.fogColor);
       this.fogD = HE.hexToRgb(this.L.darkZone.fogColor);
       this.tint = HE.hexToRgb(this.L.tint).map(c => c / 255);
+      // 조립식의 바닥·천장 띠: 바이옴 텍스처의 평균색
+      const avg = tex => {
+        const d = tex.data, s = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+        return s.map(v => v / (d.length / 4));
+      };
+      this.floorAvg = avg(this.floorTexBase);
+      this.ceilAvg = avg(this.ceilTexBase);
+      this.ceilOffAvg = avg(this.T.hospital_ceiling_off);
+      this.specialFloor = new Uint8Array(fl.w * fl.h);
     }
 
     // 계단 칸: 들어온 쪽의 반대편 절반에 올라가는 단(상자)과 내려가는 구멍을 놓는다.
@@ -284,16 +299,176 @@
         this.ctx.putImageData(this.img, 0, 0);
         return;
       }
-      this.castAll(fl, cam);
-      if (this.mode === 'wire') this.drawWire(fl, cam);
-      else {
-        this.drawFloorCeil(fl, cam);
+      if (this.mode === 'strip' && HE.StripView) {
+        // 조립식: 칸 단위로 끊어 보여 준다 (보간 중이어도 도착할 칸·방향으로)
+        const sc = this.restCamera();
+        this.cam = sc;
+        this.composeStrip(fl, sc);
+        if (this.stripBands) this.drawBands(fl, sc);
+        else this.drawFloorCeil(fl, sc);
         this.drawWalls();
-        this.drawObjects(fl, cam, t);
+        this.drawObjects(fl, sc, t);
+      } else {
+        this.castAll(fl, cam);
+        if (this.mode === 'wire') this.drawWire(fl, cam);
+        else {
+          this.drawFloorCeil(fl, cam);
+          this.drawWalls();
+          this.drawObjects(fl, cam, t);
+        }
       }
       if (game.inBattle) { this.drawEnemies(game.inBattle, t); this.drawBattleFx(t); }
       this.postProcess();
       this.ctx.putImageData(this.img, 0, 0);
+      if (this.mode === 'strip' && this.stripDebug && !game.inBattle) this.drawStripDebug();
+    }
+
+    // ---------------------------------------------------------------- 조립식 (SFC)
+    // 보간을 무시한 제자리 카메라 (game.camera와 같은 식)
+    restCamera() {
+      const st = this.game.state;
+      const p = this.game.poseFor(st.x, st.y, st.dir);
+      const fx = Math.sin(p.a), fy = -Math.cos(p.a);
+      return { x: p.cx - fx * C.CAMERA_OFFSET, y: p.cy - fy * C.CAMERA_OFFSET, cx: p.cx, cy: p.cy, a: p.a, fx, fy, rx: -fy, ry: fx };
+    }
+
+    // castAll과 같은 세로줄 배열(zbuf·top·bot·hitTex …)을 광선 대신 슬롯 표로 채운다.
+    // 1) 슬롯마다 맵에서 그 면을 읽고  2) 먼 슬롯부터 띠를 덮어쓰고  3) 가까운 벽에 다 가려지는 슬롯은 건너뛴다.
+    composeStrip(fl, cam) {
+      const table = this.stripTable || (this.stripTable = HE.StripView.build());
+      const { slots, K } = table;
+      const game = this.game, st = game.state, fw = fl.w;
+      const Fv = HE.DV[st.dir], Rv = HE.DV[HE.turnDir(st.dir, 1)];
+      const dirOf = { front: st.dir, left: HE.turnDir(st.dir, -1), right: HE.turnDir(st.dir, 1) };
+      const faces = this._stripFaces || (this._stripFaces = new Array(slots.length));
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i];
+        const ox = st.x + Fv[0] * s.dy + Rv[0] * s.dx, oy = st.y + Fv[1] * s.dy + Rv[1] * s.dx;
+        const d = dirOf[s.kind];
+        const tex = this.edgeTex(fl, ox, oy, d, fl.edge(ox, oy, d));
+        const [ddx, ddy] = HE.DV[d];
+        const nx = ox + ddx, ny = oy + ddy;
+        const solidTex = fl.isSolid(nx, ny) ? this.wallTex(ox, oy, d) : null;
+        if (!tex && !solidTex) { faces[i] = null; continue; }
+        const open = tex && this._door ? game.doorOpenness(game.doorKey(fl.id, ox, oy, d), this.now) : 0;
+        faces[i] = {
+          ox, oy, d, nx, ny, tex, solidTex, open, xs: d === 'E' || d === 'W',
+          led: this._led, door: this._door, split: this._split, glass: this._glass,
+          opaque: !!solidTex || !(this._door && open > 0),
+          dark: fl.inBounds(ox, oy) ? this.darkGrid[oy * fw + ox] : 0,
+          si: fl.inBounds(ox, oy) ? this.stairAt[oy * fw + ox] : null,
+          cell: fl.inBounds(ox, oy) ? (oy * fw + ox) * 4 + HE.dirIndex(d) : -1,
+        };
+      }
+      for (let sx = 0; sx < W; sx++) {
+        this.zbuf[sx] = 1e9; this.top[sx] = HZ; this.bot[sx] = HZ; this.hitTex[sx] = null;
+        this.hitLed[sx] = null; this.hitOut[sx] = 0; this.hitWell[sx] = 0; this.hitCell[sx] = -1; this.colSlot[sx] = -1;
+      }
+      let drawn = 0, culled = 0;
+      for (let i = 0; i < slots.length; i++) {
+        const f = faces[i];
+        if (!f) continue;
+        const s = slots[i];
+        if (this.stripCull !== false && s.occluders.some(j => faces[j] && faces[j].opaque)) { culled++; continue; }
+        const shade = f.xs ? this.L.wallSideShade : 1;
+        const face = ((f.ox * 4 + HE.dirIndex(f.d)) * 64 + f.oy) | 0;
+        for (const sx of s.cols) {
+          const t = s.t[sx];
+          const k = K[sx];
+          const rx = cam.fx + cam.rx * k, ry = cam.fy + cam.ry * k;
+          let u = uAt(f.xs, t, cam.x, cam.y, rx, ry);
+          let tex = null, led = null, out = 0;
+          if (f.tex) {
+            let pass = false;
+            if (f.door && f.open > 0) {
+              if (f.split) {
+                const h = f.open / 2;
+                if (u > 0.5 - h && u < 0.5 + h) pass = true;
+                else u = u <= 0.5 - h ? u + h : u - h;
+              } else if (u < f.open) pass = true;
+              else u -= f.open;
+            }
+            if (!pass) { tex = f.tex; led = f.led; out = f.glass && !fl.inBounds(f.nx, f.ny) ? 1 : 0; }
+          }
+          if (!tex && f.solidTex) { tex = f.solidTex; u = uAt(f.xs, t, cam.x, cam.y, rx, ry); }
+          if (!tex) continue;   // 열린 문 틈: 먼 슬롯이 그려 둔 것이 보인다
+          const half = HW * F / t;
+          this.zbuf[sx] = t;
+          this.top[sx] = HZ - half;
+          this.bot[sx] = HZ + half;
+          this.hitTex[sx] = tex;
+          this.hitU[sx] = Math.min(0.9999, Math.max(0, u));
+          this.hitShade[sx] = shade;
+          this.hitDark[sx] = f.dark;
+          this.hitFace[sx] = face;
+          this.hitLed[sx] = led;
+          this.hitOut[sx] = out;
+          this.hitAng[sx] = Math.atan2(ry, rx);
+          this.hitCell[sx] = f.cell;
+          let well = 0;
+          const si = f.si;
+          if (si && si.opening && f.d === si.fwd) {
+            const b = (cam.x + t * rx - si.cx) * si.Rv[0] + (cam.y + t * ry - si.cy) * si.Rv[1];
+            if (b > si.opening[0] + 0.03 && b < si.opening[1] - 0.03) well = si.topH;
+          }
+          this.hitWell[sx] = well;
+          this.colSlot[sx] = i;
+        }
+        drawn++;
+      }
+      // 띠로 그리는 바닥 위에 무늬를 남길 칸 (계단 구멍·물웅덩이·엘리베이터·바닥 그림)
+      const sp = this.specialFloor;
+      for (let y = 0; y < fl.h; y++) for (let x = 0; x < fw; x++) {
+        const ci = y * fw + x;
+        sp[ci] = this.floorKind[ci] || this.stairAt[ci] || this.floorDecal(x, y) ? 1 : 0;
+      }
+      this.stripStats = { slots: slots.length, drawn, culled };
+    }
+
+    // 바닥·천장을 스캔라인 띠로: 4줄마다 한 색, 거리에 따라 안개로 흐려진다 (SFC의 HDMA 그라데이션).
+    // 서 있는 칸이 정전 구역이면 띠 전체를 어둡게. 특수 바닥 칸만 무늬를 덧그린다.
+    drawBands(fl, cam) {
+      const px = this.px;
+      const st = this.game.state;
+      const dark = fl.inBounds(st.x, st.y) ? this.darkGrid[st.y * fl.w + st.x] : 0;
+      const fogC = dark ? this.fogD : this.fogN;
+      const fc = this.floorAvg, cc = dark ? this.ceilOffAvg : this.ceilAvg;
+      const y0 = Math.floor(HZ) + 1;
+      for (let y = y0; y < H; y++) {
+        const yb = Math.min(H - 1, y0 + Math.floor((y - y0) / 4) * 4 + 2);
+        const rowDist = HW * F / (yb + 0.5 - HZ);
+        const f = this.fog(rowDist, dark), fi = 1 - f;
+        const fr = fc[0] * this.mulR * 0.82 * fi + fogC[0] * f, fg = fc[1] * this.mulG * 0.82 * fi + fogC[1] * f, fb = fc[2] * this.mulB * 0.82 * fi + fogC[2] * f;
+        const cr = cc[0] * this.mulR * 0.72 * fi + fogC[0] * f, cg = cc[1] * this.mulG * 0.72 * fi + fogC[1] * f, cb = cc[2] * this.mulB * 0.72 * fi + fogC[2] * f;
+        const yc = H - 1 - y;
+        for (let sx = 0; sx < W; sx++) {
+          if (y > this.bot[sx]) { const i = (y * W + sx) * 4; px[i] = fr; px[i + 1] = fg; px[i + 2] = fb; px[i + 3] = 255; }
+          if (yc < this.top[sx]) { const i = (yc * W + sx) * 4; px[i] = cr; px[i + 1] = cg; px[i + 2] = cb; px[i + 3] = 255; }
+        }
+      }
+      this.drawFloorCeil(fl, cam, true);
+    }
+
+    // 조립 칸 표시: 세로줄을 그린 슬롯이 바뀌는 자리에 선, 위쪽 띠 색은 그 슬롯의 줄(dy)
+    drawStripDebug() {
+      const ctx = this.ctx, slots = this.stripTable.slots;
+      const ROW = ['#ff6b6b', '#ffb347', '#ffe066', '#7ee081', '#6cc4ff', '#b49cff'];
+      for (let sx = 0; sx < W; sx++) {
+        const i = this.colSlot[sx];
+        if (i < 0) continue;
+        ctx.fillStyle = ROW[slots[i].dy % ROW.length];
+        ctx.fillRect(sx, 0, 1, 3);
+        if (sx > 0 && this.colSlot[sx - 1] !== i) {
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.fillRect(sx, 3, 1, H - 3);
+        }
+      }
+      const s = this.stripStats;
+      ctx.font = '8px monospace';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(2, H - 12, 148, 10);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(`슬롯 ${s.slots} · 그림 ${s.drawn} · 가려서 생략 ${s.culled}`, 4, H - 4);
     }
 
     drawScene(scene, dark) {
@@ -393,6 +568,7 @@
     drawWalls() {
       const px = this.px;
       for (let sx = 0; sx < W; sx++) {
+        if (!this.hitTex[sx]) continue;   // 조립식에서 벽이 없는 세로줄 (바닥·천장 띠만)
         const t = this.zbuf[sx];
         const top = this.top[sx], bot = this.bot[sx];
         const tex = this.hitTex[sx].data;
@@ -502,7 +678,8 @@
       }
     }
 
-    drawFloorCeil(fl, cam) {
+    // onlySpecial: 조립식 띠 위에 특수 바닥 칸(계단 구멍·물웅덩이·엘리베이터·바닥 그림)과 계단 위 천장 구멍만 덧그린다
+    drawFloorCeil(fl, cam, onlySpecial) {
       const px = this.px;
       const fw = fl.w;
       const lx = cam.fx - cam.rx * (W / 2 / F), ly = cam.fy - cam.ry * (W / 2 / F);
@@ -521,6 +698,7 @@
           const cx = Math.floor(wx), cy = Math.floor(wy);
           const inb = cx >= 0 && cy >= 0 && cx < fw && cy < fl.h;
           const ci = cy * fw + cx;
+          if (onlySpecial && !(inb && this.specialFloor[ci])) continue;
           const dark = inb ? this.darkGrid[ci] : 0;
           const f = dark ? darkF : normF, fi = 1 - f;
           const fog = dark ? this.fogD : this.fogN;
@@ -534,7 +712,7 @@
               px[i] = c[0] * this.mulR * fi + fog[0] * f; px[i + 1] = c[1] * this.mulG * fi + fog[1] * f; px[i + 2] = c[2] * this.mulB * fi + fog[2] * f;
               px[i + 3] = 255;
               if (!drawC) continue;
-              if (!this.stairCeilingOpen(si, wx, wy)) { this.ceilPixel(yc, sx, dark ? ceilOff : ceilOn, ti, fi, f, fog); }
+              if (!this.stairCeilingOpen(si, wx, wy)) { if (!onlySpecial) this.ceilPixel(yc, sx, dark ? ceilOff : ceilOn, ti, fi, f, fog); }
               else { const j = (yc * W + sx) * 4; px[j] = 6; px[j + 1] = 6; px[j + 2] = 7; px[j + 3] = 255; }
               continue;
             }
@@ -554,7 +732,7 @@
           if (drawC) {
             if (si && this.stairCeilingOpen(si, wx, wy)) {
               const j = (yc * W + sx) * 4; px[j] = 6; px[j + 1] = 6; px[j + 2] = 7; px[j + 3] = 255;
-            } else this.ceilPixel(yc, sx, dark ? ceilOff : ceilOn, ti, fi, f, fog);
+            } else if (!onlySpecial) this.ceilPixel(yc, sx, dark ? ceilOff : ceilOn, ti, fi, f, fog);
           }
         }
       }

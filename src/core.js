@@ -22,6 +22,8 @@
     DOOR_MS: 220,
     ENCOUNTER_COOLDOWN: 4, // 전투 직후 이만큼 걷는 동안은 랜덤 인카운트 없음
   };
+  // 화면 방식: 레이캐스팅 | 조립식 (SFC — 슬롯 표대로 벽 띠를 먼 곳부터 덮어쓴다, src/strip.js) | 와이어프레임
+  HE.VIEWS = ['raycast', 'strip', 'wire'];
 
   // 플레이어 기본 능력치. 전투 사양 확정 전 임시값.
   HE.PLAYER = {

@@ -3,6 +3,7 @@
 //   --build 를 주면 dist/hospital-escape.html(단일 파일 빌드)을 file://로 연다.
 //   --anim 을 주면 이동·회전·문 애니메이션을 켠다.
 //   --touch 를 주면 휴대폰 화면에서 조작 패드와 터치로만 조작한다.
+//   --view=strip|raycast|wire 를 주면 그 화면 방식으로 진행한다 (설정값으로 넣는다).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -154,7 +155,8 @@ async function main() {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   // --anim: 이동·문 애니메이션을 켠 채로 (느리지만 실제 플레이와 같은 흐름)
   const anim = process.argv.includes('--anim');
-  await page.addInitScript(a => { try { localStorage.clear(); localStorage.setItem('he-options-v1', JSON.stringify({ anim: a, sound: false, dither: true })); } catch (e) { /* 무시 */ } }, anim);
+  const view = (process.argv.find(a => a.startsWith('--view=')) || '').slice(7) || undefined;
+  await page.addInitScript(([a, v]) => { try { localStorage.clear(); localStorage.setItem('he-options-v1', JSON.stringify({ anim: a, sound: false, dither: true, view: v })); } catch (e) { /* 무시 */ } }, [anim, view]);
   await page.goto(url);
   await page.waitForFunction(() => window.__he && window.__he.ui.overlayKey);
   await page.evaluate(installBot, touch);
