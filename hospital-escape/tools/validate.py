@@ -301,6 +301,31 @@ class Game:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
         self.check_fx()
+        self.check_sfx()
+
+    def check_sfx(self):
+        # 효과음 (data/sfx.json, 없어도 된다): 파일이 있어야 하고, 스크립트의 sfx 명령은 정의된 이름이어야 한다
+        p = os.path.join(self.root, 'data', 'sfx.json')
+        defs = {}
+        if os.path.isfile(p):
+            try:
+                defs = json.load(open(p, encoding='utf-8'))
+            except ValueError as e:
+                self.errors.append(f'data/sfx.json을 읽을 수 없음: {e}'); return
+            for name, d in defs.items():
+                if name.startswith('_'): continue
+                if not d.get('files'): self.errors.append(f'효과음 {name}에 파일이 없음')
+                for f in d.get('files', []):
+                    if not os.path.isfile(os.path.join(self.root, f)): self.errors.append(f'효과음 {name}의 파일 {f}이 없음')
+        def walk(cmds, where):
+            for c in cmds:
+                if 'sfx' in c and c['sfx'] not in defs and c['sfx'].split(':')[0] not in defs:
+                    self.errors.append(f'{where}: 효과음 {c["sfx"]}이 data/sfx.json에 없음')
+                if 'if' in c: walk(c['then'], where); walk(c.get('else', []), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o['do'], where)
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
 
     def check_fx(self):
         # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다

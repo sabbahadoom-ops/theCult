@@ -51,6 +51,7 @@
     });
     const audio = new HE.Audio();
     audio.enabled = options.sound;
+    audio.load(world, base);   // 효과음 샘플 (기다리지 않는다 — 읽기 전에는 합성음)
     let playing = false;
     const game = new HE.Game(world, ui, {
       audio,

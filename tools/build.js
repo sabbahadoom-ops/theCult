@@ -15,6 +15,9 @@ const sc = JSON.parse(read(`${scenario}/data/scenario.json`));
 // 전투 연출 스프라이트 정의 (없어도 된다)
 const fxPath = path.join(ROOT, scenario, 'data', 'fx.json');
 const fx = fs.existsSync(fxPath) ? JSON.parse(fs.readFileSync(fxPath, 'utf8')) : {};
+// 효과음 정의 (없어도 된다 — 합성음)
+const sfxPath = path.join(ROOT, scenario, 'data', 'sfx.json');
+const sfx = fs.existsSync(sfxPath) ? JSON.parse(fs.readFileSync(sfxPath, 'utf8')) : {};
 const maps = {};
 for (const f of Object.values(sc.floors)) maps[f.map] = read(`${scenario}/${f.map}`);
 // 그림(몬스터 기본·상태별, 빌보드, 물건, 전투 연출)은 data URI로 넣는다 (서버 없이 열어도, Artifact에서도 보이게)
@@ -34,7 +37,14 @@ for (const p of artPaths) {
   if (!mime) throw new Error(`그림 형식을 모른다: ${p}`);
   images[p] = `data:${mime};base64,` + fs.readFileSync(path.join(ROOT, scenario, p)).toString('base64');
 }
-const bundle = `window.HE_BUNDLE = ${JSON.stringify({ scenario: sc, maps, images, fx }).replace(/</g, '\\u003c')};`;
+// 효과음도 data URI로 (audio.js가 바이트로 풀어 디코드한다)
+const sounds = {};
+for (const d of Object.values(sfx)) for (const p of (d && d.files) || []) {
+  if (sounds[p]) continue;
+  if (path.extname(p).toLowerCase() !== '.mp3') throw new Error(`효과음 형식을 모른다: ${p}`);
+  sounds[p] = 'data:audio/mpeg;base64,' + fs.readFileSync(path.join(ROOT, scenario, p)).toString('base64');
+}
+const bundle = `window.HE_BUNDLE = ${JSON.stringify({ scenario: sc, maps, images, fx, sfx, sounds }).replace(/</g, '\\u003c')};`;
 
 let html = read('index.html');
 html = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('style.css')}</style>`);

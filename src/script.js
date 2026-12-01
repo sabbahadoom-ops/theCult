@@ -74,6 +74,9 @@
       await game.teleport(t.floor, t.at, t.dir);
     } else if ('elevatorMenu' in c) {
       await game.elevator(c.elevatorMenu);
+    } else if ('sfx' in c) {
+      // 효과음 하나 (data/sfx.json의 이름, 없으면 합성음): 발전기 "power" 등
+      game.sfx && game.sfx(c.sfx);
     } else if ('ending' in c) {
       await game.ending(c.ending);
       throw new ScriptAbort('ending');

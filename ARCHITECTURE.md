@@ -15,7 +15,7 @@
 index.html, style.css     화면 뼈대와 스타일 (개발용: 로컬 서버로 연다)
 src/
   core.js       네임스페이스 HE, 방향, 설정값(CONFIG), 플레이어 기본값(PLAYER), 시드 난수, 조사(josa)
-  map.js        텍스트 맵 해석(Floor), 시나리오 읽기(buildWorld / loadWorld — data/fx.json 전투 연출은 있으면 world.fx)
+  map.js        텍스트 맵 해석(Floor), 시나리오 읽기(buildWorld / loadWorld — data/fx.json 전투 연출·data/sfx.json 효과음은 있으면 world.fx·world.sfx)
   rules.js      상태(newState), 조건·플래그 범위·문·막는 오브젝트·구역·조명 (Rules)
   script.js     이벤트 명령 해석기 (runScript), ScriptAbort / GameOver
   combat.js     턴제 전투 (Battle), 보스 고유 규칙 (HE.Behaviors), 회복 아이템, 경험치, 자동 전투(테스트용)
@@ -28,7 +28,7 @@ src/
   scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
   automap.js    자동 지도
-  audio.js      WebAudio 합성 드론·효과음
+  audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)
   ui.js         대사창·선택지·전투 명령·토스트·메뉴·타이틀/게임 오버/엔딩 카드
   input.js      키보드·터치 패드
   main.js       부팅

@@ -128,7 +128,7 @@
             if (!disabled.includes(i)) break;
           }
           sel = i; paint();
-          this.audio && this.audio.play('examine');
+          this.audio && this.audio.play('cursor');
         };
         const pick = i => {
           if (this.modal !== m || disabled.includes(i) || now() - shown < 150) return;
@@ -207,7 +207,7 @@
       this.el.enemies.hidden = false;
       this.closeMap();
       this.renderEnemies();
-      this.audio && this.audio.play('battle');
+      this.audio && this.audio.play(b.boss ? 'battle:boss' : 'battle');
       this.shake();
       await wait(380);
     }
@@ -241,18 +241,23 @@
       const t = now(), R = this.renderer;
       if (kind === 'hit') {
         R && R.enemyEffect('hit', target, t, info);
-        this.audio && this.audio.play(info.crit || info.tag === 'weak' ? 'crit' : 'hit');
+        // 무기 종류별 타격음, 급소·약점이면 묵직한 충격을, 내성이면 튕겨 나가는 쇳소리를 겹친다
+        if (this.audio) {
+          this.audio.play('hit:' + (info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt'));
+          if (info.crit || info.tag === 'weak') this.audio.play('crit');
+          else if (info.tag === 'resist') this.audio.play('resist');
+        }
         if (info.dmg != null) this.pop(target, info.crit ? `급소! ${info.dmg}` : info.tag === 'weak' ? `약점! ${info.dmg}` : String(info.dmg),
           'dmg' + (info.crit ? ' crit' : '') + (info.tag === 'weak' ? ' weak' : '') + (info.tag === 'resist' ? ' resist' : ''));
         if (info.crit || info.tag === 'weak') this.shake();
       }
       if (kind === 'miss') this.pop(target, '빗나감', 'miss');
-      if (kind === 'absorb') { R && R.enemyEffect('absorb', target, t); this.pop(target, '흡수', 'absorb'); this.audio && this.audio.play('hit'); }
+      if (kind === 'absorb') { R && R.enemyEffect('absorb', target, t); this.pop(target, '흡수', 'absorb'); this.audio && this.audio.play('absorb'); }
       if (kind === 'kill') {
         R && R.enemyEffect('kill', target, t, info);
         if (info.pacified) this.audio && this.audio.play('purify');
       }
-      if (kind === 'spell') { R && R.enemyEffect('spell', target, t, info); this.audio && this.audio.play('spell'); }
+      if (kind === 'spell') { R && R.enemyEffect('spell', target, t, info); this.audio && this.audio.play('spell:' + (info.fx || '')); }
       if (kind === 'hurt') {
         this.flash('hurt'); this.shake(info.special ? 'big' : null);
         R && R.screenEffect(info.self ? 'bleed' : 'claw', t, info);   // self: 의례처럼 스스로 치른 대가 — 할퀸 자국 없이 붉은 테두리만

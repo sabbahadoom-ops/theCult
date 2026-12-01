@@ -530,7 +530,7 @@
 
     onJournal(entry, added) {
       this.pt('clue', entry, this.state.floor);
-      this.sfx('item');
+      this.sfx(added ? 'clue' : 'item');
       this.toast(`${added ? '단서 기록' : '단서 갱신'}: ${entry.title || entry.id}`, 'note');
       this.notify();
     }

@@ -13,12 +13,15 @@ hospital-escape/
 ├─ maps/4F.txt … 1F.txt    텍스트 맵 (칸 레이어 + 경계 레이어)
 ├─ data/scenario.json      문, 이벤트, 구역, 아이템, 몬스터, 플래그, 바이옴
 ├─ data/fx.json            전투 연출 스프라이트 정의 (PVFX Foundry, CC0)
+├─ data/sfx.json           효과음 정의 (itch.io CC0 팩 셋)
+├─ sfx/                    효과음 MP3
 ├─ art/                    몬스터·빌보드·물건 그림, art/fx/ 전투 연출 시트
 └─ tools/
    ├─ validate.py          정적 검사 + 진행 시뮬레이션 + 갇힘 검사 (--xref: 교차 참조 표)
    ├─ render_preview.py    preview.png 생성
    ├─ cut_monsters.py, cut_objects.py   ChatGPT 그림 시트를 잘라 art/에
-   └─ prep_fx.py           PVFX Foundry 팩에서 전투 연출을 골라 art/fx/와 data/fx.json
+   ├─ prep_fx.py           PVFX Foundry 팩에서 전투 연출을 골라 art/fx/와 data/fx.json
+   └─ prep_sfx.py          itch.io CC0 효과음 팩에서 골라 잘라 sfx/와 data/sfx.json
 ```
 
 ## 줄거리
@@ -611,6 +614,7 @@ hospital-escape/
 | `{"teleport": {"floor": "3F", "at": "A", "dir": "E"}}` | 다른 층의 해당 글자 칸으로, 지정 방향을 보고 도착 |
 | `{"elevatorMenu": ["4F", …]}` | 엘리베이터 층 선택 (각 층 `E` 칸으로 도착, 북쪽을 봄) |
 | `{"ending": "escape"}` | 엔딩 |
+| `{"sfx": "power"}` | 효과음 하나 (`data/sfx.json`의 이름, 없으면 합성음). 발전기 레버에서 쓴다 |
 | `{"take": id, "count": n}` | 아이템 빼앗기·소비 |
 | `{"clearFlag": name}` | 플래그 끄기 (되돌릴 수 있는 상태 변화) |
 | `{"journal": {"id": "…", "topic": "kappa", "title": "…", "text": "…"}}` | 단서 기록에 남기기. 메뉴의 "단서" 탭에서 다시 읽을 수 있다. 같은 id면 내용만 고친다 (내용이 바뀌었을 때만 다시 "새"). `topic`은 `journalTopics`의 id — 단서 도감에서 그 악마의 카드에 묶인다 (없으면 "그 밖의 기록") |
@@ -713,6 +717,35 @@ hospital-escape/
 | 의례의 대가 | 붉은 테두리만 | 화면 |
 | 회복 | `heal` | 화면 아래 |
 
+### 효과음 (`data/sfx.json`)
+
+```json
+"step": { "files": ["sfx/step-1.mp3", "sfx/step-2.mp3", "sfx/step-3.mp3", "sfx/step-4.mp3"], "gain": 0.32, "vary": 0.05, "source": "Lo-Fi Horror SFX (The2000demon, CC0)" }
+```
+
+- `files`: 칠 때마다 하나를 고른다. `gain`: 게임 안 크기 (전체 음량 0.55에 곱한다). `vary`: 높낮이를 그만큼 흔든다 (발소리·타격이 똑같이 들리지 않게).
+- 이름에 `:`가 있으면(`hit:slash`) 그 샘플 → 앞부분(`hit`) 샘플 → 앞부분 합성음 순서로 찾는다. 파일이 없거나 못 읽으면 audio.js의 합성음을 쓴다. 배경 드론은 그대로 합성음.
+- 부팅 때 파일을 받아 두고, 첫 입력으로 소리를 켤 때 디코드한다. 단일 파일 빌드는 MP3를 data URI로 넣는다 (`HE_BUNDLE.sounds`).
+- 만드는 법: 세 팩을 받아 풀고 `python3 -I tools/prep_sfx.py --lofi <폴더> --qvantor <폴더> --sfxmint <폴더>`. 고른 파일·자르기·겹치기·크기는 `prep_sfx.py`의 `SOUNDS`. 꼬리를 잘라(최고점보다 48dB 낮아지는 곳, 최대 길이 안) 끝을 줄이고, 최고점을 −1dBFS로 맞춰 모노 64kbps MP3로. 33개 파일 약 370KB.
+- 라이선스 원문은 `sfx/LICENSE-*.txt`.
+- 출처 (모두 CC0 1.0, 크레딧 의무 없음): [Lo-Fi Horror SFX](https://the2000demon.itch.io/lofi-horror-sfx) (The2000demon — 코드로 합성, AI 보조 표기), [Magic Sound Effects](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals) (Qvantor — Chisper 신스로 제작), [Action Game SFX Starter](https://sfxmint.itch.io/action-game-sfx-starter) (sfxmint — Stable Audio로 생성). 실사 녹음 타격음은 itch.io에서 CC0로 찾지 못했다.
+
+| 이름 | 언제 | 소리 |
+|---|---|---|
+| `step` / `stairs` | 한 칸 걸음 / 계단 | 콘크리트 발소리 4가지 / 다섯 걸음 |
+| `bump` / `locked` / `unlock` | 벽에 막힘 / 잠긴 문 / 열쇠로 엶 | 노크 한 번 / 자물쇠 덜컹 / 걸쇠 |
+| `door` / `shutter` | 문 지나감 / 한쪽 문 | 문 삐걱 / 쇠사슬 |
+| `examine` / `cursor` | 조사 / 선택지 고르기 | 종이 바스락 / 작은 딸깍 |
+| `item` / `clue` / `save` | 아이템 / 새 단서 / 세이브 | 줍는 소리 / 발견 스팅 / 세이브 |
+| `switch` / `power` | 플래그가 바뀜 / 발전기 레버 (`sfx` 명령) | 스위치 딸깍 / 딸깍 + 형광등 깜빡이는 소리 |
+| `alert` | 떠도는 것이 알아챔 | 낮은 으르렁 |
+| `battle` / `battle:boss` | 전투 시작 / 보스 | 낮은 충격 스팅 / 소환 주문 + 충격 |
+| `hit:blunt` / `hit:slash` / `hit:shot` | 맞힘 (타격 / 베기 / 사격) | 둔탁한 쾅 / 쇠 부딪힘 / 석궁 발사(네일건) |
+| `crit` / `resist` / `absorb` | 급소·약점 / 내성 / 흡수 (위에 겹침) | 묵직한 충격 / 울리는 쇳소리 / 소용돌이 |
+| `hurt` | 내가 맞음 | 쾅 + 심장 박동 |
+| `spell:ritual` / `spell:seal` / `purify` | 의례 / 봉인 / 물러남 | 어두운 저주 / 성스러운 빛 / 사라짐 |
+| `heal` / `win` / `death` | 회복 / 승리 / 게임 오버 | 치유 주문 / 낮은 확인음 / 낮은 충격 + 이명 |
+
 ### 소지품 칸과 단서 주제
 
 - `items.<id>.bag`: 메뉴 › 소지품에서 들어갈 칸. `equip`(장비) / `use`(소모품) / `key`(중요한 것). 없으면 `kind`로 정한다 (weapon·ammo → 장비, heal → 소모품, 나머지 → 중요한 것). 선향은 `use`.
@@ -788,7 +821,7 @@ hospital-escape/
 - **몬스터 정면 그림**: ~~갓파, 로쿠로쿠비, 온모라키, 바포메트, 경비원~~ (ChatGPT 생성 그림으로 채움, 갓파·바포메트는 상태별 그림까지)
 - **전투 연출**: ~~타격·할퀴기·터짐·의례·봉인·정화·회복~~ (PVFX Foundry, CC0)
 - **대화 초상화**: 간호사
-- **소리**: 발소리, 문, 셔터, 레버, 엘리베이터, 전투 시작, 세이브, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
+- **소리**: ~~발소리, 문, 셔터, 레버, 전투 시작, 세이브, 타격·주술~~ (itch.io CC0 팩), 엘리베이터, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
 
 ## 아직 정하지 않은 것
 

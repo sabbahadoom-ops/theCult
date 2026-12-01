@@ -2790,6 +2790,9 @@
                         "label": "올린다",
                         "do": [
                           {
+                            "sfx": "power"
+                          },
+                          {
                             "setFlag": "power_on"
                           },
                           {

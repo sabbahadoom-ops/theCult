@@ -1193,3 +1193,26 @@ test('전투 연출: 렌더러가 부르는 스프라이트 이름은 모두 dat
   const combat = fs.readFileSync(path.join(root, 'src/combat.js'), 'utf8');
   for (const m of combat.matchAll(/fx: '(\w+)'/g)) assert.ok(fx[m[1]], `combat.js의 spell ${m[1]}이 fx.json에 없다`);
 });
+
+test('효과음: 코드가 부르는 이름은 data/sfx.json 샘플이나 합성음이 있고, 파일이 모두 있다', () => {
+  const fs = require('fs'), path = require('path');
+  const root = path.join(__dirname, '..');
+  const sfx = JSON.parse(fs.readFileSync(path.join(root, 'hospital-escape/data/sfx.json'), 'utf8'));
+  const audio = fs.readFileSync(path.join(root, 'src/audio.js'), 'utf8');
+  const synth = new Set([...audio.matchAll(/case '([\w]+)'/g)].map(m => m[1]));
+  const called = new Set();
+  for (const f of fs.readdirSync(path.join(root, 'src'))) {
+    const src = fs.readFileSync(path.join(root, 'src', f), 'utf8');
+    for (const m of src.matchAll(/(?:play|sfx)\('([\w:]+)'/g)) called.add(m[1]);
+  }
+  for (const n of ['hit:slash', 'hit:blunt', 'hit:shot', 'spell:ritual', 'spell:seal', 'battle:boss', 'power']) called.add(n);   // 조립해서 부르는 이름
+  for (const name of called) {
+    const head = name.split(':')[0];
+    assert.ok(sfx[name] || sfx[head] || synth.has(head), `${name}: 샘플도 합성음도 없다`);
+  }
+  for (const [name, d] of Object.entries(sfx)) {
+    if (name.startsWith('_')) continue;
+    assert.ok(synth.has(name.split(':')[0]), `${name}: 샘플을 못 읽을 때 쓸 합성음이 없다`);
+    for (const f of d.files) assert.ok(fs.existsSync(path.join(root, 'hospital-escape', f)), `${f}이 없다`);
+  }
+});

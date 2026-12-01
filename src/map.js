@@ -56,21 +56,24 @@
 
   HE.Floor = Floor;
 
-  // fx: 전투 연출 스프라이트 정의 (data/fx.json, 없어도 된다 — 렌더러가 점으로 그린 연출을 쓴다)
-  HE.buildWorld = function (sc, mapTexts, fx) {
+  // extra: 시나리오 밖의 연출 정의 (없어도 된다)
+  //   fx   data/fx.json  전투 연출 스프라이트 — 없으면 렌더러가 점으로 그린 연출
+  //   sfx  data/sfx.json 효과음 — 없으면 audio.js의 합성음
+  HE.buildWorld = function (sc, mapTexts, extra) {
+    extra = extra || {};
     const floors = {};
     for (const [fid, fdef] of Object.entries(sc.floors)) {
       const text = mapTexts[fdef.map];
       if (text == null) throw new Error(`맵 파일 ${fdef.map}을 찾을 수 없다`);
       floors[fid] = new Floor(fid, HE.parseMapText(text), fdef);
     }
-    return { sc, floors, floorOrder: Object.keys(sc.floors), fx: fx || {} };
+    return { sc, floors, floorOrder: Object.keys(sc.floors), fx: extra.fx || {}, sfx: extra.sfx || {} };
   };
 
   // 브라우저: 번들(HE_BUNDLE)이 있으면 그것을, 없으면 fetch로 시나리오 폴더를 읽는다.
   HE.loadWorld = async function (base) {
     const B = root.HE_BUNDLE;
-    if (B) return HE.buildWorld(B.scenario, B.maps, B.fx);
+    if (B) return HE.buildWorld(B.scenario, B.maps, { fx: B.fx, sfx: B.sfx });
     const get = async (path, kind) => {
       const res = await fetch(`${base}/${path}`, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`${path} 읽기 실패 (${res.status})`);
@@ -79,7 +82,7 @@
     const sc = await get('data/scenario.json', 'json');
     const maps = {};
     for (const f of Object.values(sc.floors)) maps[f.map] = await get(f.map, 'text');
-    const fx = await get('data/fx.json', 'json').catch(() => ({}));
-    return HE.buildWorld(sc, maps, fx);
+    const [fx, sfx] = await Promise.all(['fx', 'sfx'].map(k => get(`data/${k}.json`, 'json').catch(() => ({}))));
+    return HE.buildWorld(sc, maps, { fx, sfx });
   };
 })(typeof window !== 'undefined' ? window : globalThis);
