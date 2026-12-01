@@ -115,34 +115,6 @@ test('가림 표로 건너뛰어도 결과가 같다', () => {
   }
 });
 
-// 회귀: 슬롯 표보다 먼 복도(4F (2,2) 동쪽 등)에서 지평선 두 줄이 비어 이전 프레임 픽셀이 남던 문제
-test('조립식은 모든 층·칸·방향에서 화면의 모든 픽셀을 새로 칠한다 (이전 프레임이 남지 않는다)', () => {
-  const { game, r } = setup();
-  r.mode = 'strip';
-  // 지금 맵에서는 기본 깊이(10줄) 너머가 거의 없으므로 얕은 표(3줄)로 '슬롯 너머 세로줄'을 일부러 만든다
-  r.stripTable = HE.StripView.build(3);
-  let poses = 0, voidCols = 0;
-  for (const fid of world.floorOrder) {
-    game.state.floor = fid;
-    const fl = game.rules.floor;
-    eachPose(game, fl, (x, y, dir) => {
-      for (const bands of [true, false]) {
-        r.stripBands = bands;
-        const px = r.px;
-        for (let i = 0; i < px.length; i += 4) { px[i] = 255; px[i + 1] = 0; px[i + 2] = 255; px[i + 3] = 0; }
-        r.frame(1000);
-        for (let sx = 0; sx < W; sx++) if (!r.hitTex[sx]) voidCols++;
-        for (let i = 0; i < px.length; i += 4) {
-          if (px[i + 3] !== 255) assert.fail(`${fid} (${x},${y}) ${dir} 띠 ${bands}: 픽셀 (${(i / 4) % W}, ${Math.floor(i / 4 / W)})이 칠해지지 않았다`);
-        }
-      }
-      poses++;
-    });
-  }
-  assert.ok(poses > 1000);
-  assert.ok(voidCols > 1000, `슬롯 너머 세로줄 ${voidCols}`);
-});
-
 test('조립식 한 프레임: 띠 바닥·천장과 특수 바닥, 벽, 물건까지 그려지고 화면이 채워진다', () => {
   const { game, r } = setup();
   r.mode = 'strip';

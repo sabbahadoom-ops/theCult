@@ -307,7 +307,6 @@
         if (this.stripBands) this.drawBands(fl, sc);
         else this.drawFloorCeil(fl, sc);
         this.drawWalls();
-        this.drawVoid(fl);
         this.drawObjects(fl, sc, t);
       } else {
         this.castAll(fl, cam);
@@ -417,14 +416,6 @@
         }
         drawn++;
       }
-      // 슬롯 표가 닿지 않는 먼 세로줄: 그 깊이(reach)에 안개색 벽이 있는 것으로 친다 (drawVoid).
-      // 레이캐스터도 아무것도 못 맞히면 먼 벽을 그린다. 이게 없으면 바닥·천장 루프 사이의 지평선 두 줄이
-      // 칠해지지 않아 이전 프레임 픽셀이 남고, 그 너머의 물건이 벽을 뚫고 보인다.
-      const half = HW * F / table.reach;
-      for (let sx = 0; sx < W; sx++) {
-        if (this.hitTex[sx]) continue;
-        this.zbuf[sx] = table.reach; this.top[sx] = HZ - half; this.bot[sx] = HZ + half;
-      }
       // 띠로 그리는 바닥 위에 무늬를 남길 칸 (계단 구멍·물웅덩이·엘리베이터·바닥 그림)
       const sp = this.specialFloor;
       for (let y = 0; y < fl.h; y++) for (let x = 0; x < fw; x++) {
@@ -432,20 +423,6 @@
         sp[ci] = this.floorKind[ci] || this.stairAt[ci] || this.floorDecal(x, y) ? 1 : 0;
       }
       this.stripStats = { slots: slots.length, drawn, culled };
-    }
-
-    // 슬롯 표 너머의 세로줄: 안개 거리 밖이라 안개색 (서 있는 칸이 정전 구역이면 어둠)
-    drawVoid(fl) {
-      const px = this.px, st = this.game.state;
-      const fog = fl.inBounds(st.x, st.y) && this.darkGrid[st.y * fl.w + st.x] ? this.fogD : this.fogN;
-      for (let sx = 0; sx < W; sx++) {
-        if (this.hitTex[sx]) continue;
-        const y0 = Math.max(0, Math.ceil(this.top[sx])), y1 = Math.min(H - 1, Math.floor(this.bot[sx]));
-        for (let y = y0; y <= y1; y++) {
-          const i = (y * W + sx) * 4;
-          px[i] = fog[0]; px[i + 1] = fog[1]; px[i + 2] = fog[2]; px[i + 3] = 255;
-        }
-      }
     }
 
     // 바닥·천장을 스캔라인 띠로: 4줄마다 한 색, 거리에 따라 안개로 흐려진다 (SFC의 HDMA 그라데이션).
