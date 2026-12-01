@@ -15,7 +15,7 @@
   const C = HE.CONFIG;
   const W = C.WIDTH, F = C.F, OFF = C.CAMERA_OFFSET;
   const NEAR = 0.02;
-  const DEPTH = 6;   // 앞으로 몇 줄 (dy 0~5). 안개 거리(최대 5칸)보다 깊어서 그 너머는 안개색과 같다
+  const DEPTH = 10;  // 앞으로 몇 줄 (dy 0~9). 안개 거리(최대 5칸)보다 넉넉히 깊다. 그 너머는 안개색 벽으로 친다 (Renderer.composeStrip)
 
   // 세로줄 sx의 광선은 앞으로 1 갈 때 옆으로 K[sx] (렌더러의 castAll과 같은 식)
   const K = new Float64Array(W);
@@ -58,10 +58,10 @@
 
   // 슬롯 표. slots는 그리는 순서(먼 곳 → 가까운 곳)로 놓는다:
   //   줄은 먼 줄부터. 한 줄 안에서는 정면(줄의 끝 경계라 가장 멀다) → 옆면 바깥쪽 → 옆면 안쪽.
-  function build() {
+  function build(depth = DEPTH) {
     const slots = [];
     const lefts = {};
-    for (let dy = DEPTH - 1; dy >= 0; dy--) {
+    for (let dy = depth - 1; dy >= 0; dy--) {
       const row = [];
       // 이 줄에서 화면에 걸칠 수 있는 옆 칸 범위 (광선 기울기 |k| ≤ W/2/F)
       const reach = Math.ceil((dy + 0.5 + OFF) * (W / 2 / F) + 0.5);
@@ -92,7 +92,8 @@
         if (b.cols.every(sx => !Number.isNaN(a.t[sx]))) b.occluders.push(j);
       }
     }
-    return { slots, K, depth: DEPTH };
+    // reach: 슬롯 표가 다루는 가장 먼 깊이 (맨 끝 줄의 정면)
+    return { slots, K, depth, reach: depth - 0.5 + OFF };
   }
 
   HE.StripView = { build, hitDepth, DEPTH };
