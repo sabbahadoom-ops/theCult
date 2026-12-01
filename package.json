@@ -1,0 +1,13 @@
+{
+  "name": "thecult",
+  "private": true,
+  "description": "칸 단위 1인칭 오컬트 조사형 DRPG — HTML/JS 엔진과 병원 탈출 테스트 시나리오",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "validate": "python3 hospital-escape/tools/validate.py && python3 hospital-escape/tools/test_validate.py",
+    "build": "node tools/build.js",
+    "serve": "python3 -m http.server 8000",
+    "e2e": "node tests/e2e/playthrough.e2e.js",
+    "e2e:build": "node tools/build.js && node tests/e2e/playthrough.e2e.js --build"
+  }
+}
