@@ -2,7 +2,8 @@
 // seed 기반 정상 건축물 생성기 (설계 노트 Phase B, archgen-2). 결과는 building.original.json "초안"이다.
 // 사람이 보고 고른 뒤(adopt) 손으로 고치고, 엔진 시나리오는 tools/arch/export.js로 내보낸다.
 //
-//   node tools/archgen/generate.js --type hospital --seed 412 [--floors 3] [--basements 1] [--length 16] [--min-rooms 2] [--tries 30] [--out generated]
+//   node tools/archgen/generate.js --type hospital --seed 412 [--floors 3] [--basements 1] [--length 16] [--min-rooms 2] [--closed 45] [--tries 30] [--out generated]
+//       --closed: 닫힌 방(관계자 외 출입금지) 비율 %, 0이면 모든 방이 열린다 (기본은 유형별 closedShare)
 //       → <out>/<type>-<seed>/  building/building.original.json, maps/, data/scenario.json(골격), previews/building.svg
 //   node tools/archgen/generate.js adopt <초안 폴더> <시나리오 폴더> [--force]
 //
@@ -25,7 +26,7 @@ const TYPES = require('./types');
 const { loadBuilding, DIRS, DV, edgeKey } = require('../arch/building');
 const { floorMetrics } = require('../arch/metrics');
 
-const VERSION = 'archgen-2.1';   // 2.1: 계단실도 정차 칸 한 칸 + 뒤는 막힌 샤프트
+const VERSION = 'archgen-2.2';   // 2.1: 계단실도 정차 칸 한 칸 + 뒤는 막힌 샤프트 / 2.2: 닫힌 방(관계자 외 출입금지)
 
 class GenError extends Error {}
 
@@ -476,6 +477,8 @@ function attempt(typeName, T, opts, seed) {
     entrances,
   };
 
+  closeRooms(building, T, seed, opts.closed != null ? opts.closed / 100 : T.closedShare);
+
   // ---------------------------------------------------------------- 검사
   const model = loadBuilding(building);
   if (model.errors.length) throw new GenError('건물 검사 오류: ' + model.errors.join(' / '));
@@ -492,6 +495,32 @@ function attempt(typeName, T, opts, seed) {
     checkGates(fl, f.sections);
   }
   return { building, model };
+}
+
+// 닫힌 방 (관계자 외 출입금지, playtest 지적: 방을 하나하나 훑는 피로). 문패와 공간은 그대로, 문만 열리지 않는다
+// (내보낼 때 blocked 문 규칙 + 문패 note). 문으로만 드나드는 이름 있는 방 중에서, 랜드마크는 빼고 고른다.
+// 배치가 끝난 뒤 따로 난수 스트림을 써서, 같은 seed면 방 배치는 그대로고 닫힌 방만 고른다.
+function closeRooms(building, T, seed, share) {
+  if (!(share > 0)) return;
+  const rng = new Rng(seed, 'closed');
+  for (const f of building.floors) {
+    const at = new Map();
+    for (const sp of f.spaces) for (const r of sp.rects) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) at.set(`${x},${y}`, sp);
+    const ways = new Map();   // 방 → 드나드는 개구부 종류들
+    for (const op of f.openings) {
+      if (op.type === 'window') continue;
+      const len = op.len || 1, e = op.edge;
+      for (let i = 0; i < len; i++) {
+        const x = e.dir === 'N' || e.dir === 'S' ? e.x + i : e.x, y = e.dir === 'N' || e.dir === 'S' ? e.y : e.y + i;
+        const [dx, dy] = DV[e.dir];
+        for (const sp of [at.get(`${x},${y}`), at.get(`${x + dx},${y + dy}`)]) if (sp) { if (!ways.has(sp)) ways.set(sp, []); ways.get(sp).push(op.type); }
+      }
+    }
+    const named = f.spaces.filter(sp => sp.type === 'room' && sp.name);
+    const ok = named.filter(sp => !T.keepOpen.includes(sp.use) && (ways.get(sp) || []).length && ways.get(sp).every(t => t === 'door'));
+    const k = Math.min(Math.round(share * ok.length), Math.max(0, named.length - T.minOpenRooms));
+    for (const sp of rng.shuffle(ok).slice(0, k)) sp.access = 'closed';
+  }
 }
 
 // 구획 경계마다 방화문 한 쌍을 잠그면 그 층에서 양쪽이 끊기는지
@@ -518,7 +547,7 @@ function checkGates(fl, sections) {
   }
 }
 
-const OPTION_RANGES = { floors: [1, 8], basements: [0, 3], length: [12, 40], tries: [1, 200], minRooms: [1, 60] };
+const OPTION_RANGES = { floors: [1, 8], basements: [0, 3], length: [12, 40], tries: [1, 200], minRooms: [1, 60], closed: [0, 90] };
 
 // opts: { type, seed, floors?, basements?, length?, name?, tries?, minRooms?(층마다 이름 있는 방 최소 개수, 기본 2) }
 // → { building, model, attempt, failures }  (실패하면 building = null, failures에 시도마다 이유)
@@ -532,7 +561,7 @@ function generateBuilding(opts) {
   const seedLabel = opts.seed == null ? 0 : opts.seed;
   const base = Number.isInteger(seedLabel) && seedLabel >= 0 ? seedLabel >>> 0 : mix(0, String(seedLabel));
   const given = {};
-  for (const key of ['floors', 'basements', 'length', 'name', 'minRooms']) if (opts[key] != null) given[key] = opts[key];
+  for (const key of ['floors', 'basements', 'length', 'name', 'minRooms', 'closed']) if (opts[key] != null) given[key] = opts[key];
   const tries = opts.tries || 30;
   const failures = [];
   for (let n = 0; n < tries; n++) {
@@ -595,7 +624,7 @@ function main(argv) {
       return 0;
     }
     const num = key => (args[key] == null ? undefined : (/^-?\d+$/.test(args[key]) ? Number(args[key]) : args[key]));
-    const opts = { type: args.type || 'hospital', seed: num('seed') ?? 0, floors: num('floors'), basements: num('basements'), length: num('length'), tries: num('tries'), minRooms: num('min-rooms'), name: args.name };
+    const opts = { type: args.type || 'hospital', seed: num('seed') ?? 0, floors: num('floors'), basements: num('basements'), length: num('length'), tries: num('tries'), minRooms: num('min-rooms'), closed: num('closed'), name: args.name };
     const r = generateBuilding(opts);
     if (!r.building) { for (const f of r.failures) console.error('  ✗ ' + f); return 1; }
     const dir = path.resolve(args.out || 'generated', `${opts.type}-${opts.seed}`);

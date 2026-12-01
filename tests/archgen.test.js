@@ -32,7 +32,7 @@ test('같은 seed와 설정이면 같은 건물, seed가 다르면 다른 건물
   assert.notEqual(JSON.stringify(gen('hospital', 413).building), JSON.stringify(a));
   assert.equal(a.name, '해안 요양원');
   assert.deepEqual(a.floors.map(f => [f.id, f.size.w, f.size.h, f.origin.x]), [['4F', 17, 8, 0], ['3F', 17, 8, 0], ['2F', 17, 8, 0], ['1F', 17, 8, 0]]);
-  assert.deepEqual(a.source, { by: 'archgen', version: 'archgen-2.1', type: 'hospital', seed: 412, attempt: 0, options: {} });
+  assert.deepEqual(a.source, { by: 'archgen', version: 'archgen-2.2', type: 'hospital', seed: 412, attempt: 0, options: {} });
 });
 
 for (const type of ['hospital', 'school']) {

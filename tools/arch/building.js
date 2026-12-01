@@ -156,6 +156,8 @@ function loadBuilding(data) {
       if (fl.spaceById[sd.id]) { err(`${sw}: id가 겹친다`); continue; }
       if (!SPACE_TYPES.has(sd.type)) { err(`${sw}: 알 수 없는 type ${JSON.stringify(sd.type)}`); continue; }
       if (!Array.isArray(sd.rects) || !sd.rects.length) { err(`${sw}: rects가 없다`); continue; }
+      if (sd.access != null && sd.access !== 'open' && sd.access !== 'closed') { err(`${sw}: access는 open 또는 closed (${JSON.stringify(sd.access)})`); continue; }
+      if (sd.access === 'closed' && sd.type !== 'room') { err(`${sw}: 닫힌 공간(access: closed)은 room만 된다`); continue; }
       const si = fl.spaces.length;
       fl.spaces.push(sd);
       fl.spaceById[sd.id] = sd;
@@ -215,6 +217,15 @@ function loadBuilding(data) {
       if (!ok && !op.edges.length) continue;
       fl.openings.push(op);
       if (od.id != null) fl.openingById[od.id] = op;
+    }
+
+    // 닫힌 방: 문으로만 드나들어야 한다 (트인 경계는 닫을 수 없다)
+    for (const op of fl.openings) {
+      if (op.type !== 'open') continue;
+      for (const [x, y, d] of op.edges) {
+        const [dx, dy] = DV[d];
+        for (const sp of [fl.space(x, y), fl.space(x + dx, y + dy)]) if (sp && sp.access === 'closed') err(`${where} 공간 ${sp.id}: 닫힌 방에 트인 경계(open)가 있다 — 문으로만 닫을 수 있다`);
+      }
     }
 
     // 구획(선택): 방화문 등으로 나뉜 영역과 그 관문(문 개구부 id)
@@ -316,6 +327,7 @@ function loadBuilding(data) {
       if (fl.passable(x + dx, y + dy) && fl.kind(x, y) === 'outside') { inside = { x: x + dx, y: y + dy, dir: d }; break; }
     }
     if (!inside) { err(`${ew}: 개구부 ${op.id}가 바깥으로 나 있지 않다`); continue; }
+    if (fl.space(inside.x, inside.y).access === 'closed') { err(`${ew}: 입구가 닫힌 방으로 나 있다`); continue; }
     model.entrances.push({ ...ed, inside: { floor: fl.id, ...inside } });
   }
 
@@ -353,4 +365,21 @@ function connectivity(model, warn) {
   }
 }
 
-module.exports = { loadBuilding, ArchFloor, DIRS, DV, OPP, PASSABLE, edgeRun, edgeKey, rectCells };
+// 닫힌 방(access: closed)마다 그 방에 닿는 문 개구부: Map(공간 → [개구부])
+function closedDoors(fl) {
+  const out = new Map();
+  for (const op of fl.openings) {
+    if (op.type !== 'door') continue;
+    for (const [x, y, d] of op.edges) {
+      const [dx, dy] = DV[d];
+      for (const sp of [fl.space(x, y), fl.space(x + dx, y + dy)]) {
+        if (!sp || sp.access !== 'closed') continue;
+        if (!out.has(sp)) out.set(sp, []);
+        if (!out.get(sp).includes(op)) out.get(sp).push(op);
+      }
+    }
+  }
+  return out;
+}
+
+module.exports = { loadBuilding, ArchFloor, DIRS, DV, OPP, PASSABLE, edgeRun, edgeKey, rectCells, closedDoors };

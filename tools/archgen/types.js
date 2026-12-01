@@ -34,6 +34,9 @@ const hospital = {
   passThrough: 0.35,         // 가운데 방이 양쪽 복도로 문이 날 확률
   segment: [4, 9],           // 방화문 사이 복도 길이
   maxRun: 10,                // 최장 직선 시야 상한 (지표 검사)
+  closedShare: 0.45,         // 닫힌 방(관계자 외 출입금지) 비율 — 문으로만 드나드는 방 중에서
+  minOpenRooms: 5,           // 층마다 열어 둘 이름 있는 방 최소 수
+  keepOpen: ['lobby', 'day_room', 'nurse_station', 'reception', 'emergency', 'mechanical'],   // 랜드마크는 닫지 않는다
   hall: { name: '로비', use: 'lobby', w: [5, 8] },
   sectionWord: { basement: '설비 구역', ground: '외래 구역', upper: '병동' },
   floorName: { basement: n => `지하 ${n}층 설비·창고`, ground: () => '1층 로비·외래', upper: n => `${n}층 병동` },
@@ -87,6 +90,9 @@ const school = {
   passThrough: 0,
   segment: [4, 9],
   maxRun: 10,
+  closedShare: 0.45,
+  minOpenRooms: 5,
+  keepOpen: ['entrance_hall', 'staff_room', 'infirmary', 'special', 'mechanical'],
   hall: { name: '현관', use: 'entrance_hall', w: [3, 4] },
   sectionWord: { basement: '구역', ground: '구역', upper: '구역' },
   floorName: { basement: n => `지하 ${n}층`, ground: () => '1층 교무실·교실', upper: n => `${n}층 교실` },

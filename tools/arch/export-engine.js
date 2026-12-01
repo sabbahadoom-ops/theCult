@@ -9,10 +9,15 @@
 // 같은 입력이면 출력이 바이트 단위로 같다 (난수 없음, 순서 고정).
 'use strict';
 
-const { PASSABLE } = require('./building');
+const { PASSABLE, closedDoors } = require('./building');
+
+const CLOSED_NOTE = '관계자 외 출입금지';
+const CLOSED_TEXT = '문이 잠겨 있다. 「관계자 외 출입금지」';
 
 // 엔진 맵 텍스트: (2W+1)×(2H+1). 칸은 통행 공간 '.', 나머지 'X'. 경계는 ArchFloor.edgeChar.
-function floorText(fl) {
+// geo(선택): 오버레이 geometric이 다시 세운 경계 Map(표준 경계 키 → 문자)
+function floorText(fl, geo = null) {
+  const ch = (x, y, d) => { if (geo) { const k = edgeKeyOf(x, y, d); if (geo.has(k)) return geo.get(k); } return fl.edgeChar(x, y, d); };
   const rows = [];
   for (let r = 0; r <= 2 * fl.h; r++) {
     let row = '';
@@ -21,10 +26,10 @@ function floorText(fl) {
       if (r % 2 === 1 && c % 2 === 1) { row += fl.passable((c - 1) / 2, (r - 1) / 2) ? '.' : 'X'; continue; }
       if (r % 2 === 0) {
         const x = (c - 1) / 2, y = r / 2;
-        row += y < fl.h ? fl.edgeChar(x, y, 'N') : fl.edgeChar(x, fl.h - 1, 'S');
+        row += y < fl.h ? ch(x, y, 'N') : ch(x, fl.h - 1, 'S');
       } else {
         const x = c / 2, y = (r - 1) / 2;
-        row += x < fl.w ? fl.edgeChar(x, y, 'W') : fl.edgeChar(fl.w - 1, y, 'E');
+        row += x < fl.w ? ch(x, y, 'W') : ch(fl.w - 1, y, 'E');
       }
     }
     rows.push(row);
@@ -116,7 +121,7 @@ function exportEngine(model, base = null, overlay = null) {
       source: data.source || null,
     },
   };
-  if (overlay) sc._generated.overlay = { source: overlay.data.source || null, ops: overlay.ops.map(o => `${o.op}:${o.id}`) };
+  if (overlay) sc._generated.overlay = { source: overlay.data.source || null, ops: [...(overlay.geoOps || []), ...overlay.ops].map(o => `${o.op}:${o.id}`) };
   if (!base) { sc.title = data.name || data.id || '건물'; sc.version = 'skeleton'; }
   for (const [k, v] of Object.entries(b)) if (!OWNED_TOP.has(k)) sc[k] = v;
   for (const k of DEFAULT_TABLES) if (sc[k] == null) sc[k] = {};
@@ -139,11 +144,23 @@ function exportEngine(model, base = null, overlay = null) {
     }
     const doors = {};
     for (const [id, rule] of Object.entries(bf.doors || {})) {
+      if (id.startsWith('closed_') && fl.spaceById[id.slice(7)] && fl.spaceById[id.slice(7)].access === 'closed') continue;   // 닫힌 방 규칙 덮어쓰기 (아래)
       const op = fl.openingById[id];
       if (!op) { err(`${where}.doors.${id}: 건물 ${fl.id}에 그런 개구부가 없다`); continue; }
       if (op.type !== 'door') { err(`${where}.doors.${id}: 개구부 type이 door가 아니다 (${op.type})`); continue; }
       if ('edge' in rule) { err(`${where}.doors.${id}: edge는 건물에서 채운다`); continue; }
       doors[id] = { ...rule, edge: op.edges.length === 1 ? op.edges[0] : op.edges };
+    }
+    // 닫힌 방: 그 방에 닿는 문을 blocked 규칙으로 (시나리오 층이 같은 id(closed_<공간 id>)나 개구부 id로 규칙을 주면 그쪽이 이긴다)
+    const taken = new Set(Object.keys(bf.doors || {}).map(id => fl.openingById[id]).filter(Boolean));
+    const geo = overlay && overlay.geometry && overlay.geometry[fl.id];
+    for (const [sp, ops] of closedDoors(fl)) {
+      const id = `closed_${sp.id}`;
+      const edges = ops.filter(op => !taken.has(op)).flatMap(op => op.edges).filter(([x, y, d]) => !(geo && geo.has(edgeKeyOf(x, y, d))));
+      ops.forEach(op => taken.add(op));
+      if (!edges.length) continue;
+      if (doors[id] && 'edge' in (bf.doors || {})[id]) { err(`${where}.doors.${id}: edge는 건물에서 채운다`); continue; }
+      doors[id] = { ...(bf.doors && bf.doors[id] ? bf.doors[id] : { type: 'blocked', text: CLOSED_TEXT }), edge: edges.length === 1 ? edges[0] : edges };
     }
     if (overlay) mergeOverlay(fl, overlay, bf, doors, events, err);
     const rooms = [];
@@ -151,7 +168,7 @@ function exportEngine(model, base = null, overlay = null) {
       if (!sp.name || !PASSABLE.has(sp.type)) continue;
       const r = { name: sp.name };
       if (sp.no) r.no = sp.no;
-      if (sp.note) r.note = sp.note;
+      if (sp.note || sp.access === 'closed') r.note = sp.note || CLOSED_NOTE;
       if (sp.rects.length === 1) r.rect = engineRect(sp.rects[0]);
       else r.rects = sp.rects.map(engineRect);
       rooms.push(r);
@@ -168,7 +185,7 @@ function exportEngine(model, base = null, overlay = null) {
     };
     for (const [k, v] of Object.entries(bf)) if (!(k in fdef) && !OWNED_FLOOR.has(k)) fdef[k] = v;
     sc.floors[fl.id] = fdef;
-    maps[fdef.map] = floorText(fl);
+    maps[fdef.map] = floorText(fl, overlay && overlay.geometry ? overlay.geometry[fl.id] : null);
   }
   if (errors.length) return { maps: {}, scenario: null, errors, warnings };
   return { maps, scenario: sc, errors, warnings };
@@ -176,13 +193,13 @@ function exportEngine(model, base = null, overlay = null) {
 
 // 오버레이의 문 규칙·이벤트를 층에 얹는다. 시나리오 층이 쓰는 개구부·이벤트 칸과 겹치면 오류.
 function mergeOverlay(fl, overlay, bf, doors, events, err) {
-  const out = overlay.engine[fl.id];
-  if (!out) return;
+  const out = overlay.engine[fl.id] || { doors: {}, events: {} };
   const where = `침식 오버레이 ${fl.id}`;
   const targeted = overlay.targets[fl.id] || new Set();
   for (const id of Object.keys(bf.doors || {})) {
     const op = fl.openingById[id];
     if (op && targeted.has(op)) err(`${where}: 개구부 ${id}에는 시나리오 층 문 규칙이 이미 있다`);
+    if (op && overlay.geoOpenings && overlay.geoOpenings.has(op)) err(`${where}: 시나리오 층 문 ${id}가 ${overlay.geoOpenings.get(op)} 미로 영역 안에 있다`);
   }
   for (const [id, rule] of Object.entries(out.doors)) {
     if (doors[id]) { err(`${where}: 문 id ${id}가 시나리오 층 문과 겹친다`); continue; }
@@ -202,4 +219,6 @@ function mergeOverlay(fl, overlay, bf, doors, events, err) {
   }
 }
 
-module.exports = { exportEngine, floorText, engineRect };
+const edgeKeyOf = (x, y, d) => (d === 'N' ? `${x},${y - 1},S` : d === 'W' ? `${x - 1},${y},E` : `${x},${y},${d}`);
+
+module.exports = { exportEngine, floorText, engineRect, CLOSED_NOTE };

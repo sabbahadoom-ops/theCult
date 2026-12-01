@@ -5,7 +5,7 @@
     "schemaVersion": 1,
     "source": {
       "by": "archgen",
-      "version": "archgen-2.1",
+      "version": "archgen-2.2",
       "type": "hospital",
       "seed": 412,
       "attempt": 0,
@@ -17,23 +17,29 @@
         "version": "corrupt-1",
         "seed": 412,
         "options": {
-          "stitch": 1,
-          "oneway": 1,
-          "warp": 1
+          "profile": "strong",
+          "source": "4F"
         }
       },
       "ops": [
+        "maze:cx_maze_4F_2",
+        "warp:cx_warp_4F_28",
+        "warp:cx_warp_4F_3",
+        "warp:cx_drop_4F_27",
         "seal:cx_stitch_3F_1",
-        "oneway:cx_oneway_2F_1W",
-        "warp:cx_warp_1F_emergency_1_shop_1"
+        "oneway:cx_oneway_3F_9N",
+        "warp:cx_warp_3F_3",
+        "oneway:cx_oneway_2F_1E",
+        "warp:cx_warp_2F_3",
+        "warp:cx_fall_3F_4"
       ]
     }
   },
   "title": "해안 요양원 (침식 비교 테스트)",
   "version": "fixture",
   "intro": [
-    "생성기 v2 병원 seed 412에 침식 오버레이를 얹어 정상/침식을 비교하는 테스트용 시나리오.",
-    "4층 격리 병실까지 간다: 2층 간호사실 열쇠로 4층 방화문을 열거나, 1층 경비실 차단기로 전원을 올려 동쪽 계단·엘리베이터를 쓴다."
+    "생성기 v2.2 병원 seed 412에 침식 오버레이(strong)를 얹어 정상/침식을 비교하는 테스트용 시나리오.",
+    "4층 데이룸까지 간다: 2층 간호사실 열쇠로 4층 방화문을 열거나, 1층 경비실 차단기로 전원을 올려 동쪽 계단·엘리베이터를 쓴다."
   ],
   "biomes": {
     "hospital": {
@@ -123,12 +129,72 @@
             5,
             "E"
           ]
+        },
+        "closed_ward_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            2,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_5": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              1,
+              6,
+              "N"
+            ],
+            [
+              3,
+              6,
+              "E"
+            ]
+          ]
+        },
+        "closed_isolation_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              10,
+              6,
+              "N"
+            ],
+            [
+              11,
+              6,
+              "E"
+            ]
+          ]
+        },
+        "closed_toilet_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            3,
+            4,
+            "S"
+          ]
+        },
+        "closed_treatment_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            6,
+            4,
+            "S"
+          ]
         }
       },
       "rooms": [
         {
           "name": "병실",
           "no": "401",
+          "note": "관계자 외 출입금지",
           "rect": [
             0,
             0,
@@ -169,6 +235,7 @@
         {
           "name": "병실",
           "no": "401",
+          "note": "관계자 외 출입금지",
           "rect": [
             0,
             6,
@@ -189,6 +256,7 @@
         {
           "name": "격리 병실",
           "no": "403",
+          "note": "관계자 외 출입금지",
           "rect": [
             9,
             6,
@@ -207,6 +275,7 @@
         },
         {
           "name": "화장실",
+          "note": "관계자 외 출입금지",
           "rect": [
             2,
             3,
@@ -216,6 +285,7 @@
         },
         {
           "name": "처치실",
+          "note": "관계자 외 출입금지",
           "rect": [
             5,
             3,
@@ -387,15 +457,125 @@
         "bed": {
           "trigger": "step",
           "at": [
-            10,
+            14,
             7
           ],
           "do": [
             {
-              "text": "격리 병실 침대 밑에서 건물 비상 탈출 경로가 적힌 쪽지를 찾았다."
+              "text": "데이룸 소파 밑에서 건물 비상 탈출 경로가 적힌 쪽지를 찾았다."
             },
             {
               "ending": "escape"
+            }
+          ]
+        },
+        "cx_warp_4F_28_a": {
+          "trigger": "step",
+          "at": [
+            16,
+            4
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  12,
+                  6
+                ],
+                "dir": "S"
+              }
+            }
+          ]
+        },
+        "cx_warp_4F_28_b": {
+          "trigger": "step",
+          "at": [
+            12,
+            6
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  16,
+                  4
+                ],
+                "dir": "N"
+              }
+            }
+          ]
+        },
+        "cx_warp_4F_3_a": {
+          "trigger": "step",
+          "at": [
+            12,
+            0
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  11,
+                  3
+                ],
+                "dir": "S"
+              }
+            }
+          ]
+        },
+        "cx_warp_4F_3_b": {
+          "trigger": "step",
+          "at": [
+            11,
+            3
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  12,
+                  0
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        },
+        "cx_drop_4F_27_a": {
+          "trigger": "step",
+          "at": [
+            14,
+            3
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  6,
+                  6
+                ],
+                "dir": "E"
+              }
             }
           ]
         }
@@ -407,6 +587,58 @@
       "biome": "hospital",
       "lighting": {},
       "doors": {
+        "closed_ward_2": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            5,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_3": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              9,
+              1,
+              "S"
+            ],
+            [
+              11,
+              1,
+              "E"
+            ]
+          ]
+        },
+        "closed_ward_4": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            13,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_5": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            6,
+            6,
+            "N"
+          ]
+        },
+        "closed_toilet_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            7,
+            4,
+            "S"
+          ]
+        },
         "cx_stitch_3F_1": {
           "type": "blocked",
           "text": "방화문이 벽처럼 굳어 붙었다. 문틈 너머로 반대편 복도가 보인다.",
@@ -421,6 +653,17 @@
               5,
               "E"
             ]
+          ]
+        },
+        "cx_oneway_3F_9N": {
+          "type": "oneway",
+          "pass": "N",
+          "text": "등 뒤에서 문이 저절로 닫혔다.",
+          "blockedText": "이쪽에서는 문이 열리지 않는다.",
+          "edge": [
+            14,
+            4,
+            "S"
           ]
         }
       },
@@ -438,6 +681,7 @@
         {
           "name": "병실",
           "no": "302",
+          "note": "관계자 외 출입금지",
           "rect": [
             4,
             0,
@@ -448,6 +692,7 @@
         {
           "name": "병실",
           "no": "303",
+          "note": "관계자 외 출입금지",
           "rect": [
             8,
             0,
@@ -458,6 +703,7 @@
         {
           "name": "병실",
           "no": "304",
+          "note": "관계자 외 출입금지",
           "rect": [
             12,
             0,
@@ -478,6 +724,7 @@
         {
           "name": "병실",
           "no": "302",
+          "note": "관계자 외 출입금지",
           "rect": [
             4,
             6,
@@ -515,6 +762,7 @@
         },
         {
           "name": "화장실",
+          "note": "관계자 외 출입금지",
           "rect": [
             6,
             3,
@@ -708,6 +956,72 @@
               ]
             }
           ]
+        },
+        "cx_warp_3F_3_a": {
+          "trigger": "step",
+          "at": [
+            8,
+            2
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "3F",
+                "at": [
+                  7,
+                  5
+                ],
+                "dir": "W"
+              }
+            }
+          ]
+        },
+        "cx_warp_3F_3_b": {
+          "trigger": "step",
+          "at": [
+            7,
+            5
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "3F",
+                "at": [
+                  8,
+                  2
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        },
+        "cx_fall_3F_4_a": {
+          "trigger": "step",
+          "at": [
+            7,
+            2
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  6,
+                  0
+                ],
+                "dir": "E"
+              }
+            }
+          ]
         }
       }
     },
@@ -717,9 +1031,68 @@
       "biome": "hospital",
       "lighting": {},
       "doors": {
-        "cx_oneway_2F_1W": {
+        "closed_ward_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            1,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_3": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            9,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_5": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              15,
+              1,
+              "S"
+            ],
+            [
+              13,
+              1,
+              "E"
+            ]
+          ]
+        },
+        "closed_isolation_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              6,
+              6,
+              "N"
+            ],
+            [
+              4,
+              7,
+              "E"
+            ]
+          ]
+        },
+        "closed_treatment_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            3,
+            3,
+            "N"
+          ]
+        },
+        "cx_oneway_2F_1E": {
           "type": "oneway",
-          "pass": "W",
+          "pass": "E",
           "text": "등 뒤에서 문이 저절로 닫혔다.",
           "blockedText": "이쪽에서는 문이 열리지 않는다.",
           "edge": [
@@ -733,6 +1106,7 @@
         {
           "name": "병실",
           "no": "201",
+          "note": "관계자 외 출입금지",
           "rect": [
             0,
             0,
@@ -753,6 +1127,7 @@
         {
           "name": "병실",
           "no": "203",
+          "note": "관계자 외 출입금지",
           "rect": [
             8,
             0,
@@ -773,6 +1148,7 @@
         {
           "name": "병실",
           "no": "205",
+          "note": "관계자 외 출입금지",
           "rect": [
             14,
             0,
@@ -792,6 +1168,7 @@
         {
           "name": "격리 병실",
           "no": "201",
+          "note": "관계자 외 출입금지",
           "rect": [
             5,
             6,
@@ -821,6 +1198,7 @@
         },
         {
           "name": "처치실",
+          "note": "관계자 외 출입금지",
           "rect": [
             2,
             3,
@@ -1055,6 +1433,50 @@
               ]
             }
           ]
+        },
+        "cx_warp_2F_3_a": {
+          "trigger": "step",
+          "at": [
+            7,
+            3
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "2F",
+                "at": [
+                  14,
+                  7
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        },
+        "cx_warp_2F_3_b": {
+          "trigger": "step",
+          "at": [
+            14,
+            7
+          ],
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "2F",
+                "at": [
+                  7,
+                  3
+                ],
+                "dir": "W"
+              }
+            }
+          ]
         }
       }
     },
@@ -1063,7 +1485,67 @@
       "map": "maps/1F.txt",
       "biome": "hospital",
       "lighting": {},
-      "doors": {},
+      "doors": {
+        "closed_office_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            5,
+            1,
+            "S"
+          ]
+        },
+        "closed_exam_2": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              14,
+              1,
+              "S"
+            ],
+            [
+              11,
+              1,
+              "E"
+            ]
+          ]
+        },
+        "closed_support_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              1,
+              6,
+              "N"
+            ],
+            [
+              2,
+              6,
+              "E"
+            ]
+          ]
+        },
+        "closed_pharmacy_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            9,
+            6,
+            "N"
+          ]
+        },
+        "closed_shop_1": {
+          "type": "blocked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            15,
+            6,
+            "N"
+          ]
+        }
+      },
       "rooms": [
         {
           "name": "응급처치실",
@@ -1076,6 +1558,7 @@
         },
         {
           "name": "원무과",
+          "note": "관계자 외 출입금지",
           "rect": [
             3,
             0,
@@ -1094,6 +1577,7 @@
         },
         {
           "name": "진료실 2",
+          "note": "관계자 외 출입금지",
           "rect": [
             12,
             0,
@@ -1112,6 +1596,7 @@
         },
         {
           "name": "검사실",
+          "note": "관계자 외 출입금지",
           "rect": [
             0,
             6,
@@ -1130,6 +1615,7 @@
         },
         {
           "name": "약국",
+          "note": "관계자 외 출입금지",
           "rect": [
             8,
             6,
@@ -1139,6 +1625,7 @@
         },
         {
           "name": "편의점",
+          "note": "관계자 외 출입금지",
           "rect": [
             15,
             6,
@@ -1351,50 +1838,6 @@
                   "text": "차단기는 올라가 있다."
                 }
               ]
-            }
-          ]
-        },
-        "cx_warp_1F_emergency_1_shop_1_a": {
-          "trigger": "step",
-          "at": [
-            0,
-            0
-          ],
-          "do": [
-            {
-              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
-            },
-            {
-              "teleport": {
-                "floor": "1F",
-                "at": [
-                  16,
-                  7
-                ],
-                "dir": "N"
-              }
-            }
-          ]
-        },
-        "cx_warp_1F_emergency_1_shop_1_b": {
-          "trigger": "step",
-          "at": [
-            16,
-            7
-          ],
-          "do": [
-            {
-              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
-            },
-            {
-              "teleport": {
-                "floor": "1F",
-                "at": [
-                  0,
-                  0
-                ],
-                "dir": "E"
-              }
             }
           ]
         }

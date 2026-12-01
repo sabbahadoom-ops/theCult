@@ -2,7 +2,7 @@
 // 층마다 다른 origin·size와 수직 코어 정렬이 눈으로 보인다. 벽·문·창은 엔진 맵과 같은 규칙(edgeChar).
 'use strict';
 
-const { DV } = require('./building');
+const { DV, edgeKey } = require('./building');
 
 const CELL = 26, PAD = 18, TITLE = 40, GAP = 14, LEGEND = 50;
 const FILL = { room: '#f3ead7', corridor: '#e4e0d6', stairs: '#93c7a0', elevator: '#93b6dc', solid: '#55585a', empty: '#8a8a8a' };
@@ -15,7 +15,7 @@ function planSvg(model, overlay = null) {
   const maxX = Math.max(...fls.map(f => f.origin.x + f.w)), maxY = Math.max(...fls.map(f => f.origin.y + f.h));
   const BW = (maxX - minX) * CELL, BH = (maxY - minY) * CELL;
   const panelH = TITLE + BH + GAP;
-  const W = Math.max(BW + PAD * 2, 340), H = PAD + panelH * fls.length + LEGEND + (overlay ? 18 : 0);
+  const W = Math.max(BW + PAD * 2, 340), H = PAD + panelH * fls.length + LEGEND + (overlay ? 36 : 0);
   const panelOf = {};
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="'Noto Sans KR','Nanum Gothic',sans-serif">`);
@@ -32,6 +32,8 @@ function planSvg(model, overlay = null) {
     const px = x => ox + x * CELL, py = y => oy + y * CELL;
     panelOf[fl.id] = { px, py };
     const gateIds = new Set((fl.sections || []).flatMap(sc => sc.gates || []));
+    const geo = overlay && overlay.geometry && overlay.geometry[fl.id];
+    const edgeCh = (x, y, d) => (geo && geo.has(edgeKey(x, y, d)) ? geo.get(edgeKey(x, y, d)) : fl.edgeChar(x, y, d));
     out.push(`<text x="${PAD}" y="${top + 16}" font-size="15" font-weight="bold" fill="#222">${esc(fl.id)}  ${esc(fl.name)}</text>`);
     out.push(`<text x="${PAD}" y="${top + 32}" font-size="11" fill="#666">elevation ${fl.elevation}m · origin (${fl.origin.x},${fl.origin.y}) · ${fl.w}×${fl.h}</text>`);
     // 건물 좌표 틀
@@ -49,8 +51,8 @@ function planSvg(model, overlay = null) {
     const seg = (x, y, d) => {
       const [dx, dy] = DV[d];
       if (!fl.passable(x, y) && !fl.passable(x + dx, y + dy)) return;
-      const ch = fl.edgeChar(x, y, d);
-      if (ch === '.' && !fl.opening(x, y, d)) return;
+      const ch = edgeCh(x, y, d);
+      if (ch === '.' && (!fl.opening(x, y, d) || (geo && geo.has(edgeKey(x, y, d))))) return;
       let x1, y1, x2, y2;
       if (d === 'E') { x1 = x2 = px(x + 1); y1 = py(y); y2 = py(y + 1); }
       if (d === 'S') { y1 = y2 = py(y + 1); x1 = px(x); x2 = px(x + 1); }
@@ -62,7 +64,7 @@ function planSvg(model, overlay = null) {
         out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1d1d1d" stroke-width="3"/>`);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, v = x1 === x2;
         const op = fl.opening(x, y, d);
-        const fill = op && op.id && gateIds.has(op.id) ? '#c8352a' : '#9a6a34';
+        const fill = op && op.id && gateIds.has(op.id) ? '#c8352a' : (sp => sp && sp.access === 'closed')(fl.space(x, y)) || (sp => sp && sp.access === 'closed')(fl.space(x + DV[d][0], y + DV[d][1])) ? '#555' : '#9a6a34';
         out.push(`<rect x="${v ? mx - 3 : mx - 8}" y="${v ? my - 8 : my - 3}" width="${v ? 6 : 16}" height="${v ? 16 : 6}" fill="${fill}"/>`);
       } else out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9a9a9a" stroke-width="1.5" stroke-dasharray="3 3"/>`);
     };
@@ -97,7 +99,7 @@ function planSvg(model, overlay = null) {
   });
   if (overlay) overlaySvg(model, overlay, panelOf, out);
   // 범례
-  let ly = H - LEGEND - (overlay ? 18 : 0) + 14, lx = PAD;
+  let ly = H - LEGEND - (overlay ? 36 : 0) + 14, lx = PAD;
   const legend = [['방', FILL.room], ['복도', FILL.corridor], ['계단', FILL.stairs], ['엘리베이터', FILL.elevator], ['막힘', FILL.solid], ['void', 'url(#void)'], ['공간 없음', FILL.empty]];
   for (const [label, fill] of legend) {
     const w = 16 + [...label].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2fff ? 11 : 6.5), 0) + 12;
@@ -106,8 +108,11 @@ function planSvg(model, overlay = null) {
     out.push(`<text x="${lx + 16}" y="${ly + 1}" font-size="11" fill="#444">${esc(label)}</text>`);
     lx += w;
   }
-  out.push(`<text x="${PAD}" y="${ly + 18}" font-size="11" fill="#444">갈색 문 · 빨강 구획 관문 · 파랑 창 · 점선 트인 경계 · 주황 ▲ 입구</text>`);
-  if (overlay) out.push(`<text x="${PAD}" y="${ly + 36}" font-size="11" fill="#444">침식: 검은 ✕ 막힌 문 · 초록 ▶ 일방통행(지나갈 수 있는 쪽) · 보라 ● 워프 패드(점선 = 짝)</text>`);
+  out.push(`<text x="${PAD}" y="${ly + 18}" font-size="11" fill="#444">갈색 문 · 회색 문 닫힌 방 · 빨강 구획 관문 · 파랑 창 · 점선 트인 경계 · 주황 ▲ 입구</text>`);
+  if (overlay) {
+    out.push(`<text x="${PAD}" y="${ly + 36}" font-size="11" fill="#444">침식: 검은 ✕ 막힌 문 · 초록 ▶ 일방통행 · 보라 점선 틀 미궁화</text>`);
+    out.push(`<text x="${PAD}" y="${ly + 54}" font-size="11" fill="#444">보라 ● 워프 패드 (긴 점선 = 짝, 짧은 점선 = 편도, 흰 막대 = 도착해서 보는 방향)</text>`);
+  }
   out.push('</svg>');
   return out.join('\n') + '\n';
 }
@@ -117,6 +122,11 @@ function overlaySvg(model, overlay, panelOf, out) {
     const { px, py } = panelOf[f], [dx, dy] = DV[d];
     return [px(x + 0.5 + dx / 2), py(y + 0.5 + dy / 2)];
   };
+  for (const g of overlay.geoOps || []) {
+    const { px, py } = panelOf[g.floor];
+    out.push(`<rect x="${px(g.rect.x)}" y="${py(g.rect.y)}" width="${g.rect.w * 26}" height="${g.rect.h * 26}" fill="#7b3fb5" fill-opacity="0.08" stroke="#7b3fb5" stroke-width="2" stroke-dasharray="8 4"/>`);
+    out.push(`<text x="${px(g.rect.x) + 4}" y="${py(g.rect.y) - 3}" font-size="10" fill="#7b3fb5">${esc(g.id)} 미궁화</text>`);
+  }
   for (const op of overlay.ops) {
     if (op.op === 'seal') {
       for (const [x, y, d] of op.edges) {

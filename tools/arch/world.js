@@ -272,7 +272,8 @@ function checkTopology(exp, st = {}) {
 }
 
 // 정상 건물과 비교한 침식 검사 (잠금 상태마다).
-//   problems      거부할 문제: 모든 조건이 열린 상태에서 정상보다 못 가게 된 앵커, 어느 상태에서든 새로 생긴 귀환 불가 칸(함정)
+//   problems      거부할 문제: 모든 조건이 열린 상태에서 정상보다 못 가게 된 앵커, 어느 상태에서든 새로 생긴 귀환 불가 칸(함정),
+//                 잠금 우회(그 잠금 상태에서 정상으로는 못 가던 앵커에 침식으로 가게 됨 — 시나리오의 진행 단계를 건너뛰게 하지 않는다)
 //   dependencies  기록만: 일부 잠금 상태에서만 못 가게 된 앵커 (진행 조건이 하나 늘었다는 뜻 — 진행 가능 여부는 validate.py)
 // 정상 쪽 결과는 normal 객체에 캐시한다 (후보를 많이 비교할 때).
 function compareTopology(normal, corrupt) {
@@ -284,10 +285,12 @@ function compareTopology(normal, corrupt) {
     if (!cache.has(ck)) { const r = checkTopology(normal, { open: ls.open }); cache.set(ck, { unreachable: r.unreachable, noReturn: r.noReturn }); }
     const a = cache.get(ck), b = checkTopology(corrupt, { open: ls.open });
     const lostAnchors = b.unreachable.filter(l => !a.unreachable.includes(l));
+    const bypassed = a.unreachable.filter(l => !b.unreachable.includes(l));   // 잠금 때문에 못 가던 곳에 침식으로 가게 됨
     const newNoReturn = b.noReturn.filter(k => !a.noReturn.includes(k));
     const tag = keys.length ? ` [${ls.name}]` : '';
     const allOpen = keys.every(k => ls.open(k));
     if (lostAnchors.length && allOpen) problems.push(`새로 갈 수 없게 된 곳${tag}: ${[...new Set(lostAnchors)].join(', ')}`);
+    if (bypassed.length) problems.push(`잠금 우회${tag}: ${[...new Set(bypassed)].join(', ')}`);
     if (newNoReturn.length) problems.push(`의도하지 않은 귀환 불가 칸 ${newNoReturn.length}곳${tag}: ${newNoReturn.slice(0, 12).join(' ')}`);
     states.push({ name: ls.name, allOpen, values: Object.fromEntries(keys.map(k => [k, ls.open(k)])), lostAnchors, newNoReturn, normalNoReturn: a.noReturn.length, corruptNoReturn: b.noReturn.length });
   }
@@ -333,7 +336,13 @@ function topologyMetrics(exp, normal = null) {
   const inWarp = buildGraph(exp, { sameFloorOnly: true });               // 층 안 걷기 + 같은 층 순간이동
   const forcedIds = new Set([...full.forced.values()].map(f => f.eid));
   const noWarp = buildGraph(exp, { noTeleport: (f, eid) => forcedIds.has(eid) });   // 워프 패드 없이 (계단·엘리베이터는 그대로)
-  const rooms = roomsOf(full), roomsW = roomsOf(inWalk), roomsP = roomsOf(inWarp);
+  // 방은 정상 건물(없으면 이 건물)에서 시작해 갈 수 있는 것만 센다 — 닫힌 방(관계자 외 출입금지)은 뺀다
+  const ref = normal ? buildGraph(normal) : full;
+  const refStart = bfs01(ref.out, [ref.arriveAt(exp.scenario.start.floor, exp.scenario.start.x, exp.scenario.start.y)]);
+  const keep = roomsOf(ref).map(r => r.nodes.some(v => refStart[v] >= 0));
+  const pick = list => list.filter((_, i) => keep[i]);
+  const closedRooms = keep.filter(k => !k).length;
+  const rooms = pick(roomsOf(full)), roomsW = pick(roomsOf(inWalk)), roomsP = pick(roomsOf(inWarp));
   const D = roomDistances(full, rooms), DW = roomDistances(inWalk, roomsW), DP = roomDistances(inWarp, roomsP);
 
   // 1. 다른 층을 거쳐야 하는 경로: 같은 층 방 순서쌍
@@ -352,7 +361,7 @@ function topologyMetrics(exp, normal = null) {
   const sc = exp.scenario;
   const s0 = full.arriveAt(sc.start.floor, sc.start.x, sc.start.y);
   const rFull = bfs01(full.out, [s0]), rNo = bfs01(noWarp.out, [noWarp.arriveAt(sc.start.floor, sc.start.x, sc.start.y)]);
-  const roomsNo = roomsOf(noWarp);   // 같은 시나리오 rooms 순서
+  const roomsNo = pick(roomsOf(noWarp));   // 같은 시나리오 rooms 순서
   const warpOnlyRooms = rooms.filter((r, i) => r.nodes.some(v => rFull[v] >= 0) && !roomsNo[i].nodes.some(v => rNo[v] >= 0)).map(r => r.label);
   let warpOnlyTiles = 0;
   for (let i = 0; i < full.nodes.length; i++) {
@@ -414,14 +423,16 @@ function topologyMetrics(exp, normal = null) {
       const qq = [s]; seen[s] = 1;
       for (let h = 0; h < qq.length; h++) for (const v of und[qq[h]]) if (!seen[v]) { seen[v] = 1; qq.push(v); }
       const tiles = qq.filter(v => !inWalk.nodes[v].stand).length;
-      if (tiles >= 2) pieces[inWalk.nodes[s].f] = (pieces[inWalk.nodes[s].f] || 0) + 1;
+      // 시작에서 갈 수 있는 조각만 (닫힌 방은 빼고)
+      const live = qq.some(v => { const n = inWalk.nodes[v], j = full.idx.get(`${n.f}:${n.x},${n.y}`); return j != null && rFull[j] >= 0; });
+      if (tiles >= 2 && live) pieces[inWalk.nodes[s].f] = (pieces[inWalk.nodes[s].f] || 0) + 1;
     }
   }
 
   const m = {
     tiles: full.nodes.filter(n => !n.stand).length,
     reachedTiles: chk.reachedTiles,
-    rooms: rooms.length,
+    rooms: rooms.length, closedRooms,
     sameFloorRoomPairs: pair,
     warpOnly: { rooms: warpOnlyRooms, tiles: warpOnlyTiles },
     warps, warpGain: dist5(warps.filter(w => w.gain > 0).map(w => w.gain)),
@@ -441,7 +452,7 @@ function topologyMetrics(exp, normal = null) {
         if ((r + c) % 2 === 1 && F.lines[r][c] === 'D') { doorEdges++; if (F.edgeDoor.has(`${r},${c}`) && !nf.floors[F.id].edgeDoor.has(`${r},${c}`)) changed++; }
       }
     }
-    const roomsN = roomsOf(nf), DN = roomDistances(nf, roomsN);
+    const roomsN = pick(roomsOf(nf)), DN = roomDistances(nf, roomsN);
     const ratios = [], lost = [];
     let unchanged = 0, both = 0;
     for (let i = 0; i < roomsN.length; i++) for (let j = 0; j < roomsN.length; j++) {
@@ -475,6 +486,7 @@ function summaryLines(m, n) {
   if (n) row('', '정상', '침식');
   const both = (f) => (n ? [f(n), f(m)] : [f(m)]);
   row('칸 / 시작에서 닿는 칸', ...both(x => `${x.tiles}/${x.reachedTiles}`));
+  row('들어갈 수 있는 방 (닫힌 방)', ...both(x => `${x.rooms} (${x.closedRooms})`));
   row('같은 층 방 쌍: 다른 층 경유', ...both(x => `${x.sameFloorRoomPairs.needOtherFloor} (${pct(x.sameFloorRoomPairs.needOtherFloor, x.sameFloorRoomPairs.total)})`));
   row('같은 층 방 쌍: 같은 층 워프 필요', ...both(x => `${x.sameFloorRoomPairs.needWarp} (${pct(x.sameFloorRoomPairs.needWarp, x.sameFloorRoomPairs.total)})`));
   row('워프로만 닿는 방 / 칸', ...both(x => `${x.warpOnly.rooms.length} / ${x.warpOnly.tiles}`));

@@ -5,17 +5,19 @@
 //   seal    기존 문을 막는다            → 엔진 문 규칙 { type: 'blocked' }
 //   oneway  기존 문을 한쪽으로만 연다    → 엔진 문 규칙 { type: 'oneway', pass }
 //   warp    칸을 밟으면 다른 칸으로      → 엔진 step 이벤트 + teleport (짝이면 양쪽 패드)
-// visual·geometric 축은 키만 예약한다 (값이 있으면 오류).
+// geometric 축 (v1.1): maze — 사각형 영역 안의 벽을 다시 세운다. 칸(통행/진입 불가)은 그대로이고 영역 안 경계만 바뀐다.
+//   열린 경계 목록을 그대로 적는다 (알고리즘이 바뀌어도 채택한 결과가 바뀌지 않게). 계단·엘리베이터 정차 칸과 닫힌 방은 영역에서 빠진다.
+// visual 축은 키만 예약한다 (값이 있으면 오류).
 //
 //   const { loadOverlay } = require('./overlay');
 //   const ov = loadOverlay(model, json);   // { data, ops, errors, warnings, engine: { 층id: { doors, events } }, targets }
 'use strict';
 
-const { DV, OPP, PASSABLE } = require('./building');
+const { DV, OPP, PASSABLE, closedDoors, rectCells, edgeKey } = require('./building');
 
 const OVERLAY_VERSION = 1;
 const OP_ID = /^[A-Za-z0-9_-]{2,}$/;
-const RESERVED_AXES = ['visual', 'geometric'];
+const RESERVED_AXES = ['visual'];
 const DEFAULT_TEXT = {
   seal: '문이 벽처럼 굳어 있다. 손잡이가 돌아가지 않는다.',
   onewayPass: '등 뒤에서 문이 저절로 닫혔다.',
@@ -33,6 +35,11 @@ function protectedSets(model) {
   }
   for (const c of model.cores) for (const s of c.stops) cells.add(`${s.floor}:${s.x},${s.y}`);
   for (const fl of model.floors) {
+    // 닫힌 방의 문과 칸 (이미 정상 건물에서 막혀 있다)
+    for (const [sp, ops] of closedDoors(fl)) {
+      ops.forEach(op => openings.add(op));
+      for (const [x, y] of sp.rects.flatMap(rectCells)) if (fl.space(x, y) === sp) cells.add(`${fl.id}:${x},${y}`);
+    }
     for (const op of fl.openings) {
       for (const [x, y, d] of op.edges) {
         const [dx, dy] = DV[d];
@@ -56,7 +63,7 @@ const refText = ref => (typeof ref === 'string' ? ref : JSON.stringify(ref));
 function loadOverlay(model, data) {
   const errors = [], warnings = [];
   const err = m => errors.push(m), warn = m => warnings.push(m);
-  const ov = { data, ops: [], errors, warnings, engine: {}, targets: {} };
+  const ov = { data, ops: [], geoOps: [], errors, warnings, engine: {}, targets: {}, geometry: {} };
   if (!data || typeof data !== 'object') { err('오버레이가 객체가 아니다'); return ov; }
   if (data.overlayVersion !== OVERLAY_VERSION) err(`overlayVersion은 ${OVERLAY_VERSION}이어야 한다 (${JSON.stringify(data.overlayVersion)})`);
   const bid = model.data && model.data.id;
@@ -64,7 +71,7 @@ function loadOverlay(model, data) {
   else if (bid != null && data.building !== bid) err(`오버레이의 building ${JSON.stringify(data.building)}이 건물 id ${JSON.stringify(bid)}와 다르다`);
   for (const k of RESERVED_AXES) {
     const v = data[k];
-    if (v != null && !(Array.isArray(v) && v.length === 0)) err(`${k} 축은 아직 지원하지 않는다 (v1은 topological만)`);
+    if (v != null && !(Array.isArray(v) && v.length === 0)) err(`${k} 축은 아직 지원하지 않는다 (topological·geometric만)`);
   }
   const list = data.topological == null ? [] : data.topological;
   if (!Array.isArray(list)) { err('topological은 배열이어야 한다'); return ov; }
@@ -72,6 +79,41 @@ function loadOverlay(model, data) {
 
   const prot = protectedSets(model);
   const ids = new Set(), usedOpenings = new Map(), usedCells = new Map();
+  const geoList = data.geometric == null ? [] : data.geometric;
+  if (!Array.isArray(geoList)) { err('geometric은 배열이어야 한다'); return ov; }
+  const stopCells = new Set(model.cores.flatMap(c => c.stops.map(s => `${s.floor}:${s.x},${s.y}`)));
+  const geoOpenings = new Map();   // 미로 영역 안에서 다시 세워진 개구부 → maze id
+  geoList.forEach((g, i) => {
+    const where = `오버레이 geometric[${i}]${g && g.id ? ' ' + g.id : ''}`;
+    if (!g || typeof g !== 'object') { err(`${where}: 객체가 아니다`); return; }
+    if (!OP_ID.test(g.id || '')) { err(`${where}: id는 두 글자 이상 영문·숫자·_·-`); return; }
+    if (ids.has(g.id)) { err(`${where}: id가 겹친다`); return; }
+    ids.add(g.id);
+    if (g.op !== 'maze') { err(`${where}: 알 수 없는 op ${JSON.stringify(g.op)} (maze)`); return; }
+    const fl = model.floorById[g.floor];
+    if (!fl) { err(`${where}: 없는 층 ${JSON.stringify(g.floor)}`); return; }
+    const r = g.rect;
+    if (!r || ![r.x, r.y, r.w, r.h].every(Number.isInteger) || r.w < 1 || r.h < 1 || r.x < 0 || r.y < 0 || r.x + r.w > fl.w || r.y + r.h > fl.h) { err(`${where}: rect {x,y,w,h}가 층 밖이거나 틀렸다`); return; }
+    const region = new Set(rectCells(r).filter(([x, y]) => fl.passable(x, y) && !stopCells.has(`${fl.id}:${x},${y}`) && fl.space(x, y).access !== 'closed').map(([x, y]) => `${x},${y}`));
+    const internal = new Set();
+    for (const c of region) {
+      const [x, y] = c.split(',').map(Number);
+      if (region.has(`${x + 1},${y}`)) internal.add(`${x},${y},E`);
+      if (region.has(`${x},${y + 1}`)) internal.add(`${x},${y},S`);
+    }
+    const norm = e => (Array.isArray(e) && e.length === 3 && DV[e[2]] ? edgeKey(e[0], e[1], e[2]) : null);
+    const open = new Set(), doors = new Set();
+    for (const e of g.open || []) { const k = norm(e); if (!k || !internal.has(k)) { err(`${where}: open ${JSON.stringify(e)}가 영역 안 두 칸 사이 경계가 아니다`); return; } open.add(k); }
+    for (const e of g.doors || []) { const k = norm(e); if (!k || !open.has(k)) { err(`${where}: doors ${JSON.stringify(e)}는 open에도 있어야 한다`); return; } doors.add(k); }
+    const geo = ov.geometry[fl.id] || (ov.geometry[fl.id] = new Map());
+    for (const k of internal) {
+      if (geo.has(k)) { err(`${where}: 경계 ${k}를 다른 maze가 이미 다시 세웠다`); return; }
+      geo.set(k, doors.has(k) ? 'D' : open.has(k) ? '.' : '#');
+    }
+    for (const op of fl.openings) if (op.edges.some(([x, y, d]) => internal.has(edgeKey(x, y, d)))) geoOpenings.set(op, g.id);
+    ov.geoOps.push({ ...g, cells: region.size, internal: internal.size, openCount: open.size });
+  });
+  ov.geoOpenings = geoOpenings;
   const floorOut = fid => (ov.engine[fid] = ov.engine[fid] || { doors: {}, events: {} });
   const target = (fid, op) => { (ov.targets[fid] = ov.targets[fid] || new Set()).add(op); };
 
@@ -79,8 +121,9 @@ function loadOverlay(model, data) {
     const op = resolveOpening(fl, ref);
     if (!op) { err(`${where}: ${fl.id}에 개구부 ${refText(ref)}가 없다`); return null; }
     if (op.type !== 'door') { err(`${where}: 개구부 ${refText(ref)}가 문(door)이 아니다 (${op.type})`); return null; }
-    if (prot.openings.has(op)) { err(`${where}: 개구부 ${refText(ref)}는 보호 대상이다 (입구 또는 계단·엘리베이터 문)`); return null; }
+    if (prot.openings.has(op)) { err(`${where}: 개구부 ${refText(ref)}는 보호 대상이다 (입구, 계단·엘리베이터 문, 닫힌 방의 문)`); return null; }
     if (usedOpenings.has(op)) { err(`${where}: 개구부 ${refText(ref)}를 ${usedOpenings.get(op)}가 이미 바꿨다`); return null; }
+    if (geoOpenings.has(op)) { err(`${where}: 개구부 ${refText(ref)}는 ${geoOpenings.get(op)} 미로 영역 안이라 바꿀 수 없다`); return null; }
     usedOpenings.set(op, opId);
     return op;
   };
@@ -90,7 +133,7 @@ function loadOverlay(model, data) {
     if (!Number.isInteger(p.x) || !Number.isInteger(p.y) || !fl.passable(p.x, p.y)) { err(`${where}: ${fl.id} (${p.x},${p.y})가 통행 가능한 칸이 아니다`); return null; }
     if (!DV[p.dir]) { err(`${where}: dir ${JSON.stringify(p.dir)}가 틀렸다 (도착해서 바라볼 방향)`); return null; }
     const key = `${fl.id}:${p.x},${p.y}`;
-    if (prot.cells.has(key)) { err(`${where}: ${fl.id} (${p.x},${p.y})는 보호 대상 칸이다 (코어 정차 또는 입구 안쪽)`); return null; }
+    if (prot.cells.has(key)) { err(`${where}: ${fl.id} (${p.x},${p.y})는 보호 대상 칸이다 (코어 정차, 입구 안쪽, 닫힌 방)`); return null; }
     if (usedCells.has(key)) { err(`${where}: ${fl.id} (${p.x},${p.y})에 ${usedCells.get(key)}의 패드가 이미 있다`); return null; }
     usedCells.set(key, opId);
     return fl;
@@ -143,8 +186,11 @@ function loadOverlay(model, data) {
 }
 
 // 오버레이 JSON 골격 (생성 도구·테스트용)
-function makeOverlay(building, ops, source = { by: 'hand' }) {
-  return { overlayVersion: OVERLAY_VERSION, building, source, topological: ops };
+function makeOverlay(building, ops, source = { by: 'hand' }, geometric = []) {
+  const o = { overlayVersion: OVERLAY_VERSION, building, source };
+  if (geometric.length) o.geometric = geometric;
+  o.topological = ops;
+  return o;
 }
 
 module.exports = { loadOverlay, makeOverlay, protectedSets, resolveOpening, OVERLAY_VERSION, DEFAULT_TEXT, PASSABLE };
