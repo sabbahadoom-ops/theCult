@@ -1,0 +1,52 @@
+{
+  "overlayVersion": 1,
+  "building": "hospital-412",
+  "source": {
+    "by": "corrupt",
+    "version": "corrupt-1",
+    "seed": 412,
+    "options": {
+      "stitch": 1,
+      "oneway": 1,
+      "warp": 1
+    }
+  },
+  "topological": [
+    {
+      "op": "seal",
+      "id": "cx_stitch_3F_1",
+      "floor": "3F",
+      "openings": [
+        "gate_1n",
+        "gate_1s"
+      ],
+      "text": "방화문이 벽처럼 굳어 붙었다. 문틈 너머로 반대편 복도가 보인다.",
+      "note": "stitch sec_1|sec_2"
+    },
+    {
+      "op": "oneway",
+      "id": "cx_oneway_2F_1W",
+      "floor": "2F",
+      "opening": "gate_1n",
+      "pass": "W",
+      "note": "corridor_2 → corridor_1"
+    },
+    {
+      "op": "warp",
+      "id": "cx_warp_1F_emergency_1_shop_1",
+      "a": {
+        "floor": "1F",
+        "x": 0,
+        "y": 0,
+        "dir": "E"
+      },
+      "b": {
+        "floor": "1F",
+        "x": 16,
+        "y": 7,
+        "dir": "N"
+      },
+      "note": "응급처치실 ↔ 편의점"
+    }
+  ]
+}

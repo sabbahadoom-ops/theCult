@@ -409,6 +409,8 @@ World
 
 정상 건물에 동굴 텍스처를 입히는 것이 아니라, 벽·공간·층·연결 관계까지 바꾼다. 원본의 흔적이 남아 있을수록 플레이어가 변질을 인지할 수 있다.
 
+침식은 세 축으로 나눠 다룬다: Visual(텍스처·조명·오브젝트), Topological(연결 관계, §8.5), Geometric(형태·면적, §8.4). 축마다 따로 켜고 끌 수 있고, 위상 침식만 얹어도 평면도는 정상 건물 그대로라 원래 건물의 정체성이 남는다. 첫 구현은 위상 침식이다 (`docs/corruption_overlay_v1.md`).
+
 ### 8.1 단계별 변화 예시
 
 | 단계 | 공간적 특징 |
@@ -679,6 +681,20 @@ v1은 현실적이었지만 게임 구조가 약했다: 층마다 고리 0(곧�
 - [ ] 내부 정전/복구 상태에 따른 외관 변화 실험
 
 ### Phase D — 침식 프로토타입
+
+침식은 세 축으로 나눈다: **Visual**(텍스처·조명·오브젝트), **Topological**(연결 관계), **Geometric**(실제 형태·면적). 먼저 Topological만 구현했다 — 형식은 `docs/corruption_overlay_v1.md`.
+
+#### D1 — 위상 침식 (corrupt-1) ✅ 최소 구현
+
+- [x] 침식 오버레이 v1 (`building/corruption.overlay.json`): 원본은 그대로, 변경 목록만. `seal`·`oneway`·`warp`
+- [x] 내보내기 확장: 엔진이 이미 아는 문 규칙(`blocked`·`oneway`)과 step 이벤트 `teleport`로만 낸다 → 엔진 수정 없음. 맵 기하는 바이트 단위로 같다
+- [x] 층 꿰매기(구획 관문 봉쇄), 기존 문 일방통행 변환, 같은 층 골방 워프 짝 (`tools/archgen/corrupt.js`)
+- [x] 연산마다 검사: 앵커 도달, 잠금 상태별 귀환 불가(함정), 잠금 의존성 기록, 엔딩이 있으면 `validate.py` 진행·갇힘 (`tools/arch/world.js`)
+- [x] 정상/침식 평면도 비교 (`previews/building.svg`에 ✕·▶·● 표시), 비교 지표 (`node tools/arch/world.js <정상> <침식>`)
+- [x] 헤드리스 엔진과 브라우저에서 막힌 문·일방통행·워프 동작 확인, 테스트 `tests/corrupt.test.js`, 픽스처 `tests/fixtures/arch-corrupt/`
+- [ ] 다른 층 워프, 패드의 시각 표시(Visual 축), 조건부 침식
+
+#### D2 이후
 
 - [ ] 원본 건축 구조와 보호 앵커·필수 경로 보존
 - [ ] 한 개의 침식 근원, seed, 강도 필드

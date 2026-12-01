@@ -1,0 +1,180 @@
+{
+  "title": "해안 요양원 (침식 비교 테스트)",
+  "version": "fixture",
+  "intro": [
+    "생성기 v2 병원 seed 412에 침식 오버레이를 얹어 정상/침식을 비교하는 테스트용 시나리오.",
+    "4층 격리 병실까지 간다: 2층 간호사실 열쇠로 4층 방화문을 열거나, 1층 경비실 차단기로 전원을 올려 동쪽 계단·엘리베이터를 쓴다."
+  ],
+  "start": {
+    "entrance": "main"
+  },
+  "defaultBiome": "hospital",
+  "biomes": {
+    "hospital": {
+      "wallTextures": [
+        "hospital_tile_a",
+        "hospital_tile_stained",
+        "hospital_tile_cracked",
+        "hospital_tile_bloodstain"
+      ],
+      "variantWeights": [
+        70,
+        15,
+        10,
+        5
+      ],
+      "floorTexture": "hospital_linoleum",
+      "ceilingTexture": "hospital_ceiling_panel",
+      "doorTextures": {
+        "D": "hospital_door",
+        "locked": "hospital_door_security",
+        "shutter": "hospital_shutter"
+      },
+      "fogColor": "#0c0f0e",
+      "fogDistance": 5.0,
+      "tint": "#d8e0d8",
+      "wallSideShade": 0.82,
+      "flicker": 0.08,
+      "inkColor": "#1c2420",
+      "darkZone": {
+        "fogDistance": 1.6,
+        "fogColor": "#000000"
+      }
+    }
+  },
+  "items": {
+    "ward_key": {
+      "name": "병동 방화문 열쇠",
+      "kind": "key",
+      "desc": "4층 병동 방화문 열쇠."
+    }
+  },
+  "flags": {
+    "power_on": {
+      "scope": "global",
+      "desc": "1층 경비실 차단기 (엘리베이터·동쪽 계단 셔터 전원)"
+    }
+  },
+  "cores": {
+    "elev": {
+      "requires": {
+        "flag": "power_on"
+      },
+      "lockedText": "엘리베이터에 전원이 들어오지 않는다."
+    },
+    "stairs_e": {
+      "requires": {
+        "flag": "power_on"
+      },
+      "lockedText": "동쪽 계단 셔터가 내려와 있다. 전원이 필요하다."
+    }
+  },
+  "floors": {
+    "1F": {
+      "events": {
+        "breaker": {
+          "trigger": "step",
+          "at": [
+            14,
+            4
+          ],
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "setFlag": "power_on"
+                },
+                {
+                  "text": "경비실 차단기를 올렸다. 멀리서 셔터가 감기는 소리가 난다."
+                }
+              ],
+              "else": [
+                {
+                  "text": "차단기는 올라가 있다."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "2F": {
+      "events": {
+        "key_drawer": {
+          "trigger": "step",
+          "at": [
+            13,
+            4
+          ],
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "taken"
+                }
+              },
+              "then": [
+                {
+                  "text": "간호사실 책상 위에 '4F 방화문' 꼬리표가 붙은 열쇠."
+                },
+                {
+                  "give": "ward_key"
+                },
+                {
+                  "setSelf": "taken"
+                }
+              ],
+              "else": [
+                {
+                  "text": "빈 책상이다."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "4F": {
+      "doors": {
+        "gate_1n": {
+          "type": "locked",
+          "requires": {
+            "item": "ward_key"
+          },
+          "lockedText": "병동 방화문이 잠겨 있다.",
+          "openText": "열쇠로 방화문을 열었다."
+        },
+        "gate_1s": {
+          "type": "locked",
+          "requires": {
+            "item": "ward_key"
+          },
+          "lockedText": "병동 방화문이 잠겨 있다.",
+          "openText": "열쇠로 방화문을 열었다."
+        }
+      },
+      "events": {
+        "bed": {
+          "trigger": "step",
+          "at": [
+            10,
+            7
+          ],
+          "do": [
+            {
+              "text": "격리 병실 침대 밑에서 건물 비상 탈출 경로가 적힌 쪽지를 찾았다."
+            },
+            {
+              "ending": "escape"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

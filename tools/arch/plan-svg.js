@@ -8,13 +8,15 @@ const CELL = 26, PAD = 18, TITLE = 40, GAP = 14, LEGEND = 50;
 const FILL = { room: '#f3ead7', corridor: '#e4e0d6', stairs: '#93c7a0', elevator: '#93b6dc', solid: '#55585a', empty: '#8a8a8a' };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function planSvg(model) {
+// overlay(선택): loadOverlay 결과. 막힌 문(✕), 일방통행(화살표), 워프 패드(보라 원·연결선)를 덧그린다.
+function planSvg(model, overlay = null) {
   const fls = model.floors.slice().sort((a, b) => b.elevation - a.elevation);
   const minX = Math.min(...fls.map(f => f.origin.x)), minY = Math.min(...fls.map(f => f.origin.y));
   const maxX = Math.max(...fls.map(f => f.origin.x + f.w)), maxY = Math.max(...fls.map(f => f.origin.y + f.h));
   const BW = (maxX - minX) * CELL, BH = (maxY - minY) * CELL;
   const panelH = TITLE + BH + GAP;
-  const W = Math.max(BW + PAD * 2, 340), H = PAD + panelH * fls.length + LEGEND;
+  const W = Math.max(BW + PAD * 2, 340), H = PAD + panelH * fls.length + LEGEND + (overlay ? 18 : 0);
+  const panelOf = {};
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="'Noto Sans KR','Nanum Gothic',sans-serif">`);
   out.push('<defs><pattern id="void" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#9aa" stroke-width="2"/></pattern></defs>');
@@ -28,6 +30,7 @@ function planSvg(model) {
     const top = PAD + pi * panelH;
     const ox = PAD + (fl.origin.x - minX) * CELL, oy = top + TITLE + (fl.origin.y - minY) * CELL;
     const px = x => ox + x * CELL, py = y => oy + y * CELL;
+    panelOf[fl.id] = { px, py };
     const gateIds = new Set((fl.sections || []).flatMap(sc => sc.gates || []));
     out.push(`<text x="${PAD}" y="${top + 16}" font-size="15" font-weight="bold" fill="#222">${esc(fl.id)}  ${esc(fl.name)}</text>`);
     out.push(`<text x="${PAD}" y="${top + 32}" font-size="11" fill="#666">elevation ${fl.elevation}m · origin (${fl.origin.x},${fl.origin.y}) · ${fl.w}×${fl.h}</text>`);
@@ -92,8 +95,9 @@ function planSvg(model) {
       out.push(`<polygon points="${tip.join(',')} ${l.join(',')} ${r.join(',')}" fill="#e07b00"/>`);
     }
   });
+  if (overlay) overlaySvg(model, overlay, panelOf, out);
   // 범례
-  let ly = H - LEGEND + 14, lx = PAD;
+  let ly = H - LEGEND - (overlay ? 18 : 0) + 14, lx = PAD;
   const legend = [['방', FILL.room], ['복도', FILL.corridor], ['계단', FILL.stairs], ['엘리베이터', FILL.elevator], ['막힘', FILL.solid], ['void', 'url(#void)'], ['공간 없음', FILL.empty]];
   for (const [label, fill] of legend) {
     const w = 16 + [...label].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2fff ? 11 : 6.5), 0) + 12;
@@ -103,8 +107,40 @@ function planSvg(model) {
     lx += w;
   }
   out.push(`<text x="${PAD}" y="${ly + 18}" font-size="11" fill="#444">갈색 문 · 빨강 구획 관문 · 파랑 창 · 점선 트인 경계 · 주황 ▲ 입구</text>`);
+  if (overlay) out.push(`<text x="${PAD}" y="${ly + 36}" font-size="11" fill="#444">침식: 검은 ✕ 막힌 문 · 초록 ▶ 일방통행(지나갈 수 있는 쪽) · 보라 ● 워프 패드(점선 = 짝)</text>`);
   out.push('</svg>');
   return out.join('\n') + '\n';
+}
+
+function overlaySvg(model, overlay, panelOf, out) {
+  const mid = (f, x, y, d) => {
+    const { px, py } = panelOf[f], [dx, dy] = DV[d];
+    return [px(x + 0.5 + dx / 2), py(y + 0.5 + dy / 2)];
+  };
+  for (const op of overlay.ops) {
+    if (op.op === 'seal') {
+      for (const [x, y, d] of op.edges) {
+        const [cx, cy] = mid(op.floor, x, y, d);
+        out.push(`<path d="M${cx - 6},${cy - 6}L${cx + 6},${cy + 6}M${cx + 6},${cy - 6}L${cx - 6},${cy + 6}" stroke="#111" stroke-width="3"/>`);
+      }
+    } else if (op.op === 'oneway') {
+      for (const [x, y, d] of op.edges) {
+        const [cx, cy] = mid(op.floor, x, y, d), [dx, dy] = DV[op.pass];
+        const tip = [cx + dx * 9, cy + dy * 9], l = [cx - dx * 5 + dy * 6, cy - dy * 5 - dx * 6], r = [cx - dx * 5 - dy * 6, cy - dy * 5 + dx * 6];
+        out.push(`<polygon points="${tip.join(',')} ${l.join(',')} ${r.join(',')}" fill="#1f8a3a" stroke="#fff" stroke-width="1"/>`);
+      }
+    } else if (op.op === 'warp') {
+      const pt = p => { const { px, py } = panelOf[p.floor]; return [px(p.x + 0.5), py(p.y + 0.5)]; };
+      const a = pt(op.a), b = pt(op.b);
+      out.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#7b3fb5" stroke-width="2" stroke-dasharray="${op.oneWay ? '2 4' : '6 4'}" opacity="0.8"/>`);
+      for (const [c, p] of [[a, op.a], [b, op.b]]) {
+        out.push(`<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#7b3fb5" stroke="#fff" stroke-width="2"/>`);
+        const [dx, dy] = DV[p.dir];
+        out.push(`<line x1="${c[0]}" y1="${c[1]}" x2="${c[0] + dx * 7}" y2="${c[1] + dy * 7}" stroke="#fff" stroke-width="2"/>`);
+      }
+      out.push(`<text x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - 4}" font-size="9" fill="#7b3fb5" text-anchor="middle">${esc(op.id)}</text>`);
+    }
+  }
 }
 
 module.exports = { planSvg };

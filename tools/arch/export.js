@@ -4,6 +4,10 @@
 //   node tools/arch/export.js <시나리오 폴더>           building/building.original.json (+ data/scenario.base.json)을 읽어
 //                                                     maps/<층>.txt, data/scenario.json, previews/building.svg를 쓴다
 //   node tools/arch/export.js <시나리오 폴더> --check   쓰지 않고, 지금 파일이 최신인지만 확인 (다르면 종료 코드 1)
+//   node tools/arch/export.js <시나리오 폴더> --no-overlay   building/corruption.overlay.json이 있어도 정상 건물로 내보낸다
+//
+// building/corruption.overlay.json(침식 오버레이)이 있으면 그 위상 변경(막힌 문·일방통행·워프)을 얹어 내보내고,
+// 정상 건물과 비교해 앵커 도달·귀환 경로를 검사한다 (tools/arch/world.js). 원본 building.original.json은 읽기만 한다.
 //
 // 쓴 결과는 엔진(src/core.js, src/map.js)으로 다시 읽어서 확인한다. 진행 검사는
 //   python3 hospital-escape/tools/validate.py <시나리오 폴더>
@@ -13,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadBuilding } = require('./building');
 const { exportEngine } = require('./export-engine');
+const { loadOverlay } = require('./overlay');
 const { planSvg } = require('./plan-svg');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -23,8 +28,9 @@ function loadEngine() {
 }
 
 // 폴더를 읽어 내보낼 파일 목록을 만든다. 쓰지는 않는다.
-//   { files: { 상대경로: 내용 }, model, errors, warnings }
-function buildFolder(dir) {
+//   { files: { 상대경로: 내용 }, model, overlay, errors, warnings }
+//   opts.noOverlay: 오버레이가 있어도 무시
+function buildFolder(dir, opts = {}) {
   const readJson = (p, optional) => {
     const full = path.join(dir, p);
     if (!fs.existsSync(full)) { if (optional) return null; throw new Error(`${p}가 없다`); }
@@ -32,12 +38,14 @@ function buildFolder(dir) {
   };
   const model = loadBuilding(readJson('building/building.original.json'));
   const base = readJson('data/scenario.base.json', true);
-  const res = exportEngine(model, base);
-  if (res.errors.length) return { files: {}, model, errors: res.errors, warnings: res.warnings };
+  const ovData = opts.noOverlay ? null : readJson('building/corruption.overlay.json', true);
+  const overlay = ovData ? loadOverlay(model, ovData) : null;
+  const res = exportEngine(model, base, overlay);
+  if (res.errors.length) return { files: {}, model, overlay, errors: res.errors, warnings: res.warnings };
   const files = {};
   for (const [p, text] of Object.entries(res.maps)) files[p] = text;
   files['data/scenario.json'] = JSON.stringify(res.scenario, null, 2) + '\n';
-  files['previews/building.svg'] = planSvg(model);
+  files['previews/building.svg'] = planSvg(model, overlay);
   // 엔진으로 다시 읽기 (좌표 배치 오류는 여기서 에러)
   const errors = [];
   try {
@@ -46,7 +54,15 @@ function buildFolder(dir) {
   } catch (e) {
     errors.push('엔진이 결과를 읽지 못했다: ' + e.message);
   }
-  return { files, model, errors, warnings: res.warnings };
+  // 침식 검사: 정상 건물과 비교해 새로 못 가게 된 앵커, 새로 생긴 귀환 불가 칸
+  if (overlay && !errors.length) {
+    const { compareTopology } = require('./world');
+    const normal = exportEngine(model, base);
+    const cmp = compareTopology(normal, res);
+    for (const p of cmp.problems) errors.push('침식 검사: ' + p);
+    for (const d of cmp.dependencies) res.warnings.push('침식 검사: ' + d);
+  }
+  return { files, model, overlay, errors, warnings: res.warnings };
 }
 
 // 이번에 만들지 않은 maps/*.txt (지운 층의 맵이 남아 있는지)
@@ -61,7 +77,7 @@ function main(argv) {
   const check = argv.includes('--check');
   if (!args.length) { console.error('사용법: node tools/arch/export.js <시나리오 폴더> [--check]'); return 2; }
   const dir = path.resolve(args[0]);
-  const { files, model, errors, warnings } = buildFolder(dir);
+  const { files, model, errors, warnings } = buildFolder(dir, { noOverlay: argv.includes('--no-overlay') });
   for (const w of warnings) console.log('  ! ' + w);
   if (errors.length) { for (const e of errors) console.error('  ✗ ' + e); return 1; }
   const stale = staleMaps(dir, files);

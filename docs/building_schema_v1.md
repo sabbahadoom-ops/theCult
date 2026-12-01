@@ -11,6 +11,7 @@
 ```text
 <시나리오 폴더>/
   building/building.original.json   건축 원본 (사람이 쓰거나, 생성기 초안을 채택해 고친 것)
+  building/corruption.overlay.json  (선택) 침식 오버레이 — 원본 위에 얹는 위상 변경 (docs/corruption_overlay_v1.md)
   data/scenario.base.json           시나리오 층: 제목·아이템·몬스터·이벤트·문 규칙 등 (사람이 씀)
   ── 아래는 node tools/arch/export.js <시나리오 폴더> 가 만든다. 직접 고치지 않는다 ──
   data/scenario.json                엔진이 읽는 시나리오 (base + 건물에서 나온 방·계단·엘리베이터·문 위치)

@@ -1,8 +1,11 @@
 // 건축 데이터 → 엔진 맵(ASCII 기하) + scenario.json (좌표 배치). 규칙은 docs/building_schema_v1.md 8절.
 //
 //   const { exportEngine } = require('./export-engine');
-//   const out = exportEngine(model, base);   // { maps: { 층id: 텍스트 }, scenario, errors, warnings }
+//   const out = exportEngine(model, base);       // { maps: { 층id: 텍스트 }, scenario, errors, warnings }
+//   const out = exportEngine(model, base, ov);   // ov = loadOverlay(...) — 침식 오버레이를 문 규칙·step 이벤트로 얹는다
 //
+// 오버레이는 맵 기하(벽·문·칸)를 바꾸지 않는다. 막힌 문·일방통행 문도 맵에는 그대로 'D'이고, 규칙은 doors.<op id>.edge로 붙는다.
+// 오버레이가 없으면 출력은 예전과 바이트 단위로 같다.
 // 같은 입력이면 출력이 바이트 단위로 같다 (난수 없음, 순서 고정).
 'use strict';
 
@@ -96,10 +99,12 @@ function resolveStart(model, base, err, warn) {
   return null;
 }
 
-function exportEngine(model, base = null) {
+function exportEngine(model, base = null, overlay = null) {
   const errors = [], warnings = model.warnings.slice();
   const err = m => errors.push(m), warn = m => warnings.push(m);
   if (model.errors.length) return { maps: {}, scenario: null, errors: model.errors.slice(), warnings };
+  if (overlay && overlay.errors.length) return { maps: {}, scenario: null, errors: overlay.errors.map(e => '침식 오버레이: ' + e), warnings: warnings.concat(overlay.warnings) };
+  if (overlay) warnings.push(...overlay.warnings.map(w => '침식 오버레이: ' + w));
   const data = model.data;
   const b = base || {};
 
@@ -111,6 +116,7 @@ function exportEngine(model, base = null) {
       source: data.source || null,
     },
   };
+  if (overlay) sc._generated.overlay = { source: overlay.data.source || null, ops: overlay.ops.map(o => `${o.op}:${o.id}`) };
   if (!base) { sc.title = data.name || data.id || '건물'; sc.version = 'skeleton'; }
   for (const [k, v] of Object.entries(b)) if (!OWNED_TOP.has(k)) sc[k] = v;
   for (const k of DEFAULT_TABLES) if (sc[k] == null) sc[k] = {};
@@ -139,6 +145,7 @@ function exportEngine(model, base = null) {
       if ('edge' in rule) { err(`${where}.doors.${id}: edge는 건물에서 채운다`); continue; }
       doors[id] = { ...rule, edge: op.edges.length === 1 ? op.edges[0] : op.edges };
     }
+    if (overlay) mergeOverlay(fl, overlay, bf, doors, events, err);
     const rooms = [];
     for (const sp of fl.spaces) {
       if (!sp.name || !PASSABLE.has(sp.type)) continue;
@@ -165,6 +172,34 @@ function exportEngine(model, base = null) {
   }
   if (errors.length) return { maps: {}, scenario: null, errors, warnings };
   return { maps, scenario: sc, errors, warnings };
+}
+
+// 오버레이의 문 규칙·이벤트를 층에 얹는다. 시나리오 층이 쓰는 개구부·이벤트 칸과 겹치면 오류.
+function mergeOverlay(fl, overlay, bf, doors, events, err) {
+  const out = overlay.engine[fl.id];
+  if (!out) return;
+  const where = `침식 오버레이 ${fl.id}`;
+  const targeted = overlay.targets[fl.id] || new Set();
+  for (const id of Object.keys(bf.doors || {})) {
+    const op = fl.openingById[id];
+    if (op && targeted.has(op)) err(`${where}: 개구부 ${id}에는 시나리오 층 문 규칙이 이미 있다`);
+  }
+  for (const [id, rule] of Object.entries(out.doors)) {
+    if (doors[id]) { err(`${where}: 문 id ${id}가 시나리오 층 문과 겹친다`); continue; }
+    doors[id] = rule;
+  }
+  const taken = new Map();
+  for (const [id, ev] of Object.entries(events)) {
+    if (!Array.isArray(ev.at)) continue;
+    const cells = Array.isArray(ev.at[0]) ? ev.at : [ev.at];
+    for (const [x, y] of cells) taken.set(`${x},${y}`, id);
+  }
+  for (const [id, ev] of Object.entries(out.events)) {
+    if (events[id]) { err(`${where}: 이벤트 id ${id}가 이미 있다`); continue; }
+    const k = `${ev.at[0]},${ev.at[1]}`;
+    if (taken.has(k)) { err(`${where}: 이벤트 ${id}의 칸 (${k})에 ${taken.get(k)}가 이미 있다`); continue; }
+    events[id] = ev;
+  }
 }
 
 module.exports = { exportEngine, floorText, engineRect };

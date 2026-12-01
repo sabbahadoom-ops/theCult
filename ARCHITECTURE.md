@@ -34,7 +34,7 @@ src/
 tests/          node --test 단위·진행 테스트, e2e/ 브라우저 종단 테스트, fixtures/ 테스트용 시나리오
 tools/build.js  단일 HTML 빌드 (dist/)
 tools/arch/     건축 데이터 → 엔진 시나리오 변환기 (개발 도구, 게임에 들어가지 않음. 아래 "건축 데이터와 변환기")
-tools/archgen/  seed 기반 건축물 생성기 (개발 도구. building.original.json 초안을 만든다. 아래 "건축물 생성기")
+tools/archgen/  seed 기반 건축물 생성기 (개발 도구. building.original.json 초안을 만든다. 아래 "건축물 생성기"), 위상 침식 패스 corrupt.js
 hospital-escape/ 시나리오 (README, 맵, scenario.json, validate.py, render_preview.py)
 ```
 
@@ -263,6 +263,20 @@ node tools/archgen/generate.js adopt generated/hospital-412 <시나리오 폴더
 npm run metrics -- hospital-escape tests/fixtures/arch-clinic    # 시나리오 폴더들의 층별 지표 표
 ```
 
+## 위상 침식 (`tools/archgen/corrupt.js`, corrupt-1 — Phase D)
+
+정상 건물 위에 침식 오버레이(`building/corruption.overlay.json`)를 얹는다. 형식·검사·지표는 `docs/corruption_overlay_v1.md`. 엔진은 고치지 않는다: 막힌 문은 `doors.<id> = { type: 'blocked' }`, 일방통행은 `{ type: 'oneway', pass }`, 워프 패드는 step 이벤트 + `teleport`로 내보낸다. 맵 기하는 정상과 같다.
+
+```
+node tools/archgen/corrupt.js generated/hospital-412 --seed 412      # → generated/hospital-412-corrupt/ (원본 복사 + 오버레이 + 내보내기)
+node tools/arch/world.js generated/hospital-412 generated/hospital-412-corrupt   # 정상/침식 비교 지표와 침식 검사
+node tools/arch/export.js <폴더> --no-overlay                         # 오버레이를 무시하고 정상 건물로
+```
+
+- 연산: 층 꿰매기(구획 관문 봉쇄 — 양쪽 구획에 계단·엘리베이터가 서야 함), 기존 문 일방통행 변환, 같은 층 골방 워프 짝. 후보마다 정상과 비교 검사(모든 조건이 열린 상태의 앵커 손실, 잠금 상태별 새 귀환 불가 칸)를 통과해야 하고, 엔딩이 있으면 `validate.py`도 통과해야 한다. 점수는 우회·단축 걸음.
+- `tools/arch/world.js`: 엔진 시나리오 전체를 하나의 이동 그래프로(걷기 + 계단·엘리베이터 + 패드, 도착한 패드에서는 재발동 없음). 검사·비교 지표.
+- 테스트: `tests/corrupt.test.js` (형식 오류, 내보내기, 헤드리스 엔진에서 막힌 문·일방통행·워프 동작, 함정·앵커 손실 검출, 재현성, 여러 seed, 픽스처 최신, validate.py), 픽스처 `tests/fixtures/arch-corrupt/{normal,corrupt}` (병원 seed 412 + 잠금·엔딩 시험 시나리오).
+
 ## 테스트
 
 ```
@@ -275,6 +289,8 @@ npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 +
 npm run arch -- <시나리오 폴더>   # 건축 데이터 → maps/·data/scenario.json·previews/building.svg (--check로 최신 확인)
 npm run archgen -- --type hospital --seed 412   # 건축물 초안 생성 (generated/)
 npm run metrics -- <시나리오 폴더> ...           # 층별 게임 구조 지표 (고리·막다른 구역·최장 직선)
+npm run corrupt -- <초안 폴더> --seed 412        # 위상 침식 오버레이 (→ <초안>-corrupt/)
+npm run world -- <정상 폴더> <침식 폴더>          # 정상/침식 비교 지표와 침식 검사
 ```
 
 ## 새 시나리오 추가
