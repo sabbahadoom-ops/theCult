@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>412호 병원 탈출</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Gothic:wght@400;700;800&family=Nanum+Gothic+Coding:wght@400;700&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app" id="app">
+  <header class="topbar">
+    <div class="band" aria-label="환자 번호 412">
+      <span class="band-no">412</span>
+      <span class="band-code" aria-hidden="true"></span>
+    </div>
+    <p class="where"><b id="floor-id">4F</b> <span id="floor-title">불러오는 중</span></p>
+    <p class="compass" aria-label="바라보는 방향"><span id="compass">서</span></p>
+  </header>
+
+  <section class="stage" id="stage">
+    <canvas id="screen" width="320" height="220" aria-label="1인칭 시점 화면"></canvas>
+    <canvas id="map" width="640" height="440" hidden aria-label="자동 지도"></canvas>
+    <div class="enemies" id="enemies" hidden></div>
+    <p class="banner" id="banner" hidden></p>
+    <div class="doorplate" id="doorplate" aria-live="polite"></div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="flash" id="flash"></div>
+    <div class="fade" id="fade"></div>
+    <div class="overlay" id="overlay" hidden></div>
+  </section>
+
+  <section class="msg" aria-label="메시지">
+    <div class="dialog idle" id="dialog" role="log" aria-live="assertive">
+      <div class="dialog-head"><span id="dialog-head">기록</span><span class="dialog-no">No.412</span></div>
+      <p class="dialog-text" id="dialog-text"></p>
+      <ol class="choices" id="choices" hidden></ol>
+      <span class="more" id="more" hidden aria-hidden="true">▼</span>
+    </div>
+  </section>
+
+  <section class="status" aria-label="상태">
+    <div class="hp">
+      <span class="label">HP</span>
+      <div class="bar" role="meter" aria-label="체력" id="hp-meter"><i id="hp-bar"></i></div>
+      <span class="num" id="hp-num">50/50</span>
+    </div>
+    <p class="lv">Lv <b id="lv">1</b><span class="exp">EXP <b id="exp">0</b></span></p>
+    <ul class="keyitems" id="keyitems" aria-label="열쇠와 기록"></ul>
+  </section>
+
+  <nav class="pad" id="pad" aria-label="조작">
+    <button type="button" data-key="ArrowLeft" aria-label="왼쪽으로 돌기">↶<small>왼쪽</small></button>
+    <button type="button" data-key="ArrowUp" data-hold aria-label="앞으로">▲<small>앞</small></button>
+    <button type="button" data-key="ArrowRight" aria-label="오른쪽으로 돌기">↷<small>오른쪽</small></button>
+    <button type="button" data-key="KeyQ" data-hold aria-label="왼쪽으로 옆걸음">◁<small>옆</small></button>
+    <button type="button" data-key="ArrowDown" data-hold aria-label="뒤로">▼<small>뒤</small></button>
+    <button type="button" data-key="KeyE" data-hold aria-label="오른쪽으로 옆걸음">▷<small>옆</small></button>
+    <button type="button" data-key="KeyM" class="sub" aria-label="지도">지도</button>
+    <button type="button" data-key="Space" class="act" aria-label="조사하기, 확인">조사</button>
+    <button type="button" data-key="Escape" class="sub" aria-label="메뉴">메뉴</button>
+  </nav>
+  <p class="keyhelp">
+    <kbd>W</kbd><kbd>↑</kbd> 앞 · <kbd>S</kbd><kbd>↓</kbd> 뒤 · <kbd>A</kbd><kbd>D</kbd> 회전 · <kbd>Q</kbd><kbd>E</kbd> 옆걸음 ·
+    <kbd>Space</kbd> 조사·확인 · <kbd>M</kbd> 지도 · <kbd>Esc</kbd> 메뉴
+  </p>
+
+  <div class="menu" id="menu" hidden role="dialog" aria-label="메뉴">
+    <div class="menu-sheet">
+      <div class="menu-tabs" role="tablist" id="menu-tabs">
+        <button type="button" data-tab="items" role="tab">소지품</button>
+        <button type="button" data-tab="journal" role="tab">단서</button>
+        <button type="button" data-tab="status" role="tab">상태</button>
+        <button type="button" data-tab="options" role="tab">설정</button>
+        <button type="button" data-tab="record" role="tab">세이브</button>
+        <button type="button" class="menu-close" id="menu-close" aria-label="메뉴 닫기">닫기</button>
+      </div>
+      <div class="menu-body" id="menu-body"></div>
+    </div>
+  </div>
+</main>
+<script src="src/core.js"></script>
+<script src="src/map.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/script.js"></script>
+<script src="src/combat.js"></script>
+<script src="src/game.js"></script>
+<script src="src/playtest.js"></script>
+<script src="src/textures.js"></script>
+<script src="src/art.js"></script>
+<script src="src/scenes.js"></script>
+<script src="src/render.js"></script>
+<script src="src/automap.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/input.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

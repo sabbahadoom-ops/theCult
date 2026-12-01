@@ -1,0 +1,217 @@
+// 브라우저 종단 테스트: 실제 페이지(렌더러·UI·입력)를 띄우고, 봇이 키 입력으로 대사·선택지·전투 메뉴를 처리하며
+// 타이틀부터 엔딩 화면까지 간다.  실행: node tests/e2e/playthrough.e2e.js [--build]
+//   --build 를 주면 dist/hospital-escape.html(단일 파일 빌드)을 file://로 연다.
+//   --anim 을 주면 이동·회전·문 애니메이션을 켠다.
+//   --touch 를 주면 휴대폰 화면에서 조작 패드와 터치로만 조작한다.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium, devices } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png' };
+
+function serve() {
+  return new Promise(res => {
+    const srv = http.createServer((req, rsp) => {
+      const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
+      if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { rsp.writeHead(404); rsp.end(); return; }
+      rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+      fs.createReadStream(p).pipe(rsp);
+    });
+    srv.listen(0, '127.0.0.1', () => res(srv));
+  });
+}
+
+// 페이지 안에서 도는 봇. 경로 탐색은 tests/helpers.js의 Bot과 같은 방식.
+// 조작은 실제 입력 경로로만 한다: 키보드 모드는 document에 keydown 이벤트,
+// 터치 모드는 조작 패드 버튼에 pointerdown/up, 선택지는 항목 클릭.
+function installBot(touch) {
+  const HE = window.HE;
+  const { game, ui } = window.__he;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const want = [];
+  const log = [];
+  const S = () => game.state;
+  const PAD = { fwd: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', strafeL: 'KeyQ', strafeR: 'KeyE', examine: 'Space' };
+  const press = code => {
+    const btn = touch && document.querySelector(`#pad button[data-key="${code}"]`);
+    if (btn) {
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+      btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
+    } else {
+      document.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true }));
+    }
+  };
+  const pickChoice = i => {
+    const li = ui.el.choices.children[i];
+    if (touch && li) li.click(); else press('Digit' + (i + 1));
+  };
+
+  // 대사·선택지 자동 응답
+  let statPicks = 0;
+  async function pump() {
+    for (;;) {
+      await sleep(40);
+      if (ui.overlayKey || !ui.modal) continue;
+      const list = ui.el.choices;
+      await sleep(170); // UI의 오입력 방지 시간보다 길게
+      if (!ui.modal) continue;
+      if (list.hidden) { press('Space'); continue; }
+      const labels = [...list.children].map(li => li.lastChild.textContent);
+      log.push('? ' + ui.el.text.textContent + ' [' + labels.join(' | ') + ']');
+      let pick = -1;
+      if (game.inBattle) {
+        // 판단은 테스트용 자동 전투에 맡기고, 그 결정을 화면의 선택지로 고른다
+        const b = game.inBattle;
+        const cmd = HE.autoBattleCommand(b);
+        const text = ui.el.text.textContent;
+        if (text.startsWith('누구를')) pick = Math.max(0, b.alive().indexOf(b.enemies[cmd.target]));
+        else if (text.startsWith('무엇을')) pick = Math.max(0, HE.healItems(game.rules).indexOf(cmd.id));
+        else pick = Math.max(0, b.commands().findIndex(c => c.type === cmd.type));
+      } else if (ui.el.text.textContent.startsWith('능력치')) {
+        pick = statPicks++ % labels.length;   // 레벨업 점수는 돌아가며 골고루
+      } else {
+        for (let w = 0; w < want.length && pick < 0; w++) {
+          const i = labels.findIndex(l => l.startsWith(want[w]));
+          if (i >= 0) { pick = i; want.splice(w, 1); }
+        }
+        if (pick < 0) pick = labels.length - 1; // 그만둔다
+      }
+      pickChoice(pick);
+    }
+  }
+
+  // 엔딩 카드는 사람이 누를 때까지 떠 있으므로 끝난 게임은 대기하지 않는다
+  const idle = async () => { while ((game.busy || ui.modal || ui.overlayKey) && !S().ended) await sleep(30); };
+
+  function canStep(x, y, d) {
+    const st = S(); const sx = st.x, sy = st.y;
+    st.x = x; st.y = y;
+    const r = game.rules.checkMove(d);
+    st.x = sx; st.y = sy;
+    if (r.ok) return [r.nx, r.ny, 1];
+    if (r.unlock) { const [dx, dy] = HE.DV[d]; return [x + dx, y + dy, 2]; }
+    return null;
+  }
+  function plan(goal) {
+    const st = S(), key = (x, y) => x + ',' + y;
+    const dist = new Map([[key(st.x, st.y), 0]]), prev = new Map(), open = [[0, st.x, st.y]];
+    while (open.length) {
+      open.sort((a, b) => a[0] - b[0]);
+      const [c, x, y] = open.shift();
+      if (goal(x, y)) { const p = []; let k = key(x, y); while (prev.has(k)) { const [pk, d] = prev.get(k); p.unshift(d); k = pk; } return p; }
+      for (const d of HE.DIRS) {
+        const n = canStep(x, y, d); if (!n) continue;
+        const e = game.rules.eventAt(st.floor, n[0], n[1]);
+        const nc = c + n[2] + (e && e.ev.trigger === 'step' && !goal(n[0], n[1]) ? 60 : 0);
+        if (nc < (dist.get(key(n[0], n[1])) ?? Infinity)) { dist.set(key(n[0], n[1]), nc); prev.set(key(n[0], n[1]), [key(x, y), d]); open.push([nc, n[0], n[1]]); }
+      }
+    }
+    return null;
+  }
+  async function act(a) { await idle(); press(PAD[a]); await sleep(20); await idle(); }
+  async function face(d) { while (S().dir !== d) await act(HE.turnDir(S().dir, 1) === d ? 'right' : 'left'); }
+  async function walk(goal, label) {
+    const f = S().floor;
+    for (let i = 0; i < 400; i++) {
+      await idle();
+      if (S().floor !== f || S().ended || goal(S().x, S().y)) return;
+      const p = plan(goal);
+      if (!p) throw new Error('길 없음 ' + label);
+      await face(p[0]);
+      await act('fwd');
+    }
+    throw new Error('도착 실패 ' + label);
+  }
+  window.__bot = {
+    log, want,
+    async goto(x, y, ...w) { want.push(...w); await walk((a, b) => a === x && b === y, `goto ${x},${y}`); await idle(); },
+    async examineAt(x, y, ...w) {
+      const spots = game.rules.examineSpots(S().floor, x, y);
+      await walk((a, b) => spots.some(s => s[0] === a && s[1] === b), `examine ${x},${y}`);
+      await face(spots.find(s => s[0] === S().x && s[1] === S().y)[2]);
+      want.push(...w);
+      await act('examine');
+      await idle();
+    },
+  };
+  pump();
+}
+
+async function main() {
+  const useBuild = process.argv.includes('--build');
+  let srv = null, url;
+  if (useBuild) url = 'file://' + path.join(ROOT, 'dist', 'hospital-escape.html');
+  else { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/index.html`; }
+  // --touch: 휴대폰처럼 조작 패드와 선택지 터치로만 조작
+  const touch = process.argv.includes('--touch');
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext(touch ? devices['iPhone 13'] : { viewport: { width: 960, height: 800 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // --anim: 이동·문 애니메이션을 켠 채로 (느리지만 실제 플레이와 같은 흐름)
+  const anim = process.argv.includes('--anim');
+  await page.addInitScript(a => { try { localStorage.clear(); localStorage.setItem('he-options-v1', JSON.stringify({ anim: a, sound: false, dither: true })); } catch (e) { /* 무시 */ } }, anim);
+  await page.goto(url);
+  await page.waitForFunction(() => window.__he && window.__he.ui.overlayKey);
+  await page.evaluate(installBot, touch);
+  await page.waitForTimeout(500); // 타이틀 카드의 오입력 방지 시간
+  if (touch) await page.tap('#overlay .btn.primary'); // 처음부터
+  else await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !window.__he.ui.overlayKey, null, { timeout: 5000 });
+  const t0 = Date.now();
+  const steps = [
+    ['examineAt', 11, 7], ['examineAt', 9, 11], ['examineAt', 5, 7], ['examineAt', 0, 2], ['examineAt', 9, 0], ['goto', 0, 5, '3층으로'],
+    ['examineAt', 0, 8, '같이 나가자'], ['examineAt', 3, 8], ['examineAt', 5, 5, '기록한다'], ['examineAt', 6, 8],
+    ['examineAt', 0, 2], ['examineAt', 6, 11], ['examineAt', 5, 0], ['goto', 11, 5, '2층으로'],
+    ['examineAt', 9, 0], ['examineAt', 2, 0], ['examineAt', 0, 3, '올린다'], ['examineAt', 5, 8], ['examineAt', 6, 6], ['examineAt', 6, 11], ['examineAt', 0, 3],
+    ['goto', 5, 4, '4F'], ['examineAt', 2, 0, '0413'], ['goto', 5, 3], ['goto', 5, 4, '1F'],
+    ['examineAt', 0, 2], ['examineAt', 11, 4], ['examineAt', 11, 8, '누른다', '내린다'], ['examineAt', 7, 3, '기록한다'],
+    ['goto', 5, 10], ['goto', 5, 11],
+  ];
+  for (const [fn, ...args] of steps) {
+    await Promise.race([
+      page.evaluate(([fn, args]) => window.__bot[fn](...args), [fn, args]),
+      new Promise((_, rej) => setTimeout(() => rej(new Error(`시간 초과: ${fn} ${args.join(' ')}`)), 60000)),
+    ]).catch(async e => {
+      const dbg = await page.evaluate(() => ({ st: (({ floor, x, y, dir, hp, items, flags }) => ({ floor, x, y, dir, hp, items, flags }))(window.__he.game.state), busy: window.__he.game.busy, modal: !!window.__he.ui.modal, text: window.__he.ui.el.text.textContent, log: window.__bot.log.slice(-8) }));
+      console.error(JSON.stringify(dbg, null, 1).slice(0, 2500));
+      throw e;
+    });
+    const st = await page.evaluate(() => { const s = window.__he.game.state; return `${s.floor} (${s.x},${s.y}) HP ${s.hp}/${s.maxHp} Lv${s.lv}`; });
+    console.log(`  ${fn} ${args.join(' ')} → ${st}`);
+  }
+  await page.waitForFunction(() => document.querySelector('#overlay .card h2'), null, { timeout: 15000 });
+  const card = await page.$eval('#overlay .card', el => el.innerText.replace(/\s+/g, ' '));
+  const sealed = await page.evaluate(() => window.__he.game.rules.hasFlag('baphomet_sealed'));
+  console.log('보스 결말:', sealed ? '봉인' : '격퇴');
+  // 플레이 테스트 기록이 엔딩 화면에 보이고, 4개 층 모두 기록됐는지
+  const pt = await page.evaluate(() => { const s = window.__he.game.playtest.snapshot(); return { floors: Object.keys(s.floors), battles: s.totals.battles, bow: s.commands.bow || 0, clues: s.clues.length, ending: s.ending && s.ending.id }; });
+  console.log('플레이 기록:', JSON.stringify(pt));
+  if (!/플레이 시간/.test(card) || pt.floors.length !== 4 || pt.ending !== 'escape') { console.error('플레이 기록이 비었다'); process.exit(1); }
+  // 시나리오에 적힌 그림(몬스터 기본·상태별, 빌보드)은 PNG로 바뀌어 있어야 한다 (임시 그림 그대로면 실패)
+  const art = await page.evaluate(() => {
+    const sc = window.__he.world.sc, A = window.HE.Art, out = [];
+    for (const [id, m] of Object.entries(sc.monsters)) {
+      if (m.image) out.push([id, !!A.monster(id).image]);
+      for (const st of Object.keys(m.images || {})) out.push([`${id}@${st}`, !!A.monster(id, st).image && A.monster(id, st) !== A.monster(id)]);
+    }
+    for (const [model, sp] of Object.entries(sc.sprites || {})) if (sp.image) out.push([`빌보드 ${model}`, !!A.sprite(model).image]);
+    return out;
+  });
+  console.log('그림:', art.map(([id, ok]) => `${id} ${ok ? 'PNG' : '임시'}`).join(', '));
+  if (!art.length || art.some(([, ok]) => !ok)) { console.error('그림을 읽지 못했다'); process.exit(1); }
+  await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
+  console.log('엔딩 화면:', card);
+  console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
+  await browser.close();
+  if (srv) srv.close();
+  if (errors.length) { console.error('콘솔 오류:\n' + errors.join('\n')); process.exit(1); }
+  if (!/탈출/.test(card)) { console.error('엔딩에 도달하지 못함'); process.exit(1); }
+  console.log('✓ 브라우저에서 타이틀부터 엔딩까지 진행됨');
+}
+
+main().catch(e => { console.error(e); process.exit(1); });

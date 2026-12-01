@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""validate.py 자체 테스트: 작은 가짜 시나리오로 검증기가 잘못된 확신을 주지 않는지 확인한다.
+
+사용법:  python3 tools/test_validate.py
+"""
+import importlib.util, json, os, sys, tempfile, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location('validate', os.path.join(HERE, 'validate.py'))
+V = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(V)
+
+# 3×2 맵: (0,0)에서 시작, (1,0)에 레버(막는 오브젝트), (2,1)이 엔딩.
+# 엔딩 칸 앞의 셔터 1은 열쇠와 전원이 둘 다 있어야 열린다.
+MAP = '\n'.join([
+    '#######',
+    '#..a#.#',
+    '#.#####',
+    '#...1e#',
+    '#######',
+])
+
+
+def scenario(lever_do, oneway=False):
+    doors = {'1': {'type': 'shutter', 'requires': {'all': [{'item': 'key'}, {'flag': 'power'}]}}}
+    return {
+        'start': {'floor': 'T', 'x': 0, 'y': 0, 'dir': 'E'},
+        'flags': {},
+        'floors': {'T': {
+            'title': '테스트', 'map': 'maps/T.txt', 'doors': doors, 'zones': [],
+            'events': {
+                'a': {'trigger': 'examine', 'object': {'render': 'stack', 'model': 'x', 'blocking': True}, 'do': lever_do},
+                'e': {'trigger': 'step', 'do': [{'ending': 'escape'}]},
+            },
+        }},
+    }
+
+
+def run(lever_do):
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, 'data'))
+        os.makedirs(os.path.join(root, 'maps'))
+        json.dump(scenario(lever_do), open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8'))
+        open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8').write(MAP)
+        g = V.Game(root)
+        g.static_checks()
+        assert not g.errors, g.errors
+        ok, _, _ = g.search(('T', 0, 0), V.State())
+        return ok
+
+
+class ValidatorTest(unittest.TestCase):
+    def test_exclusive_choices_are_not_merged(self):
+        # 레버는 한 번만 쓸 수 있고, 열쇠 또는 전원 중 하나만 고를 수 있다 → 셔터를 열 수 없어야 한다
+        # (예전 검증기는 두 선택지의 결과를 합쳐서 통과시켰다)
+        lever = [{'if': {'not': {'self': 'used'}}, 'then': [{'choice': {'prompt': '?', 'options': [
+            {'label': '열쇠', 'do': [{'give': 'key'}, {'setSelf': 'used'}]},
+            {'label': '전원', 'do': [{'setFlag': 'power'}, {'setSelf': 'used'}]},
+        ]}}]}]
+        self.assertFalse(run(lever))
+
+    def test_both_effects_in_one_branch(self):
+        lever = [{'give': 'key'}, {'setFlag': 'power'}]
+        self.assertTrue(run(lever))
+
+    def test_if_sees_effects_of_earlier_commands(self):
+        # 앞에서 켠 플래그를 뒤의 if가 봐야 한다
+        lever = [{'setFlag': 'power'}, {'if': {'flag': 'power'}, 'then': [{'give': 'key'}]}]
+        self.assertTrue(run(lever))
+
+    def test_repeatable_choice_can_collect_both(self):
+        # 같은 레버를 다시 조사할 수 있으면 두 번에 걸쳐 둘 다 얻을 수 있다
+        lever = [{'choice': {'prompt': '?', 'options': [
+            {'label': '열쇠', 'do': [{'if': {'not': {'item': 'key'}}, 'then': [{'give': 'key'}]}]},
+            {'label': '전원', 'do': [{'setFlag': 'power'}]},
+        ]}}]
+        self.assertTrue(run(lever))
+
+    def test_take_removes_items(self):
+        lever = [{'give': 'key'}, {'setFlag': 'power'}, {'take': 'key'}]
+        self.assertFalse(run(lever))
+
+
+    def test_missing_images_are_reported(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data'))
+            os.makedirs(os.path.join(root, 'maps'))
+            os.makedirs(os.path.join(root, 'art'))
+            sc = scenario([])
+            sc['monsters'] = {'a': {'name': 'A', 'image': 'art/a.png', 'images': {'dry': 'art/a-dry.png'}},
+                              'b': {'name': 'B', 'image': 'art/b.png'}}
+            sc['sprites'] = {'nurse': {'image': 'art/a.png'}}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            with open(os.path.join(root, 'art', 'a.png'), 'wb') as f: f.write(b'png')
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, ['몬스터 a(dry)의 그림 art/a-dry.png이 없음', '몬스터 b의 그림 art/b.png이 없음'])
+
+
+    def test_rooms_may_nest_but_not_cross(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['floors']['T']['rooms'] = [{'rect': [0, 0, 2, 1], 'name': '로비'}, {'rect': [1, 1, 1, 1], 'name': '접수처'},
+                                          {'rects': [[2, 0, 2, 0], [0, 1, 0, 1]], 'name': '창고'}, {'rect': [0, 0, 5, 0], 'name': '밖'}]
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertIn('T: 방 밖의 rect가 맵 밖', g.errors)
+            self.assertTrue(any('어긋나게 겹침' in e and '로비' in e and '밖' in e for e in g.errors))
+            self.assertFalse(any('접수처' in e or '창고' in e for e in g.errors), g.errors)
+
+
+FIXTURE = os.path.abspath(os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'coord-building'))
+
+
+def load_fixture(edit=None):
+    """좌표 배치 테스트 건물(tests/fixtures/coord-building)을 임시 폴더로 복사하고 edit로 시나리오를 고쳐서 읽는다."""
+    with open(os.path.join(FIXTURE, 'data', 'scenario.json'), encoding='utf-8') as f: sc = json.load(f)
+    if edit: edit(sc)
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+        with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+        for name in os.listdir(os.path.join(FIXTURE, 'maps')):
+            with open(os.path.join(FIXTURE, 'maps', name), encoding='utf-8') as src, \
+                    open(os.path.join(root, 'maps', name), 'w', encoding='utf-8') as dst:
+                dst.write(src.read())
+        g = V.Game(root)
+        g.static_checks()
+    return g
+
+
+class CoordinateTest(unittest.TestCase):
+    """이벤트 at, 문 edge, 좌표 순간이동, 엘리베이터 메뉴 객체 (엔진 tests/coord.test.js와 같은 건물)."""
+
+    def test_fixture_passes(self):
+        g = load_fixture()
+        self.assertEqual(g.errors, [])
+        fl = g.floors['1F']
+        self.assertEqual(len(fl.d['events']), 66)
+        self.assertEqual(fl.letter(3, 1), 'memo_13')
+        self.assertEqual(fl.letter(2, 8), 'a')
+        self.assertEqual(fl.edge(10, 1, 'W'), 'vault_door')
+        self.assertEqual(g.target('B1', [1, 1]), ('B1', 1, 1))
+        self.assertEqual(g.target('1F', 'stairs_down'), ('1F', 5, 9))
+        self.assertEqual(g.target('1F', [11, 5]), ('1F', None, None), '진입 불가 칸')
+        s = g.sc['start']
+        ok, path, _ = g.search((s['floor'], s['x'], s['y']), V.State())
+        self.assertTrue(ok)
+        self.assertEqual([L for _, L, _, _ in path][:2], ['key_box', 'power_lever'])
+
+    def test_locked_coordinate_door_needs_key(self):
+        # 열쇠를 주는 이벤트를 비우면 금고실 문을 못 열어서 엔딩에 갈 수 없어야 한다
+        def edit(sc): sc['floors']['1F']['events']['key_box']['do'] = [{'text': '비어 있다.'}]
+        g = load_fixture(edit)
+        s = g.sc['start']
+        self.assertFalse(g.search((s['floor'], s['x'], s['y']), V.State())[0])
+
+    def test_bad_coordinates_are_reported(self):
+        def edit(sc):
+            ev, doors = sc['floors']['1F']['events'], sc['floors']['1F']['doors']
+            ev['memo_00']['at'] = [11, 5]                         # 진입 불가 칸
+            ev['memo_01']['at'] = [2, 0]                          # memo_02와 겹침
+            ev['a']['at'] = [3, 8]                                # 맵 글자와 at을 함께
+            doors['vault_door']['edge'] = [9, 2, 'E']             # D가 아닌 경계
+            doors['Z'] = {'edge': [9, 4, 'E'], 'type': 'blocked'}  # 한 글자 이름
+            sc['floors']['2F']['events']['roof_exit']['do'] = [{'teleport': {'floor': '1F', 'at': [11, 5]}}]
+            sc['floors']['B1']['events']['E']['do'] = [{'elevatorMenu': [{'floor': '1F', 'at': 'nowhere'}, 'B1']}]
+        g = load_fixture(edit)
+        joined = '\n'.join(g.errors)
+        for part in ["이벤트 memo_00의 칸 (11,5)이 '.'이 아님", '이벤트 memo_02의 칸 (2,0)에 이미 memo_01', '맵 글자와 at 좌표',
+                     "문 vault_door의 (9,2) E쪽 경계가 'D'가 아님", '문 Z의 이름은 두 글자 이상',
+                     '2F roof_exit: 순간이동 목적지 1F [11, 5]', 'B1 E: 엘리베이터 목적지 1F nowhere']:
+            self.assertIn(part, joined)
+
+
+    def test_arch_clinic_passes(self):
+        """건축 변환기 출력(tests/fixtures/arch-clinic, node tools/arch/export.js로 만든 것)이 검증기를 통과한다."""
+        g = V.Game(os.path.abspath(os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'arch-clinic')))
+        g.static_checks()
+        self.assertEqual(g.errors, [])
+        s = g.sc['start']
+        ok, path, _ = g.search((s['floor'], s['x'], s['y']), V.State())
+        self.assertTrue(ok)
+        self.assertEqual([L for _, L, _, _ in path if L in ('desk', 'fuse', 'locker')], ['desk', 'fuse', 'locker'])
+
+
+class RegionsTest(unittest.TestCase):
+    """연결 영역 압축(Regions)이 예전 BFS와 같은 답을 내는지: 모든 칸, 여러 상태, 일방통행 문 포함."""
+
+    def check(self, root, states):
+        g = V.Game(root)
+        for st in states:
+            for fid, fl in g.floors.items():
+                for y in range(fl.h):
+                    for x in range(fl.w):
+                        if fl.cell(x, y) == 'X' or g.blocking(fl, x, y, st): continue
+                        p = (fid, x, y)
+                        fwd = g.bfs([p], st)
+                        self.assertEqual(set(g.reach(p, st)), fwd, p)
+                        self.assertEqual(set(g.mutual(p, st)), fwd & g.bfs_back(p, st), p)
+
+    def test_hospital_412(self):
+        with open(os.path.join(V.ROOT, 'data', 'scenario.json'), encoding='utf-8') as f: sc = json.load(f)
+        everything = V.State(items={k: 1 for k in sc['items']}, flags=set(sc.get('flags', {})))
+        self.check(V.ROOT, [V.State(), everything])
+
+    def test_oneway_door(self):
+        # 일방통행 문: 왼쪽 → 오른쪽만. reach는 다르고 mutual은 갈라진다
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['floors']['T']['doors'] = {'1': {'type': 'oneway', 'pass': 'E'}}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            self.check(root, [V.State()])
+            st = V.State()
+            self.assertIn(('T', 2, 1), g.reach(('T', 1, 1), st))
+            self.assertNotIn(('T', 1, 1), g.reach(('T', 2, 1), st))
+            self.assertNotIn(('T', 2, 1), g.mutual(('T', 1, 1), st))
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

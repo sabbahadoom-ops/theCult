@@ -1,0 +1,3489 @@
+{
+  "title": "412호 (가제) — 병원 탈출 테스트 시나리오",
+  "version": 1,
+  "start": {
+    "floor": "4F",
+    "x": 11,
+    "y": 8,
+    "dir": "W"
+  },
+  "intro": [
+    "…눈을 떴다. 천장의 붉은 비상등이 느리게 깜빡인다.",
+    "손목에 감긴 이름표에는 숫자 하나뿐이다. 412."
+  ],
+  "mapLegend": {
+    "cells": {
+      ".": "바닥",
+      "X": "진입 불가(꽉 찬 공간)",
+      "A": "비상계단 A",
+      "B": "비상계단 B",
+      "E": "엘리베이터",
+      "a-z": "이벤트 위치 (해당 층 events의 키)"
+    },
+    "edges": {
+      "#": "벽",
+      ".": "열림",
+      "D": "일반 문",
+      "1-9": "특수 문 (해당 층 doors의 키)",
+      "G": "유리 (통과 불가, 맵 밖에 면하면 바깥 풍경이 보임)"
+    },
+    "note": "칸 (x,y) = 문자 (행 2y+1, 열 2x+1). 같은 글자가 여러 칸에 있으면 같은 이벤트를 공유한다."
+  },
+  "biomes": {
+    "hospital": {
+      "wallTextures": [
+        "hospital_tile_a",
+        "hospital_tile_stained",
+        "hospital_tile_cracked",
+        "hospital_tile_bloodstain"
+      ],
+      "variantWeights": [
+        70,
+        15,
+        10,
+        5
+      ],
+      "floorTexture": "hospital_linoleum",
+      "ceilingTexture": "hospital_ceiling_panel",
+      "doorTextures": {
+        "D": "hospital_door",
+        "locked": "hospital_door_security",
+        "shutter": "hospital_shutter"
+      },
+      "fogColor": "#0c0f0e",
+      "fogDistance": 5.0,
+      "tint": "#d8e0d8",
+      "wallSideShade": 0.82,
+      "flicker": 0.08,
+      "inkColor": "#1c2420",
+      "darkZone": {
+        "fogDistance": 1.6,
+        "fogColor": "#000000"
+      }
+    }
+  },
+  "damageTypes": {
+    "blunt": "타격",
+    "slash": "베기",
+    "shot": "사격"
+  },
+  "items": {
+    "hairpin": {
+      "name": "머리핀",
+      "kind": "key",
+      "desc": "구부러진 머리핀. 간단한 자물쇠라면 딸 수 있을 것 같다."
+    },
+    "nurse_key": {
+      "name": "간호사실 열쇠",
+      "kind": "key",
+      "desc": "3층 간호사실 열쇠."
+    },
+    "card_lv1": {
+      "name": "보안 카드키 Lv1",
+      "kind": "key",
+      "desc": "병동 출입용."
+    },
+    "card_lv2": {
+      "name": "보안 카드키 Lv2",
+      "kind": "key",
+      "desc": "엘리베이터와 제한 구역 출입용."
+    },
+    "research_log": {
+      "name": "실험 기록 원본",
+      "kind": "key",
+      "desc": "피험체 412에 관한 기록. 엔딩 문장이 바뀐다."
+    },
+    "bandage": {
+      "name": "붕대",
+      "kind": "heal",
+      "heal": 20
+    },
+    "painkiller": {
+      "name": "진통제",
+      "kind": "heal",
+      "heal": 50
+    },
+    "adrenaline": {
+      "name": "아드레날린 주사",
+      "kind": "heal",
+      "heal": "full",
+      "revive": true
+    },
+    "incense": {
+      "name": "선향",
+      "kind": "key",
+      "desc": "가는 향 묶음. 온모라키 앞에서 피우면 넋을 달랠 수 있다."
+    },
+    "iv_pole": {
+      "name": "부러진 링거대",
+      "short": "링거대",
+      "kind": "weapon",
+      "slot": "melee",
+      "type": "blunt",
+      "power": 3,
+      "desc": "쇠로 된 링거대. 휘두르면 아프긴 하다. 악마에게는 잘 먹히지 않는다."
+    },
+    "fire_axe": {
+      "name": "소방도끼",
+      "short": "도끼",
+      "kind": "weapon",
+      "slot": "melee",
+      "type": "slash",
+      "power": 5,
+      "desc": "묵직한 소방도끼. 날이 서 있다."
+    },
+    "nailgun": {
+      "name": "네일건",
+      "short": "네일건",
+      "kind": "weapon",
+      "slot": "gun",
+      "type": "shot",
+      "power": 4,
+      "ammo": "nails",
+      "desc": "충전한 무선 네일건. 못이 있어야 쏜다. 속도가 높을수록 세게 박힌다."
+    },
+    "nails": {
+      "name": "못 묶음",
+      "kind": "ammo",
+      "desc": "네일건에 넣는 못. 한 발에 하나."
+    },
+    "nailgun_dead": {
+      "name": "방전된 네일건",
+      "kind": "key",
+      "desc": "배터리가 다 됐다. 전기가 들어오는 곳에서 충전할 수 있을 것 같다."
+    },
+    "fire_key": {
+      "name": "소화전함 열쇠",
+      "kind": "key",
+      "desc": "곰인형 배 속에서 나온 작은 열쇠."
+    },
+    "head_nurse_key": {
+      "name": "수간호사 사물함 열쇠",
+      "kind": "key",
+      "desc": "'수간호사' 이름표가 달린 열쇠. 사물함은 2층에 있다."
+    }
+  },
+  "monsters": {
+    "kappa": {
+      "name": "피험체 07 (갓파)",
+      "source": "도리야마 세키엔 『화도백귀야행』(1776)",
+      "image": "art/kappa.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄 / 접시 마름(dry): ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
+      "images": {
+        "dry": "art/kappa-dry.png"
+      },
+      "hp": 22,
+      "atk": 4,
+      "exp": 5,
+      "armor": 0.5,
+      "resist": [
+        "slash"
+      ],
+      "weakHint": "등딱지는 날붙이를 튕겨 낼 것 같다.",
+      "behavior": {
+        "type": "plate",
+        "regen": 4,
+        "regenText": "{name}의 머리 접시에서 물이 반짝이더니 상처가 아문다.",
+        "full": {
+          "label": "접시: 물",
+          "observe": "머리 접시에 물이 찰랑거린다. 상처가 날 때마다 물이 반짝이며 아문다. 접시를 지키느라 고개를 꼿꼿이 세우고 있다. 마주 보고 고개를 숙이면… 따라 숙일까?",
+          "tip": "인사하면 따라 숙이다 접시의 물을 쏟는다. 물이 있는 동안은 상처가 아문다. 등딱지라 베기는 잘 안 든다."
+        },
+        "dry": {
+          "label": "접시: 마름",
+          "atkMult": 0.6,
+          "damageMult": 2.0,
+          "observe": "접시가 말라 있다. 상처가 더는 아물지 않고, 움직임도 굼뜨다.",
+          "tip": "접시가 말랐다. 더는 아물지 않고 약해졌다 — 지금 공격."
+        },
+        "knowStates": {
+          "flag": "know_kappa_plate"
+        },
+        "bow": {
+          "label": "인사",
+          "text": "갓파를 마주 보고 천천히 고개를 숙였다.",
+          "spillText": "{name}도 엉겁결에 따라 고개를 숙인다. 접시의 물이 바닥으로 쏟아졌다!",
+          "bowedText": "{name}가 쏟아진 물을 내려다보며 허둥댄다."
+        }
+      }
+    },
+    "rokurokubi": {
+      "name": "로쿠로쿠비",
+      "source": "도리야마 세키엔 『화도백귀야행』(1776)",
+      "image": "art/rokurokubi.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬고 후광을 지움",
+      "hp": 46,
+      "atk": 8,
+      "exp": 8,
+      "armor": 0.5,
+      "weak": [
+        "slash"
+      ],
+      "resist": [
+        "blunt"
+      ],
+      "weakHint": "늘어나는 목은 휘어져 둔기를 흘려보낸다. 날붙이라면…",
+      "behavior": {
+        "type": "neck",
+        "every": 3,
+        "noFleeText": "늘어난 목이 퇴로를 감았다. 지금은 도망칠 수 없다.",
+        "stretchText": "{name}의 목이 스르르 늘어나 천장 어둠 속으로 사라진다…",
+        "lungeMult": 1.8,
+        "lungeText": "늘어난 목이 머리 위에서 내리꽂힌다!",
+        "snapText": "늘어진 몸통을 치자 목이 고무줄처럼 되돌아왔다!",
+        "recoverText": "{name}가 되돌아온 머리를 가누지 못하고 휘청인다.",
+        "coiled": {
+          "label": "목: 감김",
+          "observe": "기모노 속 몸통은 거의 움직이지 않는다. 움직이는 건 목뿐이다. 목이 늘어나면… 몸은 비어 있는 게 아닐까?",
+          "tip": "베기에 약하고 타격은 흘려보낸다. 목이 늘어나면 몸통이 무방비 — 그때 치면 피해 2배."
+        },
+        "stretched": {
+          "label": "목: 늘어남",
+          "damageMult": 2,
+          "observe": "목이 천장까지 늘어나 있다. 남은 몸통은 잠든 듯 늘어져 있다.",
+          "tip": "지금 몸통이 무방비다 (도주 불가). 공격하면 피해 2배에 내리꽂기를 막는다."
+        },
+        "knowStates": {
+          "flag": "know_rokurokubi"
+        }
+      }
+    },
+    "onmoraki": {
+      "name": "온모라키",
+      "source": "도리야마 세키엔 『금석화도속백귀』(1779)",
+      "image": "art/onmoraki.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
+      "hp": 28,
+      "atk": 6,
+      "exp": 8,
+      "armor": 0.5,
+      "weak": [
+        "shot"
+      ],
+      "evadeMelee": 0.5,
+      "evadeText": "{name}가 날갯짓으로 피했다.",
+      "weakHint": "날아다녀서 휘두르는 공격은 자주 빗나간다. 멀리서 쏘는 것이라면…",
+      "behavior": {
+        "type": "unmourned",
+        "ambushText": "{name}가 울음소리와 함께 먼저 날아든다!",
+        "ambushMult": 0.6,
+        "pacify": {
+          "requires": {
+            "item": "incense"
+          },
+          "consume": "incense",
+          "label": "향을 피운다",
+          "text": "선향에 불을 붙였다. 가는 연기가 천장으로 피어오른다.",
+          "passText": "{name}가 연기를 따라 맴돌다 조용히 사라졌다.",
+          "expMult": 0.5
+        },
+        "normal": {
+          "label": "넋",
+          "observe": "울음소리가 사람 목소리처럼 들린다. 공양받지 못한 죽은 이의 기운이 새가 된 것이라고 들은 적이 있다.",
+          "tip": {
+            "if": {
+              "item": "incense"
+            },
+            "then": "선향을 피우면 넋이 연기를 따라 사라진다. 사격에도 약하다.",
+            "else": "날아다녀 휘두르는 공격은 자주 빗나간다. 사격이나 향이 통한다."
+          }
+        },
+        "knowStates": {
+          "flag": "know_onmoraki"
+        }
+      }
+    },
+    "guard": {
+      "name": "조직 경비원",
+      "source": "직접 제작 (사람)",
+      "image": "art/guard.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음",
+      "hp": 30,
+      "atk": 6,
+      "exp": 10,
+      "behavior": {
+        "type": "guard",
+        "every": 3,
+        "blindMiss": 0.75,
+        "flashText": "{name}가 손전등을 얼굴에 들이댄다! 눈앞이 하얘진다.",
+        "missText": "눈이 부셔 헛손질했다.",
+        "strikeMult": 2.0,
+        "strikeText": "눈이 부신 틈에 {name}의 경봉이 날아든다!",
+        "code": {
+          "requires": {
+            "flag": "know_guard_code"
+          },
+          "label": "암호를 댄다",
+          "text": "\"…남은 별은 셋.\"",
+          "passText": "{name}가 멈칫하더니 손전등을 내리고 길을 비켜 준다.",
+          "expMult": 0.5
+        },
+        "normal": {
+          "label": "손전등",
+          "observe": "손전등을 쥔 손에 힘이 들어가 있다. 빛을 정면으로 받으면 앞이 안 보이는 사이 경봉이 날아올 것이다. 허리춤 무전기에서 교대 암호를 묻는 소리가 새어 나온다.",
+          "tip": {
+            "if": {
+              "flag": "know_guard_code"
+            },
+            "then": "경비 교대 암호를 대면 길을 비켜 준다.",
+            "else": "손전등을 비추면 다음 차례에 경봉이 세게 날아온다 — 그때는 방어를."
+          }
+        },
+        "knowStates": {
+          "flag": "know_guard_code"
+        }
+      }
+    },
+    "baphomet": {
+      "name": "바포메트",
+      "source": "엘리파스 레비 『고등 마술의 교리와 의식』(1856) 삽화",
+      "image": "art/baphomet.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_monsters.py로 잘라 냄 / 상태별(solve·coagula): ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음, imbalance는 두 그림 사이를 오가며 떨림",
+      "images": {
+        "solve": "art/baphomet-solve.png",
+        "coagula": "art/baphomet-coagula.png",
+        "imbalance": [
+          "art/baphomet-solve.png",
+          "art/baphomet-coagula.png"
+        ]
+      },
+      "hp": 120,
+      "atk": 12,
+      "exp": 0,
+      "armor": 0.5,
+      "boss": true,
+      "behavior": {
+        "type": "solveCoagula",
+        "solve": {
+          "label": "SOLVE",
+          "turns": 3,
+          "desc": "굳어 있던 형체가 다시 녹아 흐르기 시작한다.",
+          "chargeMult": 2.5,
+          "chargeText": "녹아 흐르는 살이 날개 쪽으로 모여든다. 뿔 사이의 불꽃이 부풀어 오른다…",
+          "releaseText": "불꽃이 쏟아져 내린다!",
+          "observe": "녹아 흐르는 살 사이로 칼이 들어갈 틈이 보인다. 지금은 공격이 먹힌다.",
+          "tip": "SOLVE: 공격이 먹힌다. 힘을 모으면 다음 턴은 방어."
+        },
+        "coagula": {
+          "label": "COAGULA",
+          "turns": 2,
+          "desc": "녹아 흐르던 형체가 돌처럼 굳는다.",
+          "idleText": "그것은 굳은 채 움직이지 않는다. 원 안의 공기가 무겁게 가라앉는다.",
+          "attackText": "굳은 날개가 둔하게 휘둘러진다.",
+          "atkMult": 0.5,
+          "absorbHeal": 5,
+          "absorbBoost": 0.4,
+          "absorbText": "칼날이 굳은 살에 박혔다가 빨려 들어간다. 그것이 조금 더 커졌다.",
+          "observe": "형체가 돌처럼 굳어 있다. 지금 베면 그대로 삼켜질 것 같다.",
+          "tip": {
+            "if": {
+              "flag": "know_ritual"
+            },
+            "then": "COAGULA: 때리면 빨아들여 커진다. 지금 의례를 쓰면 형체가 찢어진다.",
+            "else": "COAGULA: 때리면 빨아들여 커진다. 방어하거나 관찰하며 버틴다."
+          }
+        },
+        "imbalance": {
+          "label": "불균형",
+          "turns": 2,
+          "desc": "찢어진 형체가 억지로 다시 녹아내린다.",
+          "idleText": "찢어진 형체가 녹지도 굳지도 못한 채 비틀거린다.",
+          "hitText": "찢어진 틈으로 칼이 깊이 파고든다!",
+          "damageMult": 2,
+          "observe": "녹지도 굳지도 못하고 찢어져 있다. 지금이라면 무엇이든 통할 것 같다.",
+          "tip": {
+            "if": {
+              "item": "research_log"
+            },
+            "then": "불균형: 받는 피해 2배. 실험 기록 원본으로 지금 봉인할 수 있다.",
+            "else": "불균형: 움직이지 못하고 받는 피해 2배 — 몰아친다."
+          }
+        },
+        "knowStates": {
+          "flag": "know_solve_coagula"
+        },
+        "ritual": {
+          "label": "의례",
+          "requires": {
+            "flag": "know_ritual"
+          },
+          "hpCost": 6,
+          "text": "원에 적힌 말을 거꾸로 읊는다. 목구멍이 타들어 간다.",
+          "successText": "굳은 형체에 금이 가더니, 안쪽에서부터 찢어진다!",
+          "failText": "녹아 흐르는 형체에는 말이 닿지 않는다. 굳어 있을 때여야 한다.",
+          "againText": "이미 찢어져 있다. 말이 허공에 흩어진다."
+        },
+        "seal": {
+          "label": "봉인 (412)",
+          "requires": {
+            "item": "research_log"
+          },
+          "text": "\"…412.\" 기록에 적힌 그릇의 이름, 자기 번호를 입에 올리자 찢어진 형체가 원 안으로 빨려 들어간다.",
+          "flag": "baphomet_sealed"
+        },
+        "mods": [
+          {
+            "if": {
+              "flag": "lobby_circle_off"
+            },
+            "hp": 90,
+            "text": "원을 비추던 빛이 꺼져 있다. 그것의 윤곽이 흐릿하게 떨린다."
+          }
+        ]
+      }
+    },
+    "_note": "능력치는 진행 테스트용 임시값. 전투 사양이 정해지면 교체."
+  },
+  "sprites": {
+    "nurse": {
+      "image": "art/nurse.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음"
+    }
+  },
+  "encounterTables": {
+    "ward_east": [
+      [
+        "rokurokubi"
+      ],
+      [
+        "kappa",
+        "kappa"
+      ]
+    ],
+    "surgery": [
+      [
+        "onmoraki"
+      ],
+      [
+        "guard"
+      ]
+    ],
+    "surgery_dark": [
+      [
+        "onmoraki",
+        "onmoraki"
+      ]
+    ]
+  },
+  "flags": {
+    "nurse_met": {
+      "scope": "global",
+      "desc": "3층 간호사와 대화함"
+    },
+    "nurse_joined": {
+      "scope": "global",
+      "desc": "간호사가 동행함 (엔딩 문장 분기)"
+    },
+    "power_on": {
+      "scope": "global",
+      "desc": "2층 발전기 복구 (2층 정전 해제, 수술실 자동문, 엘리베이터)"
+    },
+    "code_known": {
+      "scope": "global",
+      "desc": "4층 금고 비밀번호를 앎"
+    },
+    "lobby_shutter_open": {
+      "scope": "global",
+      "desc": "1층 정문 앞 셔터 열림"
+    },
+    "shutter_1f_open": {
+      "scope": "global",
+      "desc": "비상계단 B의 1층↔2층 셔터 열림 (지름길)"
+    },
+    "boss_defeated": {
+      "scope": "global",
+      "desc": "바포메트 격파"
+    },
+    "warned_leak": {
+      "scope": "map:2F",
+      "desc": "2층 약품 누출 경고문을 이미 봄"
+    },
+    "know_solve_coagula": {
+      "scope": "global",
+      "desc": "현현체가 SOLVE/COAGULA 두 상태를 오간다는 것을 앎 (전투에서 상태 표시)"
+    },
+    "know_absorb": {
+      "scope": "global",
+      "desc": "굳어 있을 때 공격하면 강해진다는 증언을 들음"
+    },
+    "know_ritual": {
+      "scope": "global",
+      "desc": "굳었을 때 원의 말을 거꾸로 읊는 의례를 앎 (전투에서 의례 명령)"
+    },
+    "lobby_circle_off": {
+      "scope": "global",
+      "desc": "로비 소환진 조명을 끔 (바포메트 HP 감소)"
+    },
+    "baphomet_sealed": {
+      "scope": "global",
+      "desc": "바포메트를 봉인으로 끝냄 (결말 문장)"
+    },
+    "know_kappa_plate": {
+      "scope": "global",
+      "desc": "피험체 07(갓파)의 접시 규칙을 앎 (전투에서 인사 명령, 상태 표시)"
+    },
+    "_selfStates": "상자 opened, 침대 found, 간호사 talked, 고정 전투 done — 이벤트마다 따로 저장",
+    "know_rokurokubi": {
+      "scope": "global",
+      "desc": "로쿠로쿠비는 목이 늘어난 동안 몸통이 무방비임을 앎"
+    },
+    "know_onmoraki": {
+      "scope": "global",
+      "desc": "온모라키는 공양받지 못한 넋이라 향으로 달랠 수 있음을 앎"
+    },
+    "know_guard_code": {
+      "scope": "global",
+      "desc": "경비 교대 암호를 앎"
+    },
+    "saw_drawing": {
+      "scope": "global",
+      "desc": "3층 301호 아이 그림을 봄 (소방도끼 서브퀘스트)"
+    }
+  },
+  "sharedRules": [
+    "순간이동(teleport)이나 엘리베이터로 도착한 칸에서는 step 이벤트가 발동하지 않는다. step은 플레이어가 걸어 들어갈 때만.",
+    "examine 이벤트는 바로 앞 칸(오브젝트)에 대고 조사할 때 발동한다.",
+    "locked 문은 한 번 열면 계속 열려 있다 (문별 상태 저장).",
+    "oneway 문은 pass 방향으로 움직일 때만 지나갈 수 있다.",
+    "같은 글자가 여러 칸에 있으면 같은 이벤트와 같은 자기 상태를 공유한다."
+  ],
+  "floors": {
+    "4F": {
+      "title": "4층 폐쇄 병동 (비밀 실험 구역)",
+      "map": "maps/4F.txt",
+      "biome": "hospital",
+      "lighting": {
+        "tint": "#e6c4bc",
+        "fogDistance": 4.0,
+        "flicker": 0.15,
+        "note": "비상등만 켜진 붉은 조명"
+      },
+      "doors": {
+        "1": {
+          "type": "locked",
+          "requires": {
+            "item": "hairpin"
+          },
+          "lockedText": "문이 밖에서 잠겨 있다. 작은 열쇠 구멍이 보인다.",
+          "openText": "머리핀으로 자물쇠를 땄다."
+        },
+        "3": {
+          "type": "blocked",
+          "text": "방화 셔터가 내려와 있다. 꿈쩍도 하지 않는다."
+        },
+        "4": {
+          "type": "blocked",
+          "text": "방화 셔터가 내려와 있다. 꿈쩍도 하지 않는다."
+        },
+        "5": {
+          "type": "blocked",
+          "text": "비상계단 B의 문은 용접되어 있다."
+        }
+      },
+      "rooms": [
+        {
+          "rect": [
+            2,
+            0,
+            5,
+            1
+          ],
+          "name": "연구실장실"
+        },
+        {
+          "rect": [
+            6,
+            0,
+            9,
+            1
+          ],
+          "name": "수술 준비실"
+        },
+        {
+          "rect": [
+            0,
+            2,
+            1,
+            4
+          ],
+          "name": "휴게실"
+        },
+        {
+          "rect": [
+            10,
+            2,
+            11,
+            4
+          ],
+          "name": "관찰실"
+        },
+        {
+          "rect": [
+            3,
+            5,
+            8,
+            8
+          ],
+          "name": "실험실"
+        },
+        {
+          "rect": [
+            0,
+            7,
+            1,
+            9
+          ],
+          "name": "기록실"
+        },
+        {
+          "rect": [
+            10,
+            7,
+            11,
+            9
+          ],
+          "no": "403",
+          "name": "격리실"
+        },
+        {
+          "rect": [
+            2,
+            10,
+            6,
+            11
+          ],
+          "name": "표본실"
+        },
+        {
+          "rect": [
+            7,
+            10,
+            9,
+            11
+          ],
+          "name": "소독실"
+        }
+      ],
+      "zones": [],
+      "events": {
+        "a": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "found"
+                }
+              },
+              "then": [
+                {
+                  "text": "얇은 매트리스. 손목을 묶었던 가죽 끈이 풀려 있다."
+                },
+                {
+                  "text": "시트 아래에서 구부러진 머리핀을 찾았다."
+                },
+                {
+                  "give": "hairpin",
+                  "count": 1
+                },
+                {
+                  "setSelf": "found"
+                }
+              ],
+              "else": [
+                {
+                  "text": "땀에 젖은 시트뿐이다."
+                }
+              ]
+            }
+          ]
+        },
+        "b": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "done"
+                }
+              },
+              "then": [
+                {
+                  "text": "실험실에 들어서자 안쪽에서 무언가가 젖은 발소리를 내며 다가온다."
+                },
+                {
+                  "battle": {
+                    "enemies": [
+                      "kappa"
+                    ]
+                  }
+                },
+                {
+                  "setSelf": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "c": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "lab_desk",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "실험 기록 07 — 피험체 07 소환 성공. 안정화 실패. 격리 조치."
+            },
+            {
+              "text": "피험체 12 (환자 번호 412) — 의식 회복 징후 없음. 다음 단계 진행 예정."
+            },
+            {
+              "text": "…환자 번호 412. 손목에 감긴 이름표와 같은 번호다."
+            },
+            {
+              "text": "기록 아래 여백에 다른 필체로 휘갈긴 메모가 있다."
+            },
+            {
+              "text": "'현현체는 두 상태를 오간다. 녹아 흐를 때(SOLVE)와 돌처럼 굳을 때(COAGULA). 바뀌는 주기는 일정하다.'"
+            },
+            {
+              "journal": {
+                "id": "solve_coagula",
+                "title": "실험 기록 07의 메모",
+                "text": "현현체는 녹아 흐르는 상태(SOLVE)와 돌처럼 굳는 상태(COAGULA)를 일정한 주기로 오간다."
+              }
+            },
+            {
+              "setFlag": "know_solve_coagula"
+            }
+          ]
+        },
+        "d": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "소독약 냄새가 나는 선반에서 붕대를 찾았다."
+                },
+                {
+                  "give": "bandage",
+                  "count": 2
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            },
+            {
+              "text": "선반 옆 벽에 코팅된 종이가 붙어 있다. '피험체 07 관리 수칙'"
+            },
+            {
+              "text": "'1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것.'"
+            },
+            {
+              "journal": {
+                "id": "kappa_rules",
+                "title": "피험체 07 관리 수칙",
+                "text": "1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것."
+              }
+            },
+            {
+              "setFlag": "know_kappa_plate"
+            }
+          ]
+        },
+        "e": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "safe",
+            "blocking": true,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "if": {
+                "self": "opened"
+              },
+              "then": [
+                {
+                  "text": "금고는 비어 있다."
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "flag": "code_known"
+                  },
+                  "then": [
+                    {
+                      "choice": {
+                        "prompt": "4자리 비밀번호를 입력한다.",
+                        "options": [
+                          {
+                            "label": "0413",
+                            "do": [
+                              {
+                                "text": "금고가 열렸다."
+                              },
+                              {
+                                "give": "adrenaline",
+                                "count": 1
+                              },
+                              {
+                                "give": "research_log",
+                                "count": 1
+                              },
+                              {
+                                "text": "기록 원본의 마지막 장: '찢어진 현현체는 소환에 쓴 그릇의 이름으로 다시 묶을 수 있다. 그릇: 피험체 412.'"
+                              },
+                              {
+                                "journal": {
+                                  "id": "seal_method",
+                                  "title": "실험 기록 원본",
+                                  "text": "찢어진 현현체는 소환에 쓴 그릇의 이름으로 다시 묶을 수 있다. 그릇: 피험체 412."
+                                }
+                              },
+                              {
+                                "setSelf": "opened"
+                              },
+                              {
+                                "setObjectState": "open"
+                              }
+                            ]
+                          },
+                          {
+                            "label": "그만둔다",
+                            "do": []
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "연구실장의 금고. 4자리 비밀번호가 필요하다."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "f": {
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "specimen_jar",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "포르말린 병 속에 사람 손을 닮은 무언가가 떠 있다. 손가락이 일곱 개다."
+            }
+          ]
+        },
+        "g": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "휴게실 서랍에서 진통제를 찾았다."
+                },
+                {
+                  "give": "painkiller",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "h": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "환자 명단. 412번 이름 칸은 검게 칠해져 있다."
+            },
+            {
+              "text": "비고란: '가족 연락 불필요'."
+            }
+          ]
+        },
+        "i": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "monitor",
+            "blocking": true,
+            "facing": "W"
+          },
+          "do": [
+            {
+              "text": "모니터에 감시 카메라 화면이 떠 있다. \"격리실 3\"."
+            },
+            {
+              "text": "방금 전까지 당신이 누워 있던 침대가 보인다. 풀린 가죽 끈이 침대 밑으로 늘어져 있다."
+            }
+          ]
+        },
+        "j": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "수술 준비실 카트에서 붕대를 찾았다."
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "text": "카트 옆에 부러진 링거대가 굴러다닌다. 쇠로 된 봉이다. 휘두를 만하다."
+                },
+                {
+                  "give": "iv_pole",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "A": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "chain",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 A",
+                "options": [
+                  {
+                    "label": "3층으로 내려간다",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "3F",
+                          "at": "A",
+                          "dir": "E"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "옥상으로 올라간다",
+                    "do": [
+                      {
+                        "text": "옥상 문은 쇠사슬로 잠겨 있다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "B": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 B",
+                "options": [
+                  {
+                    "label": "3층으로 내려간다",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "3F",
+                          "at": "B",
+                          "dir": "W"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "E": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "text": "엘리베이터는 전원이 끊겨 있다. 버튼을 눌러도 반응이 없다."
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "not": {
+                      "item": "card_lv2"
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": "전원은 들어와 있다. 카드 리더기에 'Lv2 이상'이라고 적혀 있다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "elevatorMenu": [
+                        "4F",
+                        "3F",
+                        "2F",
+                        "1F"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "k": {
+          "trigger": "step",
+          "object": {
+            "render": "floor",
+            "model": "puddle",
+            "blocking": false
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "seen"
+                }
+              },
+              "then": [
+                {
+                  "text": "바닥의 물웅덩이가 실험실 문 아래로 이어져 있다. 비린내가 코를 찌른다."
+                },
+                {
+                  "text": "무언가 젖은 것이 이 앞을 오래 서성인 것 같다."
+                },
+                {
+                  "setSelf": "seen"
+                }
+              ]
+            }
+          ]
+        },
+        "l": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "terminal",
+            "blocking": true
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "벽에 붙은 관찰 기록 단말기. 화면에 '피험체 412 — 수면 중'이라고 떠 있다. 기록을 덮어쓸까?",
+                "options": [
+                  {
+                    "label": "기록한다",
+                    "do": [
+                      {
+                        "save": true
+                      },
+                      {
+                        "text": "'피험체 412 — 각성'. 기록을 덮어썼다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "3F": {
+      "title": "3층 입원 병동",
+      "map": "maps/3F.txt",
+      "biome": "hospital",
+      "lighting": {
+        "note": "형광등 일부만 켜짐 (기본 병원 조명)"
+      },
+      "doors": {
+        "1": {
+          "type": "locked",
+          "requires": {
+            "item": "card_lv1"
+          },
+          "lockedText": "감염 병동 — 카드키 Lv1 필요.",
+          "openText": "카드키를 대자 잠금이 풀렸다."
+        },
+        "2": {
+          "type": "locked",
+          "requires": {
+            "item": "card_lv1"
+          },
+          "lockedText": "감염 병동 — 카드키 Lv1 필요.",
+          "openText": "카드키를 대자 잠금이 풀렸다."
+        },
+        "3": {
+          "type": "locked",
+          "requires": {
+            "item": "nurse_key"
+          },
+          "lockedText": "간호사실 — 관계자 외 출입금지. 잠겨 있다.",
+          "openText": "간호사에게 받은 열쇠로 문을 열었다."
+        }
+      },
+      "rooms": [
+        {
+          "rect": [
+            2,
+            0,
+            5,
+            1
+          ],
+          "no": "302",
+          "name": "병실"
+        },
+        {
+          "rect": [
+            6,
+            0,
+            7,
+            1
+          ],
+          "name": "보호자 대기실"
+        },
+        {
+          "rect": [
+            8,
+            0,
+            9,
+            1
+          ],
+          "no": "303",
+          "name": "격리병실"
+        },
+        {
+          "rect": [
+            0,
+            2,
+            1,
+            4
+          ],
+          "no": "301",
+          "name": "병실"
+        },
+        {
+          "rects": [
+            [
+              8,
+              2,
+              9,
+              2
+            ],
+            [
+              9,
+              3,
+              9,
+              8
+            ],
+            [
+              8,
+              9,
+              9,
+              9
+            ]
+          ],
+          "name": "동쪽 병동",
+          "note": "감염 구역 · 관계자 외 출입 금지"
+        },
+        {
+          "rect": [
+            10,
+            2,
+            11,
+            4
+          ],
+          "no": "305",
+          "name": "병실"
+        },
+        {
+          "rect": [
+            3,
+            5,
+            5,
+            8
+          ],
+          "name": "간호사실"
+        },
+        {
+          "rect": [
+            6,
+            5,
+            8,
+            8
+          ],
+          "name": "약제실"
+        },
+        {
+          "rect": [
+            0,
+            7,
+            1,
+            9
+          ],
+          "name": "린넨실"
+        },
+        {
+          "rect": [
+            10,
+            7,
+            11,
+            9
+          ],
+          "no": "306",
+          "name": "병실"
+        },
+        {
+          "rect": [
+            2,
+            10,
+            6,
+            11
+          ],
+          "name": "휴게실"
+        },
+        {
+          "rect": [
+            7,
+            10,
+            9,
+            11
+          ],
+          "name": "샤워실"
+        }
+      ],
+      "zones": [
+        {
+          "type": "encounter",
+          "rect": [
+            8,
+            0,
+            11,
+            11
+          ],
+          "table": "ward_east",
+          "rate": 0.08
+        }
+      ],
+      "events": {
+        "k": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "빈 병상. 침대 머리맡에 아이가 그린 그림이 붙어 있다."
+            },
+            {
+              "text": "병원 지붕 위에 뿔 달린 무언가가 앉아 있다. 그 아래 복도에는 목이 아주 긴 누나."
+            },
+            {
+              "text": "누나 옆에 빨간 상자가 있고, 상자 속에 도끼가 그려져 있다. 화살표가 곰인형을 가리킨다."
+            },
+            {
+              "text": "'곰돌이가 빨간 상자 열쇠를 먹었어. 곰돌이는 휴게실 소파에 숨었어.'"
+            },
+            {
+              "journal": {
+                "id": "child_drawing",
+                "title": "301호 아이의 그림",
+                "text": "목이 긴 누나와 빨간 상자(소화전함) 속 도끼. 소화전함 열쇠는 곰인형 배 속에 — 곰인형은 휴게실 소파에."
+              }
+            },
+            {
+              "setFlag": "saw_drawing"
+            }
+          ]
+        },
+        "f": {
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "nurse",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "\"…환자분? 4층에서 내려오신 거예요? 거기서 살아 나온 사람은 처음 봐요.\""
+                },
+                {
+                  "text": "\"동쪽 병동은 감염 구역이라 잠겨 있어요. 카드키는 간호사실 사물함에 있고요.\""
+                },
+                {
+                  "text": "\"…4층에서 나온 그것들, 굳어 있을 때는 절대 때리지 마세요. 경비원들이 그러다가… 오히려 더 커졌어요.\""
+                },
+                {
+                  "journal": {
+                    "id": "nurse_testimony",
+                    "title": "간호사의 증언",
+                    "text": "4층에서 나온 것들은 굳어 있을 때 공격하면 오히려 더 커진다. 경비원들이 그렇게 당했다."
+                  }
+                },
+                {
+                  "setFlag": "know_absorb"
+                },
+                {
+                  "text": "\"이 열쇠로 간호사실을 열 수 있어요.\""
+                },
+                {
+                  "give": "nurse_key",
+                  "count": 1
+                },
+                {
+                  "text": "\"…그리고 수간호사님. 매일 밤 2층에 내려가서 향을 피우셨어요. 수술실에서 돌아가신 분들 넋을 달랜다고. 그분이 안 보인 뒤로 2층에서 새 우는 소리가 나요.\""
+                },
+                {
+                  "text": "\"수간호사님 사물함은 2층에 있고, 열쇠는 늘 동쪽 병동 약제실 선반에 걸어 두셨어요.\""
+                },
+                {
+                  "journal": {
+                    "id": "head_nurse",
+                    "title": "수간호사의 향",
+                    "text": "수간호사는 밤마다 2층에서 향을 피웠다. 사물함은 2층, 열쇠는 3층 동쪽 병동 약제실 선반. 그 뒤로 2층에서 새 우는 소리."
+                  }
+                },
+                {
+                  "setFlag": "nurse_met"
+                },
+                {
+                  "setSelf": "talked"
+                },
+                {
+                  "choice": {
+                    "prompt": "\"…저도 데려가 줄 수 있어요?\"",
+                    "options": [
+                      {
+                        "label": "같이 나가자",
+                        "do": [
+                          {
+                            "setFlag": "nurse_joined"
+                          },
+                          {
+                            "text": "\"고마워요. 뒤처지지 않을게요.\""
+                          },
+                          {
+                            "setObjectState": "hidden"
+                          }
+                        ]
+                      },
+                      {
+                        "label": "여기 숨어 있어요",
+                        "do": [
+                          {
+                            "text": "\"…알겠어요. 조심하세요.\""
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"동쪽 병동 카드키는 간호사실 사물함에 있어요.\""
+                },
+                {
+                  "text": "\"수간호사님 사물함 열쇠는 약제실 선반에 있어요. 사물함은 2층.\""
+                },
+                {
+                  "text": "\"…굳어 있을 때는 때리지 마세요. 꼭이요.\""
+                }
+              ]
+            }
+          ]
+        },
+        "g": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "사물함 안에 보안 카드키(Lv1)가 걸려 있다."
+                },
+                {
+                  "give": "card_lv1",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "h": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "terminal",
+            "blocking": true,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "간호사 스테이션 단말기. 기록을 남기시겠습니까?",
+                "options": [
+                  {
+                    "label": "기록한다",
+                    "do": [
+                      {
+                        "heal": "all"
+                      },
+                      {
+                        "save": true
+                      },
+                      {
+                        "text": "기록했다. 잠시 숨을 골랐다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "i": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "약품 선반에서 진통제를 찾았다."
+                },
+                {
+                  "give": "painkiller",
+                  "count": 2
+                },
+                {
+                  "text": "선반 끝 고리에 '수간호사' 이름표가 달린 열쇠가 걸려 있다."
+                },
+                {
+                  "give": "head_nurse_key",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "j": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "침대 옆 협탁에서 붕대를 찾았다."
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "m": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "vending_machine",
+            "blocking": true,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "text": "자판기. 불은 켜져 있지만 동전이 없다."
+            }
+          ]
+        },
+        "l": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "격리병실. 창문에 손톱자국이 빽빽하다."
+            },
+            {
+              "text": "자국은 유리 안쪽이 아니라 바깥쪽에 나 있다."
+            },
+            {
+              "text": "침대 발치에 야간 관찰 기록지가 걸려 있다."
+            },
+            {
+              "text": "'0시 40분, 환자의 목이 다시 늘어남. 몸통은 잠든 듯 움직이지 않음. 몸을 흔들어 깨우자 목이 고무줄처럼 되돌아옴. — 늘어난 머리가 내려오기 전에 깨울 것.'"
+            },
+            {
+              "journal": {
+                "id": "rokurokubi_chart",
+                "title": "야간 관찰 기록",
+                "text": "목이 늘어나 있는 동안 몸통은 잠든 듯 움직이지 않는다. 몸을 흔들어 깨우면(치면) 목이 되돌아온다. 늘어난 머리가 내려오기 전에."
+              }
+            },
+            {
+              "setFlag": "know_rokurokubi"
+            }
+          ]
+        },
+        "n": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "협탁 서랍에서 붕대를 찾았다."
+                },
+                {
+                  "give": "bandage",
+                  "count": 2
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "o": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "done"
+                }
+              },
+              "then": [
+                {
+                  "text": "침대 커튼 너머로 목이 천천히, 너무 길게 늘어난다."
+                },
+                {
+                  "battle": {
+                    "enemies": [
+                      "rokurokubi"
+                    ]
+                  }
+                },
+                {
+                  "setSelf": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "p": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "소파 틈에서 진통제를 찾았다."
+                },
+                {
+                  "give": "painkiller",
+                  "count": 1
+                },
+                {
+                  "text": "쿠션 사이에 곰인형이 끼어 있다. 배의 실밥이 뜯겨 있고, 안에 작은 열쇠가 들어 있다."
+                },
+                {
+                  "if": {
+                    "flag": "saw_drawing"
+                  },
+                  "then": [
+                    {
+                      "text": "그림 속 곰돌이다. 빨간 상자의 열쇠."
+                    }
+                  ]
+                },
+                {
+                  "give": "fire_key",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "빈 소파. 곰인형이 앉아 있던 자리가 움푹 패어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "q": {
+          "trigger": "step",
+          "object": {
+            "render": "floor",
+            "model": "drain",
+            "blocking": false
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "seen"
+                }
+              },
+              "then": [
+                {
+                  "text": "샤워실. 배수구에서 낮게 웅웅거리는 소리가 올라온다."
+                },
+                {
+                  "text": "노랫소리 같기도 하다."
+                },
+                {
+                  "setSelf": "seen"
+                }
+              ]
+            }
+          ]
+        },
+        "A": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "open",
+            "down": "rubble"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 A",
+                "options": [
+                  {
+                    "label": "4층으로 올라간다",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "4F",
+                          "at": "A",
+                          "dir": "E"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "2층으로 내려간다",
+                    "do": [
+                      {
+                        "text": "아래로 가는 계단이 무너진 천장 잔해로 막혀 있다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "B": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "up": "welded",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 B",
+                "options": [
+                  {
+                    "label": "2층으로 내려간다",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "2F",
+                          "at": "B",
+                          "dir": "W"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "4층으로 올라간다",
+                    "do": [
+                      {
+                        "text": "위층 비상문은 용접되어 있다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "E": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "text": "엘리베이터는 전원이 끊겨 있다. 버튼을 눌러도 반응이 없다."
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "not": {
+                      "item": "card_lv2"
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": "전원은 들어와 있다. 카드 리더기에 'Lv2 이상'이라고 적혀 있다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "elevatorMenu": [
+                        "4F",
+                        "3F",
+                        "2F",
+                        "1F"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "s": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "fire_cabinet",
+            "blocking": true,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "if": {
+                "self": "taken"
+              },
+              "then": [
+                {
+                  "text": "빈 소화전함. 호스만 감겨 있다."
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "item": "fire_key"
+                  },
+                  "then": [
+                    {
+                      "text": "곰인형에서 나온 열쇠가 소화전함 자물쇠에 맞는다."
+                    },
+                    {
+                      "text": "호스 옆에 소방도끼가 걸려 있다. 묵직하다. 날이 서 있다."
+                    },
+                    {
+                      "take": "fire_key"
+                    },
+                    {
+                      "give": "fire_axe",
+                      "count": 1
+                    },
+                    {
+                      "journal": {
+                        "id": "fire_axe",
+                        "title": "소방도끼",
+                        "text": "베기. 늘어나는 목(로쿠로쿠비)은 둔기는 흘려보내지만 날붙이에는 약하다는 그림이었다."
+                      }
+                    },
+                    {
+                      "setSelf": "taken"
+                    },
+                    {
+                      "setObjectState": "open"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "붉은 소화전함. 유리문 너머로 호스와 소방도끼가 보인다."
+                    },
+                    {
+                      "text": "작은 자물쇠가 채워져 있다. 유리는 두꺼워서 깨지지 않는다."
+                    },
+                    {
+                      "if": {
+                        "flag": "saw_drawing"
+                      },
+                      "then": [
+                        {
+                          "text": "아이 그림의 빨간 상자다. 열쇠는… 곰인형."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "2F": {
+      "title": "2층 수술·검사 구역",
+      "map": "maps/2F.txt",
+      "biome": "hospital",
+      "lighting": {
+        "note": "전원 복구 전: 서쪽 절반 정전(다크존). 복구 후: 기본 병원 조명"
+      },
+      "doors": {
+        "1": {
+          "type": "oneway",
+          "pass": "W",
+          "text": "셔터 아래 틈으로 몸을 밀어 넣었다. 뒤에서 셔터가 완전히 내려앉았다.",
+          "blockedText": "셔터가 내려와 있다. 이쪽에서는 들어 올릴 수 없다."
+        },
+        "2": {
+          "type": "powered",
+          "requires": {
+            "flag": "power_on"
+          },
+          "lockedText": "수술실 자동문이다. 전원이 없어 꿈쩍도 않는다."
+        }
+      },
+      "rooms": [
+        {
+          "rect": [
+            2,
+            0,
+            5,
+            1
+          ],
+          "name": "간호사 탈의실"
+        },
+        {
+          "rect": [
+            6,
+            0,
+            9,
+            1
+          ],
+          "name": "의국"
+        },
+        {
+          "rect": [
+            0,
+            2,
+            1,
+            4
+          ],
+          "name": "전원실"
+        },
+        {
+          "rect": [
+            10,
+            2,
+            11,
+            4
+          ],
+          "name": "검사실"
+        },
+        {
+          "rect": [
+            3,
+            5,
+            8,
+            8
+          ],
+          "name": "수술실"
+        },
+        {
+          "rect": [
+            0,
+            7,
+            1,
+            9
+          ],
+          "name": "영상의학실"
+        },
+        {
+          "rect": [
+            10,
+            7,
+            11,
+            9
+          ],
+          "name": "회복실"
+        },
+        {
+          "rect": [
+            2,
+            10,
+            6,
+            11
+          ],
+          "name": "중앙공급실"
+        }
+      ],
+      "zones": [
+        {
+          "type": "dark",
+          "rect": [
+            0,
+            0,
+            5,
+            11
+          ],
+          "until": {
+            "flag": "power_on"
+          }
+        },
+        {
+          "type": "damage",
+          "cells": [
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              9
+            ]
+          ],
+          "amount": 3,
+          "text": "바닥에 고인 약품이 신발을 녹인다.",
+          "firstTimeVar": "warned_leak"
+        },
+        {
+          "type": "encounter",
+          "rect": [
+            0,
+            0,
+            5,
+            11
+          ],
+          "table": "surgery_dark",
+          "rate": 0.12,
+          "until": {
+            "flag": "power_on"
+          }
+        },
+        {
+          "type": "encounter",
+          "rect": [
+            0,
+            0,
+            11,
+            11
+          ],
+          "table": "surgery",
+          "rate": 0.05
+        }
+      ],
+      "events": {
+        "l": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "generator_panel",
+            "blocking": true,
+            "facing": "E"
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "text": "비상 발전기 제어반. 레버가 내려가 있다."
+                },
+                {
+                  "choice": {
+                    "prompt": "레버를 올린다?",
+                    "options": [
+                      {
+                        "label": "올린다",
+                        "do": [
+                          {
+                            "setFlag": "power_on"
+                          },
+                          {
+                            "text": "웅— 하는 소리와 함께 층 전체에 불이 들어왔다."
+                          },
+                          {
+                            "text": "멀리서 엘리베이터가 움직이는 소리가 들린다."
+                          },
+                          {
+                            "if": {
+                              "item": "nailgun_dead"
+                            },
+                            "then": [
+                              {
+                                "text": "제어반 옆 충전 단자에 네일건 배터리를 꽂았다. 잠시 뒤 초록불이 들어온다."
+                              },
+                              {
+                                "take": "nailgun_dead"
+                              },
+                              {
+                                "give": "nailgun",
+                                "count": 1
+                              },
+                              {
+                                "give": "nails",
+                                "count": 6
+                              },
+                              {
+                                "journal": {
+                                  "id": "nailgun",
+                                  "title": "네일건",
+                                  "text": "사격. 못이 있어야 쏜다. 날아다니는 것(온모라키)에게는 휘두르는 것보다 쏘는 게 낫다."
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그만둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "item": "nailgun_dead"
+                  },
+                  "then": [
+                    {
+                      "text": "제어반 옆 충전 단자에 네일건 배터리를 꽂았다. 잠시 뒤 초록불이 들어온다."
+                    },
+                    {
+                      "take": "nailgun_dead"
+                    },
+                    {
+                      "give": "nailgun",
+                      "count": 1
+                    },
+                    {
+                      "give": "nails",
+                      "count": 6
+                    },
+                    {
+                      "journal": {
+                        "id": "nailgun",
+                        "title": "네일건",
+                        "text": "사격. 못이 있어야 쏜다. 날아다니는 것(온모라키)에게는 휘두르는 것보다 쏘는 게 낫다."
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "발전기가 낮게 돌아가고 있다."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "p": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "판독실 책상 서랍에서 진통제를 찾았다."
+                },
+                {
+                  "give": "painkiller",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "m": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "instrument_cart",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "기구 카트 서랍 안에 보안 카드키(Lv2)가 있다."
+                },
+                {
+                  "give": "card_lv2",
+                  "count": 1
+                },
+                {
+                  "text": "서랍 구석에 못 묶음이 굴러다닌다."
+                },
+                {
+                  "give": "nails",
+                  "count": 8
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "n": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "operating_table",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "수술대. 의료용 구속구 대신 쇠사슬이 달려 있다."
+            },
+            {
+              "text": "바닥에 분필로 그린 원과 기호들. 원 가장자리에 숫자가 적혀 있다: 0413"
+            },
+            {
+              "text": "원 안쪽에 두 단어가 마주 보고 적혀 있다. SOLVE — COAGULA."
+            },
+            {
+              "text": "그 아래 작은 글씨: '굳었을 때, 원의 말을 거꾸로 읊어라. 형체가 찢어진다.'"
+            },
+            {
+              "text": "…0413은 금고 비밀번호일지도 모른다."
+            },
+            {
+              "journal": {
+                "id": "ritual_words",
+                "title": "수술실 바닥의 원",
+                "text": "원 안에 SOLVE와 COAGULA. '굳었을 때 원의 말을 거꾸로 읊으면 형체가 찢어진다.' 원 가장자리의 숫자 0413."
+              }
+            },
+            {
+              "setFlag": "know_ritual"
+            },
+            {
+              "setFlag": "code_known"
+            }
+          ]
+        },
+        "j": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "if": {
+                    "item": "head_nurse_key"
+                  },
+                  "then": [
+                    {
+                      "text": "수간호사 사물함을 열었다. 붕대와 선향 한 묶음이 들어 있다. 묶음에 쪽지가 끼워져 있다."
+                    },
+                    {
+                      "text": "'수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. — 수간호사'"
+                    },
+                    {
+                      "give": "bandage",
+                      "count": 2
+                    },
+                    {
+                      "give": "incense",
+                      "count": 3
+                    },
+                    {
+                      "journal": {
+                        "id": "incense_note",
+                        "title": "선향 묶음의 쪽지",
+                        "text": "수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. (온모라키 — 공양받지 못한 넋)"
+                      }
+                    },
+                    {
+                      "setFlag": "know_onmoraki"
+                    },
+                    {
+                      "setSelf": "opened"
+                    },
+                    {
+                      "setObjectState": "open"
+                    },
+                    {
+                      "take": "head_nurse_key"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "사물함 이름표: '수간호사'. 잠겨 있다."
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "k": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "책상 위 메모: '발전기 복구 금지. 1층 셔터는 경비실에서만 연다.' 서랍에서 진통제를 찾았다."
+                },
+                {
+                  "text": "메모 뒷장에 휘갈긴 글씨: '경비 교대 암호 — 남은 별은 셋.'"
+                },
+                {
+                  "journal": {
+                    "id": "guard_code",
+                    "title": "경비 교대 암호",
+                    "text": "\"남은 별은 셋.\" 경비원에게 대면 같은 편으로 알고 비켜 준다."
+                  }
+                },
+                {
+                  "setFlag": "know_guard_code"
+                },
+                {
+                  "give": "painkiller",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "q": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "done"
+                }
+              },
+              "then": [
+                {
+                  "text": "검사실 그늘에서 경비원이 경봉을 뽑아 든다. \"412번. 침대로 돌아가.\""
+                },
+                {
+                  "battle": {
+                    "enemies": [
+                      "guard"
+                    ]
+                  }
+                },
+                {
+                  "setSelf": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "o": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "회복실 침대 밑에서 붕대를 찾았다."
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "r": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "공급실 선반에서 약품을 챙겼다."
+                },
+                {
+                  "give": "painkiller",
+                  "count": 2
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "text": "선반 아래 공구함에 무선 네일건이 있다. 배터리가 다 됐다."
+                },
+                {
+                  "text": "충전하려면 전기가 필요하다. 발전기 제어반 옆에 충전 단자가 있었던 것 같다."
+                },
+                {
+                  "give": "nailgun_dead",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "A": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "rubble",
+            "down": "shutter"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 A",
+                "options": [
+                  {
+                    "label": "3층으로 올라간다",
+                    "do": [
+                      {
+                        "text": "위쪽 계단은 잔해로 막혀 있다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "1층으로 내려간다",
+                    "do": [
+                      {
+                        "text": "1층 방향은 철제 셔터로 막혀 있다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "B": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "up": "open",
+            "down": {
+              "if": {
+                "flag": "shutter_1f_open"
+              },
+              "then": "open",
+              "else": "shutter"
+            }
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 B",
+                "options": [
+                  {
+                    "label": "3층으로 올라간다",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "3F",
+                          "at": "B",
+                          "dir": "W"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "1층으로 내려간다",
+                    "do": [
+                      {
+                        "if": {
+                          "flag": "shutter_1f_open"
+                        },
+                        "then": [
+                          {
+                            "teleport": {
+                              "floor": "1F",
+                              "at": "B",
+                              "dir": "W"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "text": "1층 방향은 보안 셔터로 막혀 있다. 경비실에서 여는 것 같다."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "E": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "text": "엘리베이터는 전원이 끊겨 있다. 버튼을 눌러도 반응이 없다."
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "not": {
+                      "item": "card_lv2"
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": "전원은 들어와 있다. 카드 리더기에 'Lv2 이상'이라고 적혀 있다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "elevatorMenu": [
+                        "4F",
+                        "3F",
+                        "2F",
+                        "1F"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "1F": {
+      "title": "1층 로비",
+      "map": "maps/1F.txt",
+      "biome": "hospital",
+      "lighting": {
+        "tint": "#c8d4e6",
+        "note": "새벽 직전의 푸른 빛이 정문으로 스며듦"
+      },
+      "doors": {
+        "1": {
+          "type": "shutter",
+          "requires": {
+            "flag": "lobby_shutter_open"
+          },
+          "lockedText": "정문 앞 셔터가 내려와 있다. 옆에 '경비실 제어'라고 적혀 있다."
+        }
+      },
+      "rooms": [
+        {
+          "rect": [
+            2,
+            0,
+            5,
+            1
+          ],
+          "name": "원무과"
+        },
+        {
+          "rect": [
+            0,
+            2,
+            1,
+            4
+          ],
+          "name": "약국"
+        },
+        {
+          "rect": [
+            2,
+            2,
+            9,
+            9
+          ],
+          "name": "로비"
+        },
+        {
+          "rect": [
+            10,
+            2,
+            11,
+            4
+          ],
+          "name": "당직실"
+        },
+        {
+          "rect": [
+            6,
+            4,
+            8,
+            5
+          ],
+          "name": "접수처"
+        },
+        {
+          "rect": [
+            0,
+            7,
+            1,
+            9
+          ],
+          "name": "화장실"
+        },
+        {
+          "rect": [
+            10,
+            7,
+            11,
+            9
+          ],
+          "name": "경비실"
+        },
+        {
+          "rect": [
+            2,
+            10,
+            4,
+            11
+          ],
+          "name": "편의점"
+        },
+        {
+          "rect": [
+            5,
+            10,
+            6,
+            11
+          ],
+          "name": "정문 현관"
+        },
+        {
+          "rect": [
+            7,
+            10,
+            9,
+            11
+          ],
+          "name": "대기실"
+        }
+      ],
+      "zones": [],
+      "events": {
+        "a": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "약국 진열대에서 약품을 챙겼다."
+                },
+                {
+                  "give": "painkiller",
+                  "count": 2
+                },
+                {
+                  "give": "bandage",
+                  "count": 2
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "b": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "mirror",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "거울에 립스틱으로 적힌 글씨: '로비 셔터는 경비실'."
+            }
+          ]
+        },
+        "c": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "reception_desk",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "외래 접수 대장. 오늘 날짜 칸이 전부 비어 있다."
+            },
+            {
+              "text": "마지막 기록은 석 달 전이다."
+            }
+          ]
+        },
+        "d": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "first_aid_box",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "당직실 구급함에서 아드레날린 주사를 찾았다."
+                },
+                {
+                  "give": "adrenaline",
+                  "count": 1
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "e": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "control_panel",
+            "blocking": true,
+            "facing": "W"
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "lobby_shutter_open"
+                }
+              },
+              "then": [
+                {
+                  "text": "경비실 제어반. 모니터 속 로비 정문 앞에 무언가가 서 있다."
+                },
+                {
+                  "choice": {
+                    "prompt": "셔터 개방 스위치를 누른다?",
+                    "options": [
+                      {
+                        "label": "누른다",
+                        "do": [
+                          {
+                            "setFlag": "lobby_shutter_open"
+                          },
+                          {
+                            "setFlag": "shutter_1f_open"
+                          },
+                          {
+                            "text": "로비와 비상계단 B의 셔터가 올라가는 소리가 들린다."
+                          },
+                          {
+                            "text": "모니터 속 그것이 고개를 든다."
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그만둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "text": "셔터는 열려 있다."
+                }
+              ]
+            },
+            {
+              "if": {
+                "all": [
+                  {
+                    "flag": "lobby_shutter_open"
+                  },
+                  {
+                    "not": {
+                      "flag": "lobby_circle_off"
+                    }
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "text": "제어반 구석에 '로비 조명 — 의식용'이라고 적힌 붉은 스위치가 있다. 모니터 속 정문 앞 바닥에서 원이 붉게 빛난다."
+                },
+                {
+                  "choice": {
+                    "prompt": "붉은 스위치를 내린다?",
+                    "options": [
+                      {
+                        "label": "내린다",
+                        "do": [
+                          {
+                            "setFlag": "lobby_circle_off"
+                          },
+                          {
+                            "text": "로비를 비추던 모니터가 어두워졌다. 원을 비추던 붉은 빛이 꺼졌다."
+                          },
+                          {
+                            "journal": {
+                              "id": "lobby_circle",
+                              "title": "경비실의 붉은 스위치",
+                              "text": "로비 바닥의 원은 '의식용' 조명으로 빛나고 있었다. 스위치를 내려 빛을 껐다."
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그대로 둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "f": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "document_stack",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "원무과 서류 더미. 병원 소유 법인명이 전부 검게 지워져 있다."
+            }
+          ]
+        },
+        "g": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "편의점 진열대에서 붕대를 챙겼다."
+                },
+                {
+                  "give": "bandage",
+                  "count": 3
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "h": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "payphone",
+            "blocking": true,
+            "facing": "W"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "공중전화. 수화기에서 신호음 대신 녹음된 안내가 흘러나온다. 기록하시겠습니까?",
+                "options": [
+                  {
+                    "label": "기록한다",
+                    "do": [
+                      {
+                        "heal": "all"
+                      },
+                      {
+                        "save": true
+                      },
+                      {
+                        "text": "기록했다. 잠시 숨을 골랐다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "i": {
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "television",
+            "blocking": true,
+            "facing": "N"
+          },
+          "do": [
+            {
+              "text": "대기실 텔레비전에서 같은 광고가 반복된다."
+            },
+            {
+              "text": "\"당신의 내일을 지키는 ○○의료재단.\""
+            }
+          ]
+        },
+        "r": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "boss_defeated"
+                }
+              },
+              "then": [
+                {
+                  "text": "정문 앞, 숫양의 머리를 한 그것이 날개를 펼친다."
+                },
+                {
+                  "if": {
+                    "flag": "lobby_circle_off"
+                  },
+                  "then": [
+                    {
+                      "text": "발밑의 원은 어둡다. 그것의 윤곽이 흐릿하게 떨린다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "발밑의 원이 붉게 타오른다."
+                    }
+                  ]
+                },
+                {
+                  "text": "\"412번. 너는 아직 완성되지 않았다.\""
+                },
+                {
+                  "battle": {
+                    "enemies": [
+                      "baphomet"
+                    ],
+                    "boss": true
+                  }
+                },
+                {
+                  "setFlag": "boss_defeated"
+                },
+                {
+                  "if": {
+                    "flag": "baphomet_sealed"
+                  },
+                  "then": [
+                    {
+                      "text": "원이 닫히고, 바닥의 분필 선이 재처럼 흩어진다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "그것은 연기처럼 흩어졌다. 원의 빛은 아직 꺼지지 않았다."
+                    }
+                  ]
+                },
+                {
+                  "text": "정문 너머로 새벽빛이 보인다."
+                }
+              ]
+            }
+          ]
+        },
+        "s": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "flag": "boss_defeated"
+              },
+              "then": [
+                {
+                  "if": {
+                    "flag": "nurse_joined"
+                  },
+                  "then": [
+                    {
+                      "text": "간호사가 당신의 손을 잡는다. 두 사람은 새벽 거리로 걸어 나간다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "혼자서 정문을 밀고 나간다. 등 뒤 병원 창문 하나에 불이 켜진다."
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "item": "research_log"
+                  },
+                  "then": [
+                    {
+                      "text": "품에 든 실험 기록 원본이 묵직하다. 이것이 세상에 알려진다면…"
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "flag": "baphomet_sealed"
+                  },
+                  "then": [
+                    {
+                      "text": "손목의 이름표를 내려다본다. 412라는 숫자가 지워져 있다."
+                    }
+                  ]
+                },
+                {
+                  "ending": "escape"
+                }
+              ]
+            }
+          ]
+        },
+        "A": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 A",
+            "up": "shutter"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 A",
+                "options": [
+                  {
+                    "label": "2층으로 올라간다",
+                    "do": [
+                      {
+                        "text": "2층 방향은 철제 셔터로 막혀 있다."
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "B": {
+          "trigger": "step",
+          "scene": {
+            "type": "stairs",
+            "label": "비상계단 B",
+            "up": {
+              "if": {
+                "flag": "shutter_1f_open"
+              },
+              "then": "open",
+              "else": "shutter"
+            }
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "비상계단 B",
+                "options": [
+                  {
+                    "label": "2층으로 올라간다",
+                    "do": [
+                      {
+                        "if": {
+                          "flag": "shutter_1f_open"
+                        },
+                        "then": [
+                          {
+                            "teleport": {
+                              "floor": "2F",
+                              "at": "B",
+                              "dir": "W"
+                            }
+                          }
+                        ],
+                        "else": [
+                          {
+                            "text": "보안 셔터가 내려와 있다."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "E": {
+          "trigger": "step",
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "text": "엘리베이터는 전원이 끊겨 있다. 버튼을 눌러도 반응이 없다."
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "not": {
+                      "item": "card_lv2"
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": "전원은 들어와 있다. 카드 리더기에 'Lv2 이상'이라고 적혀 있다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "elevatorMenu": [
+                        "4F",
+                        "3F",
+                        "2F",
+                        "1F"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
