@@ -10,7 +10,7 @@
 - 설명은 짧게, 결과(무엇을 바꿨고 무엇을 확인했는지) 위주로.
 
 ## 작업 흐름
-- 브랜치: `claude/funny-hypatia-434nes` (PR #1). 여기서 커밋·푸시한다.
+- 브랜치: 기본 브랜치는 `main`. 작업은 `main`에서 새 브랜치를 따서 하고(세션이 정해 준 브랜치가 있으면 그것), 끝나면 PR로 `main`에 합친다. 예전 작업 브랜치 `claude/funny-hypatia-434nes`(PR #1)는 2026-12-02에 `main`으로 합쳐졌다.
 - 바꾼 뒤 확인 순서:
   1. `npm test` (단위 + 봇 플레이스루)
   2. `npm run validate` (시나리오 검증기 + 검증기 테스트)
@@ -37,7 +37,7 @@
 - 배경 반복음: 공포 팩의 형광등 웅웅·심장 박동·낮은 드론을 밝은 층/어두운 구역/낮은 HP에
 - 엘리베이터 효과음, 효과음 크기 균형은 사용자가 들어 보고 조정
 - 플레이 기록 "파일로 받기"는 아티팩트 화면에서 안 된다 (아티팩트 downloads 기능으로 바꿀지)
-- 건축물 생성기·침식(Phase D)을 합쳤다 (charming-wright 계열 → 이 브랜치). 생성기 `tools/archgen/generate.js`(archgen-2.2: 계단실 뒤 막힘, 닫힌 방), 침식 `tools/archgen/corrupt.js`(`--profile strong`, 형식 `docs/corruption_overlay_v1.md`), 검사·지표 `tools/arch/world.js`, 정상/침식 비교 픽스처 `tests/fixtures/arch-corrupt/`. 시험 플레이 파일은 픽스처를 저장소 최상위 폴더로 복사해 `node tools/build.js <폴더 이름>`
+- 건축물 생성기·침식(Phase D)을 합쳤다 (charming-wright 계열 → `main`). 생성기 `tools/archgen/generate.js`(archgen-2.2: 계단실 뒤 막힘, 닫힌 방), 침식 `tools/archgen/corrupt.js`(`--profile strong`, 형식 `docs/corruption_overlay_v1.md`), 검사·지표 `tools/arch/world.js`, 정상/침식 비교 픽스처 `tests/fixtures/arch-corrupt/`. 시험 플레이 파일은 픽스처를 저장소 최상위 폴더로 복사해 `node tools/build.js <폴더 이름>`
 - 침식 플레이 테스트 피드백 반영 중: 강도·미궁 크기·워프 수·닫힌 방 비율은 사용자가 플레이해 보고 조정 (지금 값은 `corrupt.js`의 `PROFILES`, `types.js`)
 - 두꺼운 벽·지도 표시(밟은 워프, 보인 사람·물건)를 넣은 뒤 아티팩트(위 주소)는 아직 다시 올리지 않았다 — 게시하려면 빌드 파일 전체를 읽어야 해서 큰 세션에서는 못 했다
 - SMT if 탐색 구조 연구: `research/smtif_nav/` (원작 ROM·셀·전이 데이터는 저장소에 넣지 않는다)
