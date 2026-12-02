@@ -78,6 +78,8 @@
       st.kills = st.kills || {};
       st.resolved = st.resolved || {};
       st.said = st.said || {};
+      st.seen = st.seen || {};
+      st.examined = st.examined || {};
       HE.syncAtk(st);
       this.state = st;
       this.rules = new HE.Rules(this.world, st);
@@ -106,6 +108,12 @@
     }
 
     notify() { this.ui.update && this.ui.update(this); }
+
+    // 렌더러가 화면에 실제로 그린 오브젝트 (안개에 거의 묻힌 것은 빼고). 지도가 NPC·아이템 자리를 띄우는 데 쓴다
+    markSeen(fid, letter) {
+      const k = `${fid}:${letter}`;
+      if (!this.state.seen[k]) this.state.seen[k] = 1;
+    }
     pt(fn, ...args) { if (this.playtest && this.playtest[fn]) this.playtest[fn](...args); }
     sfx(name) { this.audio && this.audio.play(name); }
     toast(text, kind) { this.ui.toast && this.ui.toast(text, kind); }
@@ -383,6 +391,7 @@
           this.sfx('examine');
           this.pt('examine', st.floor);
           const fid = st.floor;
+          st.examined[`${fid}:${o.letter}`] = 1;
           if (!(o.ev.object || {}).approach) {
             await this.runEvent(fid, o.letter);
           } else {

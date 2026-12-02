@@ -139,6 +139,63 @@
       this.fogN = HE.hexToRgb(this.L.fogColor);
       this.fogD = HE.hexToRgb(this.L.darkZone.fogColor);
       this.tint = HE.hexToRgb(this.L.tint).map(c => c / 255);
+      this.prepareThickWalls(fl);
+    }
+
+    // 두꺼운 벽 (그림만): 벽('#'과 막힌 칸에 닿은 경계)의 면을 칸 안쪽으로 wh만큼 당겨 그리고,
+    // 벽이 닿는 꼭짓점마다 2wh 정사각 기둥을 세워 모서리·벽 끝·문틀을 채운다. 문·유리는 경계선 위 그대로라 벽 속에 들어간 문틀이 된다.
+    // 이동·충돌·지도는 경계선 그대로다 (칸 가운데에 서서 다니므로 두께가 길을 막지 않는다).
+    prepareThickWalls(fl) {
+      const wh = C.WALL_HALF || 0;
+      this.wh = wh;
+      const w = fl.w, h = fl.h;
+      this.fw = w;
+      this.thick = new Uint8Array(w * h * 4);
+      this.post = new Uint8Array((w + 1) * (h + 1));
+      if (!wh) return;
+      const VX = { N: [[0, 0], [1, 0]], S: [[0, 1], [1, 1]], W: [[0, 0], [0, 1]], E: [[1, 0], [1, 1]] };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (fl.isSolid(x, y)) continue;
+        for (const d of HE.DIRS) {
+          const [dx, dy] = HE.DV[d];
+          const ch = fl.edge(x, y, d);
+          if (!(ch === '#' || (ch === '.' && (!fl.inBounds(x + dx, y + dy) || fl.isSolid(x + dx, y + dy))))) continue;
+          this.thick[(y * w + x) * 4 + HE.dirIndex(d)] = 1;
+          for (const [ax, ay] of VX[d]) this.post[(y + ay) * (w + 1) + x + ax] = 1;
+        }
+      }
+    }
+
+    // 칸 (mx,my) 안에서 광선이 [t0, t1] 사이에 두꺼운 벽 면이나 기둥에 닿는지. 닿으면 { t, xs, u, d, tex, post }
+    thickHit(mx, my, px, py, rx, ry, t0, t1) {
+      const wh = this.wh, w = this.fw, b = (my * w + mx) * 4, T = this.thick;
+      let best = null;
+      const take = (t, xs, coord, d, post, vx, vy) => {
+        if (best && t >= best.t) return;
+        let u = coord - Math.floor(coord);
+        if (xs) u = rx < 0 ? 1 - u : u; else u = ry > 0 ? 1 - u : u;
+        best = { t, xs, u, d, post, vx, vy };
+      };
+      const lo = t0 - 1e-9, hi = t1 + 1e-9;
+      if (rx > 0 && T[b + 1]) { const t = (mx + 1 - wh - px) / rx; if (t >= lo && t <= hi) { const y = py + t * ry; if (y >= my + wh && y <= my + 1 - wh) take(t, true, y, 'E', false); } }
+      if (rx < 0 && T[b + 3]) { const t = (mx + wh - px) / rx; if (t >= lo && t <= hi) { const y = py + t * ry; if (y >= my + wh && y <= my + 1 - wh) take(t, true, y, 'W', false); } }
+      if (ry > 0 && T[b + 2]) { const t = (my + 1 - wh - py) / ry; if (t >= lo && t <= hi) { const x = px + t * rx; if (x >= mx + wh && x <= mx + 1 - wh) take(t, false, x, 'S', false); } }
+      if (ry < 0 && T[b + 0]) { const t = (my + wh - py) / ry; if (t >= lo && t <= hi) { const x = px + t * rx; if (x >= mx + wh && x <= mx + 1 - wh) take(t, false, x, 'N', false); } }
+      const P = this.post, pw = w + 1;
+      for (let k = 0; k < 4; k++) {
+        const vx = mx + (k & 1), vy = my + (k >> 1);
+        if (!P[vy * pw + vx]) continue;
+        let txa, txb, tya, tyb;
+        if (rx === 0) { if (px < vx - wh || px > vx + wh) continue; txa = -Infinity; txb = Infinity; }
+        else { const a = (vx - wh - px) / rx, c = (vx + wh - px) / rx; txa = Math.min(a, c); txb = Math.max(a, c); }
+        if (ry === 0) { if (py < vy - wh || py > vy + wh) continue; tya = -Infinity; tyb = Infinity; }
+        else { const a = (vy - wh - py) / ry, c = (vy + wh - py) / ry; tya = Math.min(a, c); tyb = Math.max(a, c); }
+        const tmin = Math.max(txa, tya), tmax = Math.min(txb, tyb);
+        if (tmax < tmin || tmin < lo || tmin > hi) continue;
+        const xs = txa > tya;   // 세로(x) 면으로 들어감
+        take(tmin, xs, xs ? py + tmin * ry : px + tmin * rx, null, true, vx, vy);
+      }
+      return best;
     }
 
     // 계단 칸: 들어온 쪽의 반대편 절반에 올라가는 단(상자)과 내려가는 구멍을 놓는다.
@@ -240,6 +297,9 @@
       if (!door) return this.wallTex(x, y, d);
       switch (door.type) {
         case 'blocked':
+          // look: 'locked'이면 열리지 않는 보안문 (닫힌 방: 관계자 외 출입금지), 'door'면 보통 문 모양
+          if (door.look === 'locked') { this._led = LED_RED; return this.doorTex.locked; }
+          if (door.look === 'door') return this.doorTex.D;
           return stairSide ? this.T.hospital_door_welded : this.T.hospital_shutter_fire;
         case 'oneway': return this.T.hospital_shutter_gap;
         case 'locked':
@@ -328,10 +388,26 @@
         let sideY = ry < 0 ? (py - my) * ddy : (my + 1 - py) * ddy;
         let t = 30, tex = this.T.hospital_tile_a, side = 0, face = 0, led = null, u = 0, outdoor = 0, hitX = -1, hitY = -1, hitD = null;
         let darkCell = fl.inBounds(mx, my) ? this.darkGrid[my * fw + mx] : 0;
+        let tIn = 0;   // 이 칸에 들어온 거리
         for (let it = 0; it < 64; it++) {
           const xs = sideX < sideY;
           const d = xs ? (stepX > 0 ? 'E' : 'W') : (stepY > 0 ? 'S' : 'N');
           const tt = xs ? sideX : sideY;
+          if (this.wh && fl.inBounds(mx, my) && !fl.isSolid(mx, my)) {
+            const th = this.thickHit(mx, my, px, py, rx, ry, tIn, tt);
+            if (th) {
+              darkCell = this.darkGrid[my * fw + mx];
+              t = th.t; side = th.xs ? 0 : 1; u = th.u;
+              if (th.post) {
+                tex = this.wallTex(th.vx, th.vy, 'N'); hitX = -1; hitY = -1; hitD = null;
+                face = (((th.vx * 4 + (th.xs ? 1 : 0)) * 64 + th.vy) | 0) + 0x40000;
+              } else {
+                tex = this.wallTex(mx, my, th.d); hitX = mx; hitY = my; hitD = th.d;
+                face = ((mx * 4 + HE.dirIndex(th.d)) * 64 + my) | 0;
+              }
+              break;
+            }
+          }
           const ch = fl.edge(mx, my, d);
           const et = this.edgeTex(fl, mx, my, d, ch);
           if (fl.inBounds(mx, my)) darkCell = this.darkGrid[my * fw + mx];
@@ -364,6 +440,7 @@
             break;
           }
           mx = nx; my = ny;
+          tIn = tt;
           if (xs) sideX += ddx; else sideY += ddy;
         }
         if (t < NEAR) t = NEAR;
@@ -422,7 +499,7 @@
               const wf = Math.min(0.96, (wd.h - wd.z0) * 2 * HW * dtex.w / dtex.h);
               du = (this.hitU[sx] - (0.5 - wf / 2)) / wf;
               if (du < 0 || du >= 1) dtex = null;
-              else { vt = 1 - wd.h; vb = 1 - wd.z0; }
+              else { vt = 1 - wd.h; vb = 1 - wd.z0; if (f < 0.9) this.game.markSeen(this.fl.id, decal.L); }
             }
           }
         }
@@ -659,7 +736,7 @@
       this.drawAABB({
         x0: o.x + 0.5 - mw / 2, x1: o.x + 0.5 + mw / 2,
         y0: o.y + 0.5 - md / 2, y1: o.y + 0.5 + md / 2,
-        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark,
+        h: m.h, m, facing, open: o.state === 'open', openFace: facing ? null : o.openFace, dark: o.dark, L: o.L,
       }, cam, wire);
     }
 
@@ -703,6 +780,7 @@
         // 열린 구멍은 한 면에만: 앞면이 정해졌으면 앞면, 아니면 연 사람 쪽 면 (나머지는 닫힌 모습)
         const openHere = open && front && (!b.openFace || faceDir === b.openFace);
         const f = this.fog(t1, b.dark), fi = 1 - f;
+        if (b.L && f < 0.9) this.game.markSeen(this.floorId, b.L);
         const shade = (xAxis ? this.L.wallSideShade : 1) * fi;
         const yTop1 = HZ - zTop * F / t1, yBot1 = HZ + HW * F / t1;
         if (wire) {
@@ -787,6 +865,7 @@
         const hScreen = spr.worldH * 2 * HW * F / depth;
         const bottom = HZ + HW * F / depth, topY = bottom - hScreen;
         const f = this.fog(depth, o.dark), fi = 1 - f;
+        if (o.L && f < 0.9) this.game.markSeen(this.floorId, o.L);
         const ya = Math.max(0, Math.ceil(topY)), yb = Math.min(H - 1, Math.floor(bottom));
         for (let y = ya; y <= yb; y++) {
           const ty = Math.min(spr.h - 1, (((y - topY) / hScreen) * spr.h) | 0);

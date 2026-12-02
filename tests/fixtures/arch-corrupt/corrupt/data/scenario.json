@@ -132,6 +132,7 @@
         },
         "closed_ward_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             2,
@@ -141,6 +142,7 @@
         },
         "closed_ward_5": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -157,6 +159,7 @@
         },
         "closed_isolation_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -173,6 +176,7 @@
         },
         "closed_toilet_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             3,
@@ -182,6 +186,7 @@
         },
         "closed_treatment_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             6,
@@ -475,6 +480,7 @@
             16,
             4
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -497,6 +503,7 @@
             12,
             6
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -519,6 +526,7 @@
             12,
             0
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -541,6 +549,7 @@
             11,
             3
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -563,6 +572,7 @@
             14,
             3
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -589,6 +599,7 @@
       "doors": {
         "closed_ward_2": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             5,
@@ -598,6 +609,7 @@
         },
         "closed_ward_3": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -614,6 +626,7 @@
         },
         "closed_ward_4": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             13,
@@ -623,6 +636,7 @@
         },
         "closed_ward_5": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             6,
@@ -632,6 +646,7 @@
         },
         "closed_toilet_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             7,
@@ -963,6 +978,7 @@
             8,
             2
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -985,6 +1001,7 @@
             7,
             5
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -1007,6 +1024,7 @@
             7,
             2
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -1033,6 +1051,7 @@
       "doors": {
         "closed_ward_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             1,
@@ -1042,6 +1061,7 @@
         },
         "closed_ward_3": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             9,
@@ -1051,6 +1071,7 @@
         },
         "closed_ward_5": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -1067,6 +1088,7 @@
         },
         "closed_isolation_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -1083,6 +1105,7 @@
         },
         "closed_treatment_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             3,
@@ -1440,6 +1463,7 @@
             7,
             3
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -1462,6 +1486,7 @@
             14,
             7
           ],
+          "kind": "warp",
           "do": [
             {
               "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
@@ -1488,6 +1513,7 @@
       "doors": {
         "closed_office_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             5,
@@ -1497,6 +1523,7 @@
         },
         "closed_exam_2": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -1513,6 +1540,7 @@
         },
         "closed_support_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             [
@@ -1529,6 +1557,7 @@
         },
         "closed_pharmacy_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             9,
@@ -1538,6 +1567,7 @@
         },
         "closed_shop_1": {
           "type": "blocked",
+          "look": "locked",
           "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
           "edge": [
             15,

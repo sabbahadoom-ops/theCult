@@ -27,6 +27,8 @@
       resolved: {},    // 규칙을 풀어 종류째 해결한 몬스터 id → 방법 ('공양', '증서' …). 다시 나타나지 않는다
       said: {},        // 동료가 이미 한 말의 키 (한 번씩만)
       visited: {},   // 층 → { 'x,y': 1 }
+      seen: {},      // '층:글자' → 1  화면에 보인 적 있는 오브젝트 (지도에 NPC·아이템 자리를 띄운다)
+      examined: {},  // '층:글자' → 1  조사한 오브젝트 (지도에서 흐리게)
       steps: 0, battles: 0, encCooldown: 0,
       rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,
       ended: null,

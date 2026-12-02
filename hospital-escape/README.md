@@ -572,12 +572,14 @@ hospital-escape/
 
 ### 발동 방식 (`trigger`)
 - `step`: 플레이어가 그 칸으로 걸어 들어갈 때. 순간이동이나 엘리베이터로 도착할 때는 발동하지 않는다
+  - `kind: "warp"`인 step 이벤트(워프 패드)는 한 번 밟으면 지도에 표시된다 (어디로 가는지는 감춘다). 침식 오버레이(`docs/corruption_overlay_v1.md`)의 워프가 이렇게 나간다
 - `examine`: 바로 앞 칸에 대고 조사할 때. 보통 `object`가 있는 칸
 
 ### 오브젝트 (`object`)
 `{ "render": "stack" | "billboard" | "floor", "model": "이름", "blocking": true }`
 - `stack`: 앞뒤로 쌓은 스프라이트 (남북·동서 두 벌)
 - `billboard`: 빌보드 (간호사, 표본 병). 평소에는 칸 가운데에 선다. `approach: true`인 NPC(간호사)는 조사해서 대화가 도는 동안 칸의 앞쪽 경계를 살짝 넘어 다가와 크게 보이고, 대화가 끝나면 제자리로 물러난다
+- 지도 표시 (`object.mapIcon`, 선택): `"npc"` | `"item"` | `"object"`. 없으면 `approach: true`는 사람(npc), `do` 안에 `give`가 있으면 물건(item), 나머지는 object. 사람·물건은 화면에 한 번 보이면 지도에 뜨고, 조사하면 흐려진다
 - `floor`: 바닥 그림 (배수구)
 - 처음 버전은 모델 없이 색 상자로 대신 그려도 된다
 - `setObjectState: "open"`이면 열린 모델로, `"hidden"`이면 사라지고 통행 가능
@@ -626,7 +628,7 @@ hospital-escape/
 | `locked` | `requires` 조건이 맞으면 열림. 한 번 열면 계속 열린 상태 (`openText` 한 번 출력) |
 | `powered` | `requires` 조건이 맞는 동안 열림 |
 | `shutter` | `requires` 조건이 맞으면 올라감 |
-| `blocked` | 열리지 않음. `text` 출력 |
+| `blocked` | 열리지 않음. `text` 출력. `look: "locked"`이면 빨간 표시등이 켜진 보안문 모양(닫힌 방 — 건축 데이터의 `access: "closed"`가 이렇게 나간다), `look: "door"`면 보통 문 모양, 없으면 방화 셔터 (계단 쪽이면 용접된 문) |
 | `oneway` | `pass` 방향으로 움직일 때만 통과. 반대쪽에서는 `blockedText` |
 
 ### 구역 (`zones`)

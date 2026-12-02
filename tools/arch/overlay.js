@@ -174,7 +174,8 @@ function loadOverlay(model, data) {
       const fa = takeCell(`${where} a`, o.a, o.id), fb = takeCell(`${where} b`, o.b, o.id);
       if (!fa || !fb) return;
       const text = o.text || DEFAULT_TEXT.warp;
-      const ev = (from, to) => ({ trigger: 'step', at: [from.x, from.y], do: [{ text }, { teleport: { floor: to.floor, at: [to.x, to.y], dir: to.dir } }] });
+      // kind: 'warp' — 엔진 지도가 한 번 밟은 패드 자리를 표시한다 (어디로 가는지는 표시하지 않는다)
+      const ev = (from, to) => ({ trigger: 'step', at: [from.x, from.y], kind: 'warp', do: [{ text }, { teleport: { floor: to.floor, at: [to.x, to.y], dir: to.dir } }] });
       floorOut(fa.id).events[`${o.id}_a`] = ev(o.a, o.b);
       if (!o.oneWay) floorOut(fb.id).events[`${o.id}_b`] = ev(o.b, o.a);
       ov.ops.push({ ...o });

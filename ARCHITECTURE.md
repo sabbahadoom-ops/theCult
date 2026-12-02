@@ -125,7 +125,8 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
 | 물건 그림 | 고전 DRPG식: 서 있는 물건은 내가 선 칸의 중심을 향한 그림 판(빌보드 — 화면이 아니라 자리를 보므로 제자리에서 돌 때는 판이 그대로 있고 원근대로 기울어 보인다. 세로줄마다 광선과 판의 교점으로 그린다. 판은 상자의 내 쪽 앞면 자리로 당겨 세운다. 서 있는 쪽에 따라 옆면·끝면), 벽걸이는 칸을 비우고 뒤쪽 벽 면에 붙인 그림(`render: "wall"`). 그림이 없는 것만 색 상자 | `Renderer.drawFaceSprite`, `drawWalls`(decals), `Game.wallObjectAhead` |
 | 전투 연출 | 스프라이트 시트(`data/fx.json`, PVFX Foundry CC0 + PixelFX MIT)를 프레임 시간대로, 시트마다 정한 배율(`scale`)로 재생한다. 맞힐 때: 무기별 자국(베기·타격·사격) + 급소·약점 번쩍임·내성 방패 + 적 흔들림 + 피해 숫자. 맞을 때: 화면 가운데 할퀸 자국·붉은 테두리·흔들림 (방어·주술 강공격은 다르게). 쓰러뜨림 터짐, 물러남 정화, 의례·봉인 문양, 회복 빛. 적에게 붙는 연출은 그 적 그림의 자리(`slot.geo`)를 따라간다. 시트가 없으면 점으로 그린 연출로 대신한다. 빗나감·회피·흡수 글자 | `Renderer.playFx`·`drawSpriteFx`·`drawBattleFx`, `UI.battleFx`·`pop`, `Battle.fx` |
-| 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다 | `src/automap.js` |
+| 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다. 한 번 밟은 워프 패드(`kind: "warp"` 이벤트) 자리에 보라 동심원 (어디로 가는지는 감춘다). 사람(대화하는 NPC)·물건(조사하면 아이템을 주는 것)은 화면에 보인 적이 있으면(`state.seen`, 렌더러가 안개에 묻히지 않게 그린 오브젝트) 멀리서도 띄우고, 조사한 것(`state.examined`)은 흐리게. 종류는 `HE.mapIconOf` (`object.mapIcon`으로 지정 가능) | `src/automap.js`, `Game.markSeen` |
+| 두꺼운 벽 (그림만) | 벽(`#`, 막힌 칸에 닿은 경계)의 면을 칸 안쪽으로 `CONFIG.WALL_HALF`(0.08칸)만큼 당겨 그리고, 벽이 닿는 꼭짓점마다 기둥을 세워 모서리·벽 끝·문틀을 채운다. 문·유리는 경계선 위 그대로라 벽 속에 들어간 문틀이 된다. 이동·충돌·지도는 경계선 그대로 (플레이 테스트: 미궁에서 벽이 종이판처럼 보임) | `Renderer.prepareThickWalls`·`thickHit` (`castAll`) |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |
 

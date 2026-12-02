@@ -160,7 +160,7 @@ function exportEngine(model, base = null, overlay = null) {
       ops.forEach(op => taken.add(op));
       if (!edges.length) continue;
       if (doors[id] && 'edge' in (bf.doors || {})[id]) { err(`${where}.doors.${id}: edge는 건물에서 채운다`); continue; }
-      doors[id] = { ...(bf.doors && bf.doors[id] ? bf.doors[id] : { type: 'blocked', text: CLOSED_TEXT }), edge: edges.length === 1 ? edges[0] : edges };
+      doors[id] = { ...(bf.doors && bf.doors[id] ? bf.doors[id] : { type: 'blocked', look: 'locked', text: CLOSED_TEXT }), edge: edges.length === 1 ? edges[0] : edges };
     }
     if (overlay) mergeOverlay(fl, overlay, bf, doors, events, err);
     const rooms = [];
