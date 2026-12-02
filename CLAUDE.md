@@ -30,10 +30,14 @@
 - 받은 팩·압축은 스크래치 폴더에 풀고, 가공 스크립트(`hospital-escape/tools/prep_*.py`)는 `python3 -I`로 경로를 넘겨 돌린다. 팩 원본은 저장소에 넣지 않는다.
 - 외부 저장소 코드를 실행하는 일(예: PixelFX 도구)은 사용자에게 먼저 묻는다. (`prep_pixelfx.py`를 다시 돌릴 때도)
 - 렌더러: 320×220 레이캐스터. 빌보드는 화면이 아니라 내가 선 칸 중심을 향한 판이고, 물건은 앞면 자리로 당겨 세운다 (`Renderer.drawBillboard`, `drawFaceSprite`).
+- 벽은 그림에서만 두껍다: 벽 면을 `CONFIG.WALL_HALF`(0.08칸)만큼 칸 안쪽에 그리고 꼭짓점에 기둥을 세운다 (`Renderer.thickHit`). 이동·충돌·지도는 경계선 그대로.
 
 ## 남은 일 (최근 대화에서)
 - PixelFX: 실제 전투 화면 비교 끝에 할퀴기(claw-swipe)·의례(hex-sigil)만 바꿨다. 급소(crit-hit)는 비슷해서 보류, 타격(blunt-hit)은 회색 몬스터 위에서 흐려 안 씀. 쓰러짐(dissolve-burn·soul-rise)은 몬스터 그림 모양을 넘겨야 해서 게임 안에서 직접 그리는 연동이 필요 (안 함)
 - 배경 반복음: 공포 팩의 형광등 웅웅·심장 박동·낮은 드론을 밝은 층/어두운 구역/낮은 HP에
 - 엘리베이터 효과음, 효과음 크기 균형은 사용자가 들어 보고 조정
 - 플레이 기록 "파일로 받기"는 아티팩트 화면에서 안 된다 (아티팩트 downloads 기능으로 바꿀지)
-- 새 시나리오(공간 바꾸기)는 다른 브랜치에서 진행 중
+- 건축물 생성기·침식(Phase D)을 합쳤다 (charming-wright 계열 → 이 브랜치). 생성기 `tools/archgen/generate.js`(archgen-2.2: 계단실 뒤 막힘, 닫힌 방), 침식 `tools/archgen/corrupt.js`(`--profile strong`, 형식 `docs/corruption_overlay_v1.md`), 검사·지표 `tools/arch/world.js`, 정상/침식 비교 픽스처 `tests/fixtures/arch-corrupt/`. 시험 플레이 파일은 픽스처를 저장소 최상위 폴더로 복사해 `node tools/build.js <폴더 이름>`
+- 침식 플레이 테스트 피드백 반영 중: 강도·미궁 크기·워프 수·닫힌 방 비율은 사용자가 플레이해 보고 조정 (지금 값은 `corrupt.js`의 `PROFILES`, `types.js`)
+- 두꺼운 벽·지도 표시(밟은 워프, 보인 사람·물건)를 넣은 뒤 아티팩트(위 주소)는 아직 다시 올리지 않았다 — 게시하려면 빌드 파일 전체를 읽어야 해서 큰 세션에서는 못 했다
+- SMT if 탐색 구조 연구: `research/smtif_nav/` (원작 ROM·셀·전이 데이터는 저장소에 넣지 않는다)
