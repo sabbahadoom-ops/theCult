@@ -167,7 +167,7 @@ async function main() {
     ['examineAt', 11, 7], ['examineAt', 9, 11], ['examineAt', 5, 7], ['examineAt', 0, 2], ['examineAt', 9, 0], ['goto', 0, 5, '3층으로'],
     ['examineAt', 0, 8, '같이 나가자'], ['examineAt', 3, 8], ['examineAt', 5, 5, '기록한다'], ['examineAt', 6, 8],
     ['examineAt', 0, 2], ['examineAt', 6, 11], ['examineAt', 5, 0], ['goto', 11, 5, '2층으로'],
-    ['examineAt', 9, 0], ['examineAt', 2, 0], ['examineAt', 0, 3, '올린다'], ['examineAt', 5, 8], ['examineAt', 6, 6], ['examineAt', 6, 11], ['examineAt', 0, 3],
+    ['examineAt', 9, 0], ['examineAt', 2, 0], ['examineAt', 0, 3, '올린다'], ['examineAt', 11, 9, '향을 올린다'], ['examineAt', 5, 8], ['examineAt', 6, 6], ['examineAt', 6, 11], ['examineAt', 0, 3],
     ['goto', 5, 4, '4F'], ['examineAt', 2, 0, '0413'], ['goto', 5, 3], ['goto', 5, 4, '1F'],
     ['examineAt', 0, 2], ['examineAt', 11, 4], ['examineAt', 11, 8, '누른다', '내린다'], ['examineAt', 7, 3, '기록한다'],
     ['goto', 5, 10], ['goto', 5, 11],

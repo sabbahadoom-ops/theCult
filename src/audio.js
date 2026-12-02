@@ -1,4 +1,5 @@
-// WebAudio로 합성하는 임시 소리: 저주파 드론 + 효과음. 첫 사용자 입력 뒤에만 켠다.
+// 소리: 합성한 저주파 드론 + 효과음. 첫 사용자 입력 뒤에만 켠다.
+// 효과음은 data/sfx.json의 샘플(itch.io CC0 팩)을 쓰고, 없거나 못 읽으면 여기서 합성한다.
 (function (root) {
   'use strict';
   const HE = root.HE;
@@ -13,6 +14,52 @@
       this.mood = null;
       this.floor = null;
       this.dark = false;
+      this.samples = {};   // 이름 → { gain, vary, raw: [ArrayBuffer], buffers: [AudioBuffer] }
+    }
+
+    // 효과음 샘플을 받아 둔다 (부팅 때, 기다리지 않는다). 디코드는 소리를 켤 때(init) — AudioContext가 그때 생긴다.
+    // 단일 파일 빌드는 HE_BUNDLE.sounds에 data URI로 들어 있다.
+    load(world, base) {
+      const bundled = (root.HE_BUNDLE && root.HE_BUNDLE.sounds) || {};
+      const jobs = [];
+      for (const [name, d] of Object.entries((world && world.sfx) || {})) {
+        if (!d || !Array.isArray(d.files)) continue;
+        const e = this.samples[name] = { gain: d.gain != null ? d.gain : 0.5, vary: d.vary || 0, raw: [], buffers: [] };
+        for (const path of d.files) {
+          const got = bundled[path] ? Promise.resolve(fromDataUri(bundled[path]))
+            : root.fetch(`${base}/${path}`).then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); });
+          jobs.push(got.then(ab => { e.raw.push(ab); if (this.ctx) this.decodeAll(); })
+            .catch(err => console.warn(`효과음 ${path}을 읽지 못해 합성음을 쓴다: ${err.message}`)));
+        }
+      }
+      return Promise.all(jobs);
+    }
+
+    decodeAll() {
+      for (const e of Object.values(this.samples)) {
+        while (e.raw.length) {
+          const ab = e.raw.pop();
+          // 옛 Safari는 콜백 방식만 된다. 실패하면 그 이름은 합성음으로 남는다
+          try {
+            const p = this.ctx.decodeAudioData(ab, buf => e.buffers.push(buf), () => {});
+            if (p && p.catch) p.catch(() => {});
+          } catch (err) { /* 무시 */ }
+        }
+      }
+    }
+
+    // 샘플이 있으면 재생하고 true. vary: 칠 때마다 높낮이를 조금씩 흔든다 (발소리·타격이 똑같이 들리지 않게)
+    playSample(name) {
+      const e = this.samples[name];
+      if (!e || !e.buffers.length) return false;
+      const c = this.ctx, src = c.createBufferSource();
+      src.buffer = e.buffers[(Math.random() * e.buffers.length) | 0];
+      if (e.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * e.vary;
+      const g = c.createGain();
+      g.gain.value = e.gain;
+      src.connect(g); g.connect(this.master);
+      src.start(c.currentTime + 0.005);
+      return true;
     }
 
     init() {
@@ -45,6 +92,7 @@
       [this.osc1, this.osc2, this.osc3, n].forEach(o => o.start());
       this.drone.gain.setTargetAtTime(0.16, c.currentTime, 1.5);
       this.applyDrone();
+      this.decodeAll();
     }
 
     setEnabled(v) {
@@ -96,8 +144,16 @@
       o.start(t); o.stop(t + dur + 0.1);
     }
 
+    // name: 'hit:slash'처럼 세부 이름이면 그 샘플 → 앞부분('hit') 샘플 → 앞부분 합성음 순서로 찾는다
     play(name) {
       if (!this.ctx || !this.enabled) return;
+      if (this.playSample(name)) return;
+      const head = name.split(':')[0];
+      if (head !== name && this.playSample(head)) return;
+      this.synth(head);
+    }
+
+    synth(name) {
       const t = this.ctx.currentTime + 0.01;
       switch (name) {
         case 'step': this.noise(t, 0.07, 'bandpass', 260 + Math.random() * 160, 0.35, 1.2); break;
@@ -111,19 +167,33 @@
         case 'item': this.tone(t, 660, 0.12, 'triangle', 0.12); this.tone(t + 0.09, 990, 0.18, 'triangle', 0.1); break;
         case 'save': [523, 659, 784].forEach((f, i) => this.tone(t + i * 0.12, f, 0.9, 'sine', 0.08)); break;
         case 'switch': this.tone(t, 90, 0.3, 'sine', 0.3); this.noise(t, 0.12, 'lowpass', 500, 0.3); this.tone(t + 0.2, 120, 1.2, 'sawtooth', 0.03, 240); break;
-        case 'examine': this.noise(t, 0.03, 'highpass', 3000, 0.06); break;
+        case 'alert': this.tone(t, 196, 0.7, 'sawtooth', 0.045, 150); this.tone(t, 208, 0.7, 'sawtooth', 0.04, 156); this.noise(t, 0.4, 'bandpass', 500, 0.12, 4); break;   // 떠도는 것이 알아챘다
+        case 'examine': case 'cursor': this.noise(t, 0.03, 'highpass', 3000, 0.06); break;
+        case 'clue': this.tone(t, 330, 0.5, 'sine', 0.08, 300); this.tone(t + 0.12, 494, 0.7, 'sine', 0.06); break;   // 새 단서
+        case 'power': this.tone(t, 90, 0.3, 'sine', 0.3); this.noise(t, 0.12, 'lowpass', 500, 0.3); this.tone(t + 0.2, 120, 1.2, 'sawtooth', 0.03, 240); break;   // 발전기
         case 'battle':
           [110, 116.5, 155.6, 233].forEach(f => this.tone(t, f, 0.9, 'sawtooth', 0.07));
           this.noise(t, 0.5, 'lowpass', 900, 0.3);
           break;
-        case 'hit': this.noise(t, 0.09, 'highpass', 1400, 0.3); this.tone(t, 200, 0.08, 'square', 0.06, 90); break;
+        case 'hit': case 'absorb': this.noise(t, 0.09, 'highpass', 1400, 0.3); this.tone(t, 200, 0.08, 'square', 0.06, 90); break;
+        case 'resist': this.tone(t, 1200, 0.25, 'triangle', 0.05, 900); break;
+        case 'crit': this.noise(t, 0.14, 'highpass', 1100, 0.45); this.tone(t, 320, 0.12, 'square', 0.09, 70); this.tone(t + 0.05, 900, 0.1, 'triangle', 0.06, 300); break;   // 급소·약점
         case 'hurt': this.tone(t, 60, 0.25, 'sine', 0.45); this.noise(t, 0.15, 'lowpass', 600, 0.35); break;
         case 'heal': this.tone(t, 440, 0.4, 'sine', 0.1, 880); break;
+        case 'spell': this.tone(t, 147, 1.1, 'sawtooth', 0.05, 98); this.tone(t, 220, 1.1, 'triangle', 0.07, 233); this.noise(t + 0.1, 0.8, 'bandpass', 900, 0.08, 6); break;   // 의례·봉인
+        case 'purify': [784, 988, 1175].forEach((f, i) => this.tone(t + i * 0.07, f, 0.8, 'sine', 0.05)); break;   // 물러남 (향·암호·증서·숨기기)
         case 'win': [392, 523, 659].forEach((f, i) => this.tone(t + i * 0.1, f, 0.5, 'triangle', 0.08)); break;
         case 'death': this.tone(t, 110, 2.2, 'sawtooth', 0.12, 30); break;
         default: break;
       }
     }
+  }
+
+  function fromDataUri(uri) {
+    const bin = root.atob(uri.slice(uri.indexOf(',') + 1));
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8.buffer;
   }
 
   HE.Audio = Audio;

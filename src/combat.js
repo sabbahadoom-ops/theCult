@@ -70,8 +70,9 @@
   };
 
   class Battle {
-    constructor(game, enemyIds, boss) {
+    constructor(game, enemyIds, boss, opts = {}) {
       this.game = game;
+      this.surprise = opts.surprise || null;   // 떠도는 것과 부딪힌 방향: 'player' 선제 | 'enemy' 기습
       this.rules = game.rules;
       this.state = game.state;
       this.rng = game.rng;
@@ -81,12 +82,25 @@
       enemyIds.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
       const seen = {};
       this.introLines = [];
+      this.bonusExp = 0;   // 규칙을 풀어 종류째 해결했을 때 (승리 경험치에 더한다)
+      // 플레이어 레벨에 비례해 강해진다 (HE.PLAYER.enemyScale). 정의를 얕게 복사해 hp·atk만 바꾼다
+      const lvK = Math.max(0, (game.state.lv || 1) - 1), es = HE.PLAYER.enemyScale || { hp: 0, atk: 0 };
+      this.hpScale = 1 + es.hp * lvK;
+      const kills = game.rules.totalKills();
       this.enemies = enemyIds.map(id => {
-        const def = mons[id];
-        if (!def) throw new Error(`몬스터 ${id} 정의가 없다`);
+        const base = mons[id];
+        if (!base) throw new Error(`몬스터 ${id} 정의가 없다`);
+        let hp = Math.round(base.hp * this.hpScale), bloodHp = 0;
+        // 피의 원 (보스): 그동안 쓰러뜨린 수만큼 원이 피를 머금어 더 단단해진다
+        if (base.blood && kills > 0) {
+          bloodHp = Math.min(base.blood.cap || 999, kills * (base.blood.hpPer || 0));
+          hp += bloodHp;
+          if (base.blood.text) this.introLines.push(base.blood.text.replace('{n}', kills));
+        }
+        const def = Object.assign({}, base, { hp, atk: Math.round(base.atk * (1 + es.atk * lvK)) });
         seen[id] = (seen[id] || 0) + 1;
         const suffix = counts[id] > 1 ? ' ' + 'ABCDEFG'[seen[id] - 1] : '';
-        return { id, def, name: def.name + suffix, hp: def.hp, maxHp: def.hp, acts: 0, charging: false };
+        return { id, def, name: def.name + suffix, hp: def.hp, maxHp: def.hp, acts: 0, charging: false, bloodHp };
       });
       // 고유 규칙이 있는 몬스터 (scenario.json monsters.<id>.behavior)
       for (const e of this.enemies) {
@@ -132,6 +146,7 @@
       const st = this.state, fx = HE.statFx(st);
       const idx = this.enemies.indexOf(e);
       if (mode === 'melee' && e.def.evadeMelee && this.rng() < e.def.evadeMelee) {
+        this.fx('miss', idx);
         await this.log((e.def.evadeText || '{name}가 공격을 피했다.').replace('{name}', e.name));
         return;
       }
@@ -141,13 +156,13 @@
       const tm = HE.typeMult(e.def, w.type);
       const hit = e.beh && e.beh.onHit ? e.beh.onHit(this, e, dmg * tm.mult) : { dmg: dmg * tm.mult };
       if (hit.absorbed) {
-        this.fx('hit', idx);
+        this.fx('absorb', idx);
         await this.log(hit.text, 'warn');
         return;
       }
       dmg = Math.max(1, Math.round(hit.dmg));
       e.hp = Math.max(0, e.hp - dmg);
-      this.fx('hit', idx);
+      this.fx('hit', idx, { dmg, type: w.type, tag: tm.tag, crit, mode });
       const tag = tm.tag === 'weak' ? ' 약점을 찔렀다!' : tm.tag === 'resist' ? ' 거의 먹히지 않는다…' : '';
       await this.log(`${crit ? '급소를 노렸다! ' : ''}${hit.text ? hit.text + ' ' : ''}${e.name}에게 ${dmg}의 피해.${tag}`, tm.tag === 'weak' ? 'good' : null);
       if (tm.tag === 'armor' && !this.armorNoted && e.hp > 0) {
@@ -156,6 +171,7 @@
       }
       if (e.hp <= 0) {
         this.fx('kill', idx);
+        this.rules.addKill(e.id);   // 살생: 쓰러뜨린 것만 센다 (향·암호·증서·봉인은 아니다)
         await this.log(`${HE.josa(e.name, '을/를')} 쓰러뜨렸다.`);
       }
     }
@@ -165,18 +181,23 @@
 
     log(text, kind) { return this.game.ui.battleLog(text, kind); }
     // 단서(또는 관찰)로 규칙을 아는 몬스터는 지금 상태의 공략을 팝업으로 띄운다. 같은 문구는 한 번만.
+    // 정답을 직접 알려 주므로 기본은 끔 — 설정 › 공략 힌트(game.hints)를 켰을 때만
     tip(e) {
+      if (!this.game.hints) return;
       const text = e.beh && e.beh.tip ? e.beh.tip(this, e) : null;
       if (!text || text === this.lastTip) return;
       this.lastTip = text;
       this.game.ui.cluePop && this.game.ui.cluePop(text);
     }
-    fx(kind, target) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target); }
+    // 화면 연출: hit(공격이 맞음 {dmg, type, tag, crit}) · miss · absorb · kill({pacified: 물러남, quiet: 연출 없음})
+    //   · spell({fx: 'ritual' | 'seal'}) · hurt(내가 맞음 {dmg, special, defend, self: 스스로 치른 대가}) · dodge · heal
+    fx(kind, target, info) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target, info); }
 
     // opts.special: 악마의 주술 공격 (예고 뒤 강공격, 선공) — 마력이 줄인다
     async hurtPlayer(e, base, text, opts = {}) {
       const fx = HE.statFx(this.state);
       if (fx.evade > 0 && this.rng() < fx.evade) {
+        this.fx('dodge');
         await this.log(`${text || `${e.name}의 공격!`} 몸을 비틀어 피했다.`, 'good');
         return;
       }
@@ -184,7 +205,7 @@
       dmg = Math.max(1, Math.round(dmg));
       if (this.defending) dmg = Math.ceil(dmg / 2);
       this.state.hp = Math.max(0, this.state.hp - dmg);
-      this.fx('hurt');
+      this.fx('hurt', null, { dmg, special: !!opts.special, defend: this.defending });
       await this.log(`${text || `${e.name}의 공격!`} ${dmg}의 피해${this.defending ? ' (방어)' : ''}.`, 'bad');
     }
 
@@ -195,6 +216,9 @@
       const names = this.enemies.map(e => e.name).join(', ');
       await this.log(this.boss ? `${HE.josa(names, '이/가')} 앞을 가로막는다!` : `${HE.josa(names, '이/가')} 나타났다!`);
       for (const t of this.introLines) await this.log(t, 'warn');
+      // 동료의 한마디 (처음 만나는 종류일 때)
+      const cl = this.game.companionBattleLine ? this.game.companionBattleLine(this.enemies.map(e => e.id)) : null;
+      if (cl) await this.log(cl, 'voice');
       // 지혜: 처음 보는 악마의 규칙을 움직임만 보고 눈치챈다
       const fx = HE.statFx(this.state);
       if (fx.insight > 0) {
@@ -207,8 +231,21 @@
       }
       const tipped = new Set();
       for (const e of this.enemies) if (!tipped.has(e.id)) { tipped.add(e.id); this.tip(e); }
-      // 먼저 덮치는 몬스터 (온모라키)
-      for (const e of this.alive()) {
+      // 등 뒤를 잡혔다: 상대가 한 번씩 먼저 움직인다 (먼저 덮치는 몬스터의 선공 대신)
+      if (this.surprise === 'enemy') {
+        await this.log('등 뒤에서 덮쳐 왔다!', 'bad');
+        for (const e of this.alive()) {
+          await this.enemyAct(e);
+          if (this.state.hp <= 0 && !(await this.tryRevive())) {
+            await this.log('당신은 쓰러졌다…', 'bad');
+            return this.finish('lose');
+          }
+        }
+      } else if (this.surprise === 'player') {
+        await this.log('상대는 아직 이쪽을 눈치채지 못했다. 먼저 움직인다.', 'good');
+      }
+      // 먼저 덮치는 몬스터 (온모라키). 뒤를 잡았거나 잡혔으면 없다
+      for (const e of this.surprise ? [] : this.alive()) {
         if (!e.beh || !e.beh.ambush) continue;
         await e.beh.ambush(this, e);
         if (this.state.hp <= 0 && !(await this.tryRevive())) {
@@ -227,6 +264,7 @@
           await this.victory();
           return this.finish('win');
         }
+        if (this.turn === 1 && this.surprise === 'player') continue;   // 선제: 첫 차례는 상대가 움직이지 않는다
         for (const e of this.alive()) {
           await this.enemyAct(e);
           if (this.state.hp <= 0 && !(await this.tryRevive())) {
@@ -251,7 +289,7 @@
       if (cmd.type === 'attack' || cmd.type === 'shoot') {
         const e = this.enemies[cmd.target] && this.enemies[cmd.target].hp > 0 ? this.enemies[cmd.target] : this.alive()[0];
         if (!e) return null;
-        if (blind && this.rng() < blind.miss) { await this.log(blind.text); return null; }
+        if (blind && this.rng() < blind.miss) { this.fx('miss', this.enemies.indexOf(e)); await this.log(blind.text); return null; }
         if (cmd.type === 'shoot') {
           const gun = HE.weapon(this.rules, 'gun');
           if (!gun || !this.rules.hasItem(gun.ammo)) { await this.log('쏠 것이 없다.'); return null; }
@@ -329,7 +367,7 @@
     }
 
     async victory() {
-      const exp = Math.round(this.enemies.reduce((s, e) => s + (e.def.exp || 0) * (e.expMult != null ? e.expMult : 1), 0));
+      const exp = Math.round(this.enemies.reduce((s, e) => s + (e.def.exp || 0) * (e.expMult != null ? e.expMult : 1), 0)) + this.bonusExp;
       await this.log(exp > 0 ? `전투에서 살아남았다. 경험치 ${exp}.` : '전투에서 살아남았다.');
       for (const m of HE.gainExp(this.state, exp)) await this.log(m, 'good');
     }
@@ -362,7 +400,7 @@
       e.bs = { phase: 'solve', t: 0, boost: 0, observed: false, seen: {} };
       for (const m of p.mods || []) {
         if (!b.rules.cond(m.if)) continue;
-        if (m.hp) { e.hp = e.maxHp = m.hp; }
+        if (m.hp) { e.hp = e.maxHp = Math.round(m.hp * (b.hpScale || 1)) + (e.bloodHp || 0); }   // 레벨 비례·피의 원은 그대로 얹는다
         if (m.text) b.introLines.push(m.text);
       }
     },
@@ -391,7 +429,7 @@
       e.bs.seen[e.bs.phase] = ph.observe;
       b.tip(e);
       const lines = Object.keys(e.bs.seen).map(k => `${this.p(e)[k].label}: ${e.bs.seen[k]}`);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: lines.join('\n') });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: lines.join('\n') });
       return `${ph.observe} (${this.left(e)}턴 뒤 바뀔 것 같다)`;
     },
     onHit(b, e, dmg) {
@@ -408,7 +446,8 @@
       async ritual(b, e) {
         const self = HE.Behaviors.solveCoagula, r = self.p(e).ritual;
         b.state.hp = Math.max(1, b.state.hp - Math.max(r.hpCost ? 1 : 0, (r.hpCost || 0) - HE.statFx(b.state).ritualDiscount));
-        b.fx('hurt');
+        b.fx('hurt', null, { self: true });
+        b.fx('spell', b.enemies.indexOf(e), { fx: 'ritual' });
         await b.log(r.text);
         if (e.bs.phase === 'coagula') {
           e.bs.phase = 'imbalance'; e.bs.t = 0; e.charging = false;
@@ -421,11 +460,12 @@
       },
       async seal(b, e) {
         const s = HE.Behaviors.solveCoagula.p(e).seal;
+        b.fx('spell', b.enemies.indexOf(e), { fx: 'seal' });
         await b.log(s.text, 'good');
         if (s.flag) b.rules.setFlag(s.flag);
         b.resolution = 'seal';
         e.hp = 0;
-        b.fx('kill', b.enemies.indexOf(e));
+        b.fx('kill', b.enemies.indexOf(e), { quiet: true });
         return null;
       },
     },
@@ -475,15 +515,17 @@
       return b.alive().some(x => x.beh === this && this.known(b, x));
     },
     commands(b, e) {
-      const p = this.p(e);
-      if (!p.bow || e.bs.dry || !this.bowUnlocked(b)) return [];
-      return [{ type: 'bow', label: p.bow.label || '인사' }];
+      const p = this.p(e), out = [];
+      if (p.bow && !e.bs.dry && this.bowUnlocked(b)) out.push({ type: 'bow', label: p.bow.label || '인사' });
+      // 접시가 마른 갓파에게서 증서를 받는다 (단서가 있어야) → 종류째 해결
+      if (p.pledge && e.bs.dry && b.rules.cond(p.pledge.requires)) out.push({ type: 'pledge', label: p.pledge.label });
+      return out;
     },
     observe(b, e) {
       for (const x of b.alive()) if (x.beh === this) { x.bs.observed = true; b.rules.learnMonster(x.id); }
       b.tip(e);
       const p = this.p(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.full.observe}\n${p.dry.observe}` });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: `${p.full.observe}\n${p.dry.observe}` });
       return p[e.bs.dry ? 'dry' : 'full'].observe;
     },
     onHit(b, e, dmg) {
@@ -504,6 +546,12 @@
         b.tip(targets[0]);
         return null;
       },
+      async pledge(b, e) {
+        const self = HE.Behaviors.plate, pl = self.p(e).pledge;
+        await b.log(pl.text);
+        await resolveKind(b, e, self, pl);
+        return null;
+      },
     },
     async act(b, e) {
       const p = this.p(e), s = e.bs;
@@ -521,12 +569,22 @@
   // 공통: 알아낸 규칙(단서·관찰·이전 전투) / 상태 표시 / 공략 팝업 / 관찰 기록
   function knownBy(b, e) { const k = e.def.behavior.knowStates; return e.bs.observed || b.rules.knowsMonster(e.id) || !!(k && b.rules.cond(k)); }
   function learnAll(b, self) { for (const x of b.alive()) if (x.beh === self) { x.bs.observed = true; b.rules.learnMonster(x.id); } }
+  // 규칙을 풀어 종류째 해결: 이 전투의 같은 종류는 물러나고, 그 종류는 다시 나타나지 않는다 (Game.resolveSpecies)
+  async function resolveKind(b, e, self, def) {
+    await sendAway(b, self, def);
+    if (b.rules.isResolved(e.id)) return;
+    b.bonusExp += e.def.resolveExp || 0;
+    (b.resolvedNow = b.resolvedNow || []).push(e.id);
+    if (b.game.resolveSpecies) b.game.resolveSpecies(e.id, def.how);
+    else b.rules.resolve(e.id, def.how);
+    if (def.resolvedText) await b.log(def.resolvedText, 'good');
+  }
   function sendAway(b, self, def) {   // 싸우지 않고 물러나게 한다 (향, 암호)
     return (async () => {
       const targets = b.alive().filter(x => x.beh === self);
       for (const x of targets) {
         x.hp = 0; x.pacified = true; x.expMult = def.expMult != null ? def.expMult : 0.5;
-        b.fx('kill', b.enemies.indexOf(x));
+        b.fx('kill', b.enemies.indexOf(x), { pacified: true });
         await b.log(def.passText.replace('{name}', x.name), 'good');
       }
     })();
@@ -537,6 +595,19 @@
   //   늘어난 동안 몸통은 무방비 — 그때 치면 피해가 커지고 목이 되돌아와 내리꽂기가 취소된다 (되돌아온 다음 차례는 휘청).
   HE.Behaviors.neck = {
     noFlee: e => e.bs.stretched,
+    // 목이 나가 있는 동안 몸통을 숨긴다 (단서가 있어야) → 머리가 돌아갈 곳을 잃는다, 종류째 해결
+    commands(b, e) {
+      const h = this.p(e).hide;
+      return h && e.bs.stretched && b.rules.cond(h.requires) ? [{ type: 'hide', label: h.label }] : [];
+    },
+    actions: {
+      async hide(b, e) {
+        const self = HE.Behaviors.neck, h = self.p(e).hide;
+        await b.log(h.text);
+        await resolveKind(b, e, self, h);
+        return null;
+      },
+    },
     init(b, e) { e.bs = { n: 0, stretched: false, snapped: false, observed: false }; },
     expect(b, e, d) { return e.bs.stretched ? d * (this.p(e).stretched.damageMult || 2) : d; },
     p(e) { return e.def.behavior; },
@@ -549,7 +620,7 @@
       learnAll(b, this);
       b.tip(e);
       const p = this.p(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: `${p.coiled.observe}\n${p.stretched.observe}` });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: `${p.coiled.observe}\n${p.stretched.observe}` });
       return this.st(e).observe;
     },
     onHit(b, e, dmg) {
@@ -599,7 +670,7 @@
     observe(b, e) {
       learnAll(b, this);
       b.tip(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
       return this.p(e).normal.observe;
     },
     actions: {
@@ -628,7 +699,7 @@
     observe(b, e) {
       learnAll(b, this);
       b.tip(e);
-      journal(b, { id: `observe_${e.id}`, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
+      journal(b, { id: `observe_${e.id}`, topic: e.id, title: `관찰 — ${e.def.name}`, text: this.p(e).normal.observe });
       return this.p(e).normal.observe;
     },
     async act(b, e) {
@@ -653,7 +724,8 @@
       async code(b, e) {
         const self = HE.Behaviors.guard, c = self.p(e).code;
         await b.log(c.text);
-        await sendAway(b, self, c);
+        if (c.resolve) await resolveKind(b, e, self, c);   // 암호가 통하면 경비원 전부가 같은 편으로 본다
+        else await sendAway(b, self, c);
         return null;
       },
     },
@@ -670,6 +742,9 @@
     const alive = battle.alive();
     const boss = alive.find(e => e.beh && e.bs && e.bs.phase);
     if (!opts.blind && has('seal')) return { type: 'seal' };
+    // noResolve: 종류째 해결은 쓰지 않고 싸워서 이기려는 플레이 (살생 루트 시뮬레이션용)
+    if (!opts.blind && !opts.noResolve && has('pledge')) return { type: 'pledge' };
+    if (!opts.blind && !opts.noResolve && has('hide')) return { type: 'hide' };
     if (!opts.blind && has('pacify')) return { type: 'pacify' };
     if (!opts.blind && has('code')) return { type: 'code' };
     // 접시 몹: 인사가 열려 있으면 인사, 아직 모르면 한 번 관찰 (blind면 그냥 공격)

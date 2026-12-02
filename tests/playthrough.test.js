@@ -6,9 +6,9 @@ const { loadWorld, MockUI, Bot } = require('./helpers');
 const world = loadWorld();
 const HE = globalThis.HE;
 
-async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' } = {}) {
+async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', encMode = 'random' } = {}) {
   const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('pt-' + seed) });
+  const game = new HE.Game(world, ui, { animate: false, encMode, saveStore: HE.makeSaveStore('pt-' + seed) });
   game.newGame(seed);
   const bot = new Bot(game, ui);
   const st = game.state;
@@ -46,6 +46,8 @@ async function playthrough(seed, { withSafe = true, nurse = '같이 나가자' }
   assert.ok(game.rules.hasItem('incense'));
   await bot.examineAt(0, 3, '올린다');               // 발전기
   assert.ok(game.rules.hasFlag('power_on'));
+  await bot.examineAt(11, 9, '향을 올린다');          // 회복실 공양 → 온모라키 해결, 수술실 문
+  assert.ok(game.rules.isResolved('onmoraki'));
   assert.equal(game.rules.isDark('2F', 0, 3), false);
   await bot.examineAt(5, 8);                        // 카드키 Lv2
   await bot.examineAt(6, 6);                        // 비밀번호
@@ -101,6 +103,24 @@ test('혼자 탈출 (금고 없이)', async () => {
   const tail = ui.lines.slice(-3).join('\n');
   assert.match(tail, /혼자서 정문을 밀고 나간다/);
   assert.doesNotMatch(tail, /실험 기록 원본/);
+});
+
+test('실루엣 인카운트: 여러 시드에서 끝까지 살아남고, 실제로 부딪힌다', async () => {
+  const failures = [];
+  let hits = 0;
+  for (let seed = 300; seed < 330; seed++) {
+    try {
+      const { game, ui } = await playthrough(seed, { withSafe: seed % 2 === 0, encMode: 'symbol' });
+      if (ui.endings[0] !== 'escape') failures.push(seed);
+      hits += ui.lines.filter(l => /나타났다!/.test(l)).length;
+      // 랜덤 인카운트 표의 조합이 나왔다면 떠도는 것과 부딪힌 것뿐이다
+      assert.ok(Object.values(game.state.wanderers).flat().length > 0);
+    } catch (e) {
+      failures.push(`${seed}: ${e.message.split('\n')[0]}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+  assert.ok(hits > 30 * 2, `전투 ${hits}회`);   // 갓파는 첫 전투에서 증서로, 온모라키는 공양으로 해결되므로 줄었다
 });
 
 test('여러 시드에서 자동 전투로 끝까지 살아남는다 (밸런스 점검)', async () => {

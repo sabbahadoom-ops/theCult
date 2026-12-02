@@ -273,6 +273,9 @@ class Game:
         if 'item' in c: return st.items.get(c['item'], 0) > 0
         if 'flag' in c: return c['flag'] in st.flags
         if 'self' in c: return (fid, letter, c['self']) in st.selfs
+        if 'resolved' in c: return 'resolved:' + c['resolved'] in st.flags   # 종류째 해결 (resolve 명령으로만 추적. 전투 속 해결은 모른다고 본다)
+        if 'kills' in c: return c['kills'].get('gte') in (None, 0)           # 살생 수는 0으로 본다 (엔딩 문장 분기에만 쓴다)
+        if 'door' in c: raise ValueError('door 조건은 items.doneWhen에만 쓴다')
         if 'not' in c: return not self.cond(c['not'], st, fid, letter)
         if 'all' in c: return all(self.cond(x, st, fid, letter) for x in c['all'])
         if 'any' in c: return any(self.cond(x, st, fid, letter) for x in c['any'])
@@ -318,6 +321,8 @@ class Game:
             s2.flags.add(c['setFlag'])
         elif 'clearFlag' in c:
             s2.flags.discard(c['clearFlag'])
+        elif 'resolve' in c:
+            s2.flags.add('resolved:' + c['resolve']['monster'])
         elif 'setSelf' in c:
             s2.selfs.add((fid, L, c['setSelf']))
         elif 'setObjectState' in c:
@@ -510,6 +515,8 @@ class Game:
                         self.errors.append(f'{fid}: 방 {la}과 {lb}이 어긋나게 겹침')
         s = self.sc['start']; fl = self.floors[s['floor']]
         if fl.cell(s['x'], s['y']) == 'X': self.errors.append('시작 위치가 진입 불가 칸')
+        self.check_wanderers()
+        self.check_items_and_topics()
         arts = []
         for mid, m in self.sc.get('monsters', {}).items():
             if not isinstance(m, dict): continue
@@ -518,9 +525,158 @@ class Game:
                 for one in (img if isinstance(img, list) else [img]): arts.append((f'몬스터 {mid}({state})', one))
         for model, sp in self.sc.get('sprites', {}).items():
             if isinstance(sp, dict) and sp.get('image'): arts.append((f'빌보드 {model}', sp['image']))
+        for model, fc in self.sc.get('faces', {}).items():
+            for k in ('image', 'open', 'end'):
+                if isinstance(fc, dict) and fc.get(k): arts.append((f'앞면 그림 {model}{"" if k == "image" else f"({k})"}', fc[k]))
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
+        self.check_fx()
+        self.check_sfx()
+
+    def check_sfx(self):
+        # 효과음 (data/sfx.json, 없어도 된다): 파일이 있어야 하고, 스크립트의 sfx 명령은 정의된 이름이어야 한다
+        p = os.path.join(self.root, 'data', 'sfx.json')
+        defs = {}
+        if os.path.isfile(p):
+            try:
+                defs = json.load(open(p, encoding='utf-8'))
+            except ValueError as e:
+                self.errors.append(f'data/sfx.json을 읽을 수 없음: {e}'); return
+            for name, d in defs.items():
+                if name.startswith('_'): continue
+                if not d.get('files'): self.errors.append(f'효과음 {name}에 파일이 없음')
+                for f in d.get('files', []):
+                    if not os.path.isfile(os.path.join(self.root, f)): self.errors.append(f'효과음 {name}의 파일 {f}이 없음')
+        def walk(cmds, where):
+            for c in cmds:
+                if 'sfx' in c and c['sfx'] not in defs and c['sfx'].split(':')[0] not in defs:
+                    self.errors.append(f'{where}: 효과음 {c["sfx"]}이 data/sfx.json에 없음')
+                if 'if' in c: walk(c['then'], where); walk(c.get('else', []), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o['do'], where)
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
+
+    def check_fx(self):
+        # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, scale은 양수, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다
+        p = os.path.join(self.root, 'data', 'fx.json')
+        if not os.path.isfile(p): return
+        try:
+            fx = json.load(open(p, encoding='utf-8'))
+        except ValueError as e:
+            self.errors.append(f'data/fx.json을 읽을 수 없음: {e}'); return
+        for name, d in fx.items():
+            if name.startswith('_'): continue
+            img = os.path.join(self.root, d.get('image', ''))
+            if not d.get('image') or not os.path.isfile(img):
+                self.errors.append(f'연출 {name}의 그림 {d.get("image")}이 없음'); continue
+            with open(img, 'rb') as f: head = f.read(24)
+            sw, sh = (int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')) if head[:8] == b'\x89PNG\r\n\x1a\n' else (None, None)
+            sc = d.get('scale', 1)
+            if isinstance(sc, bool) or not isinstance(sc, (int, float)) or sc <= 0:
+                self.errors.append(f'연출 {name}의 scale {sc!r}은 양수여야 함')
+            frames = d.get('frames') or []
+            if not frames: self.errors.append(f'연출 {name}에 프레임이 없음')
+            for i, fr in enumerate(frames):
+                if len(fr) != 5 or fr[4] <= 0:
+                    self.errors.append(f'연출 {name}의 프레임 {i}가 [x, y, w, h, ms] 꼴이 아님'); break
+                if sw is not None and (fr[0] + fr[2] > sw or fr[1] + fr[3] > sh):
+                    self.errors.append(f'연출 {name}의 프레임 {i}가 시트({sw}×{sh}) 밖'); break
+
+    def check_items_and_topics(self):
+        """소지품 칸(bag)·다 쓴 조건(doneWhen의 door)·단서 주제(journal topic, journalTopics)"""
+        mons = self.sc.get('monsters', {})
+        for iid, it in self.sc.get('items', {}).items():
+            if not isinstance(it, dict): continue
+            if it.get('bag') not in (None, 'equip', 'use', 'key'):
+                self.errors.append(f'아이템 {iid}: bag {it["bag"]}은 equip/use/key 중 하나여야 함')
+            def doors(c):
+                if isinstance(c, dict):
+                    if 'door' in c: yield c['door']
+                    for v in c.values(): yield from doors(v)
+                elif isinstance(c, list):
+                    for v in c: yield from doors(v)
+            for ref in doors(it.get('doneWhen')):
+                fid, _, key = str(ref).partition(':')
+                door = self.floors.get(fid) and self.floors[fid].d['doors'].get(key)
+                if not door or door.get('type') != 'locked':
+                    self.errors.append(f'아이템 {iid}: doneWhen의 문 {ref}가 잠긴 문이 아님')
+        # 동료 대사의 키: event:층:글자 / floor:층 / battle:몬스터 / resolve:몬스터
+        for cid, comp in self.sc.get('companions', {}).items():
+            for key in comp.get('lines', {}):
+                kind, _, rest = key.partition(':')
+                ok = False
+                if kind == 'event':
+                    fid, _, L = rest.partition(':')
+                    ok = fid in self.floors and L in self.floors[fid].d['events']
+                elif kind == 'floor': ok = rest in self.floors
+                elif kind in ('battle', 'resolve'): ok = rest in mons
+                if not ok: self.errors.append(f'동료 {cid}: 대사 키 {key}가 가리키는 것이 없음')
+        # 종류째 해결: resolve 명령의 몬스터
+        def resolves(cmds):
+            for c in cmds:
+                if 'resolve' in c: yield c['resolve'].get('monster')
+                if 'if' in c: yield from resolves(c['then']); yield from resolves(c.get('else', []))
+                if 'choice' in c:
+                    for o in c['choice']['options']: yield from resolves(o['do'])
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items():
+                for m in resolves(ev['do']):
+                    if m not in mons: self.errors.append(f'{fid} {L}: resolve의 몬스터 {m} 정의가 없음')
+        topics = {t.get('id') for t in self.sc.get('journalTopics', [])}
+        for t in self.sc.get('journalTopics', []):
+            if t.get('monster') and t['monster'] not in mons:
+                self.errors.append(f'단서 주제 {t.get("id")}: 몬스터 {t["monster"]} 정의가 없음')
+
+        def walk(cmds, where):
+            for c in cmds:
+                if 'journal' in c and c['journal'].get('topic') and c['journal']['topic'] not in topics:
+                    self.errors.append(f'{where}: 단서 {c["journal"].get("id")}의 주제 {c["journal"]["topic"]}가 journalTopics에 없음')
+                if 'if' in c: walk(c['then'], where); walk(c.get('else', []), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o['do'], where)
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
+
+    def check_wanderers(self):
+        """떠도는 악마(floors.<id>.wanderers): 몬스터·표, 나타나는 칸, 범위, 순찰 지점 (src/wander.js)"""
+        mons, tables = self.sc.get('monsters', {}), self.sc.get('encounterTables', {})
+        for fid, fl in self.floors.items():
+            ids = set()
+            for w in fl.d.get('wanderers', []):
+                wid = w.get('id')
+                who = f'{fid} 떠도는 것 {wid}'
+                if not wid: self.errors.append(f'{fid} 떠도는 것에 id가 없음'); continue
+                if wid in ids: self.errors.append(f'{who}: id가 겹침')
+                ids.add(wid)
+                party = w.get('party')
+                if w.get('phantom'):
+                    if w.get('look') not in mons and not (party and party[0] in mons):
+                        self.errors.append(f'{who}: 환영의 모습(look) 몬스터가 없음')
+                elif party:
+                    for m in party:
+                        if m not in mons: self.errors.append(f'{who}: 몬스터 {m} 정의가 없음')
+                elif w.get('table'):
+                    if w['table'] not in tables: self.errors.append(f'{who}: 인카운트 표 {w["table"]}가 없음')
+                else:
+                    self.errors.append(f'{who}: party나 table이 없음')
+                area = w.get('area')
+                if area and (len(area) != 4 or area[0] > area[2] or area[1] > area[3]):
+                    self.errors.append(f'{who}: area {area}가 [x0, y0, x1, y1] 꼴이 아님'); area = None
+                cells = w.get('spawn') or ([w['at']] if 'at' in w else [])
+                if not cells: self.errors.append(f'{who}: spawn이나 at이 없음')
+                for kind, pts in (('나타나는 칸', cells), ('순찰 지점', w.get('patrol', []))):
+                    for x, y in pts:
+                        bad = None
+                        if not (0 <= x < fl.w and 0 <= y < fl.h) or fl.cell(x, y) == 'X': bad = '들어갈 수 없는 칸'
+                        elif fl.cell(x, y) in 'ABE': bad = '계단·엘리베이터 칸'
+                        elif area and not (area[0] <= x <= area[2] and area[1] <= y <= area[3]): bad = 'area 밖'
+                        else:
+                            L = fl.letter(x, y)
+                            obj = L and (fl.d['events'].get(L) or {}).get('object')
+                            if obj and obj.get('blocking'): bad = '막는 오브젝트가 있는 칸'
+                        if bad: self.errors.append(f'{who}: {kind} ({x},{y})가 {bad}')
 
     # ---------------------------------------------------------------- cross reference
     def xref(self):
@@ -559,6 +715,9 @@ class Game:
 
         for mid, m in self.sc.get('monsters', {}).items():
             if isinstance(m, dict) and 'behavior' in m: walk_any(m['behavior'], f'몬스터 {mid}')
+        for cid, comp in self.sc.get('companions', {}).items():
+            if 'when' in comp: walk_cond(comp['when'], f'동료 {cid}')
+            walk_any(comp.get('lines', {}), f'동료 {cid} 대사')
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
                 walk(ev['do'], f'{fid} {L}')
@@ -567,6 +726,9 @@ class Game:
                 if 'requires' in door: walk_cond(door['requires'], f'{fid} 문{k}')
             for z in fl.d.get('zones', []):
                 if 'until' in z: walk_cond(z['until'], f'{fid} 구역({z["type"]})')
+            for w in fl.d.get('wanderers', []):
+                for k in ('until', 'when'):
+                    if k in w: walk_cond(w[k], f'{fid} 떠도는 것 {w.get("id")}')
         keys = sorted(set(sets) | set(reads), key=lambda k: (k[0], k[1]))
         out = ['| 종류 | 이름 | 얻는/켜는 곳 | 쓰는/확인하는 곳 |', '|---|---|---|---|']
         for k in keys:

@@ -21,6 +21,11 @@
       journal: [],   // 단서 기록 [{ id, title, text, floor }]
       known: {},     // 관찰해서 고유 규칙을 아는 몬스터 id → true
       objectFaces: {}, // 앞면 없는 오브젝트를 연 면 '층:글자' → 방향
+      wanderers: {},   // 층 → 떠도는 것들 [{ id, x, y, dir, mode, … }] (src/wander.js)
+      met: {},         // 싸워 본 몬스터 id → true (단서 도감에서 이름을 밝힌다)
+      kills: {},       // 몬스터 id → 쓰러뜨린 수 (살생. 엔딩·보스에 반영)
+      resolved: {},    // 규칙을 풀어 종류째 해결한 몬스터 id → 방법 ('공양', '증서' …). 다시 나타나지 않는다
+      said: {},        // 동료가 이미 한 말의 키 (한 번씩만)
       visited: {},   // 층 → { 'x,y': 1 }
       steps: 0, battles: 0, encCooldown: 0,
       rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) >>> 0,
@@ -33,6 +38,35 @@
   HE.markVisited = function (st) {
     const v = st.visited[st.floor] = st.visited[st.floor] || {};
     v[`${st.x},${st.y}`] = 1;
+  };
+
+  // 소지품 칸: 'equip' 장비(무기·탄) | 'use' 소모품 | 'key' 중요한 것. items.<id>.bag이 있으면 그것
+  HE.itemBag = function (def) {
+    if (!def) return 'key';
+    if (def.bag) return def.bag;
+    if (def.kind === 'weapon' || def.kind === 'ammo') return 'equip';
+    if (def.kind === 'heal') return 'use';
+    return 'key';
+  };
+
+  // 단서가 속한 주제 (journalTopics의 id, 없으면 'other').
+  //   entry.topic → 시나리오의 같은 id 단서에 적힌 topic (예전 세이브) → 관찰 기록(observe_<몬스터>) → 'other'
+  HE.journalTopic = function (world, entry) {
+    if (entry.topic) return entry.topic;
+    const map = world._journalTopics || (world._journalTopics = (() => {
+      const m = {};
+      const walk = cmds => { for (const c of cmds || []) {
+        if (c.journal && c.journal.topic) m[c.journal.id] = c.journal.topic;
+        if (c.then) walk(c.then);
+        if (c.else) walk(c.else);
+        if (c.choice) for (const o of c.choice.options) walk(o.do);
+      } };
+      for (const f of Object.values(world.floors)) for (const ev of Object.values(f.def.events)) walk(ev.do);
+      return m;
+    })());
+    if (map[entry.id]) return map[entry.id];
+    if (/^observe_/.test(entry.id)) return entry.id.slice(8);
+    return 'other';
   };
 
   HE.levelForExp = function (exp) {
@@ -70,8 +104,12 @@
     addJournal(entry, floorId) {
       const list = this.state.journal = this.state.journal || [];
       const old = list.find(j => j.id === entry.id);
-      if (old) { old.title = entry.title || old.title; old.text = entry.text; return false; }
-      list.push({ id: entry.id, title: entry.title || entry.id, text: entry.text || '', floor: floorId || null });
+      if (old) {
+        if (old.text !== entry.text) old.unread = true;   // 내용이 바뀌었을 때만 다시 '새' 표시
+        old.title = entry.title || old.title; old.text = entry.text;
+        return false;
+      }
+      list.push({ id: entry.id, title: entry.title || entry.id, text: entry.text || '', floor: floorId || null, topic: entry.topic || null, unread: true });
       return true;
     }
     hasJournal(id) { return !!(this.state.journal || []).find(j => j.id === id); }
@@ -104,6 +142,16 @@
     }
     // 관찰해서 고유 규칙을 알게 된 몬스터 종류 (다음 조우부터 바로 써먹는다)
     knowsMonster(id) { return !!(this.state.known && this.state.known[id]); }
+    // 싸워 본 몬스터 (예전 세이브: 관찰해서 알거나 관찰 기록이 있으면 만난 것으로)
+    metMonster(id) { return !!((this.state.met && this.state.met[id]) || this.knowsMonster(id) || this.hasJournal(`observe_${id}`)); }
+    meetMonster(id) { (this.state.met = this.state.met || {})[id] = true; }
+    // 살생과 종류째 해결
+    totalKills() { return Object.values(this.state.kills || {}).reduce((a, b) => a + b, 0); }
+    addKill(id) { const k = (this.state.kills = this.state.kills || {}); k[id] = (k[id] || 0) + 1; }
+    isResolved(id) { return !!(this.state.resolved && this.state.resolved[id]); }
+    resolve(id, how) { (this.state.resolved = this.state.resolved || {})[id] = how || true; }
+    // 다 쓴 열쇠: items.<id>.doneWhen 조건이 맞으면 (소지품에서 아래로 접는다)
+    itemDone(id) { const d = this.sc.items[id]; return !!(d && d.doneWhen && this.cond(d.doneWhen)); }
     learnMonster(id) { (this.state.known = this.state.known || {})[id] = true; }
     // 앞면이 정해지지 않은 오브젝트를 열었을 때 구멍이 나는 면 (연 사람 쪽). 화면용, 저장된다.
     objectFace(floorId, letter) { return (this.state.objectFaces || {})[`${floorId}:${letter}`] || null; }
@@ -114,6 +162,12 @@
       if ('item' in c) return this.hasItem(c.item);
       if ('flag' in c) return this.hasFlag(c.flag);
       if ('self' in c) return this.hasSelf(ctx.floor, ctx.letter, c.self);
+      if ('door' in c) { const [f, k] = c.door.split(':'); return this.doorUnlocked(f, k); }   // '층:문번호' 잠긴 문을 열었나
+      if ('resolved' in c) return this.isResolved(c.resolved);                                    // 그 몬스터 종류를 해결했나
+      if ('kills' in c) {                                                                         // 살생 수 { gte, lte }
+        const n = this.totalKills();
+        return (c.kills.gte == null || n >= c.kills.gte) && (c.kills.lte == null || n <= c.kills.lte);
+      }
       if ('not' in c) return !this.cond(c.not, ctx);
       if ('all' in c) return c.all.every(x => this.cond(x, ctx));
       if ('any' in c) return c.any.some(x => this.cond(x, ctx));
@@ -219,7 +273,7 @@
             break;
           case 'powered':
           case 'shutter':
-            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: door.lockedText };
+            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: this.sceneValue(door.lockedText) };
             break;
           default:
             return { ok: false, reason: 'wall' };
@@ -270,6 +324,7 @@
         wallSideShade: pick('wallSideShade') != null ? pick('wallSideShade') : 0.8,
         flicker: pick('flicker') || 0,
         inkColor: pick('inkColor') || '#1c2420',
+        paperColor: pick('paperColor') || '#e2dac4',
         darkZone: Object.assign({ fogDistance: 1.6, fogColor: '#000000' }, base.darkZone || {}, over.darkZone || {}),
         variantWeights: base.variantWeights || [70, 15, 10, 5],
       };

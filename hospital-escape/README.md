@@ -12,9 +12,17 @@ hospital-escape/
 ├─ preview.png             4개 층 평면도 미리보기
 ├─ maps/4F.txt … 1F.txt    텍스트 맵 (칸 레이어 + 경계 레이어)
 ├─ data/scenario.json      문, 이벤트, 구역, 아이템, 몬스터, 플래그, 바이옴
+├─ data/fx.json            전투 연출 스프라이트 정의 (PVFX Foundry CC0 + PixelFX MIT)
+├─ data/sfx.json           효과음 정의 (itch.io CC0 팩 셋)
+├─ sfx/                    효과음 MP3
+├─ art/                    몬스터·빌보드·물건 그림, art/fx/ 전투 연출 시트
 └─ tools/
    ├─ validate.py          정적 검사 + 진행 시뮬레이션 + 갇힘 검사 (--xref: 교차 참조 표)
-   └─ render_preview.py    preview.png 생성
+   ├─ render_preview.py    preview.png 생성
+   ├─ cut_monsters.py, cut_objects.py   ChatGPT 그림 시트를 잘라 art/에
+   ├─ prep_fx.py           PVFX Foundry 팩에서 전투 연출을 골라 art/fx/와 data/fx.json
+   ├─ prep_pixelfx.py      PixelFX 효과 코드를 돌려 할퀴기·의례 시트를 구워 art/fx/와 data/fx.json (도우미 pixelfx_frames.mjs)
+   └─ prep_sfx.py          itch.io CC0 효과음 팩에서 골라 잘라 sfx/와 data/sfx.json
 ```
 
 ## 줄거리
@@ -48,7 +56,7 @@ hospital-escape/
 
 1. **4F** 격리실 침대에서 머리핀 → 잠긴 문을 따고 나감 → 동쪽·남쪽 복도는 방화 셔터로 막힘 → 실험실을 가로지르며 첫 전투 → 서쪽 계단 A로 3F
 2. **3F** 동쪽 병동은 카드키 Lv1로 잠겨 있음 → 린넨실의 간호사에게 간호사실 열쇠를 받음 → 간호사실 사물함에서 카드키 Lv1, 단말기에서 세이브 → 동쪽 병동을 지나 계단 B로 2F
-3. **2F** 서쪽 절반이 정전 → 일방통행 셔터(북쪽 복도) 또는 약품 누출 바닥(남쪽 복도)으로 서쪽 진입 → 전원실 레버로 전원 복구 (조명 변화, 수술실 자동문, 엘리베이터 가동) → 수술실에서 카드키 Lv2와 금고 비밀번호 → 엘리베이터로 1F
+3. **2F** 서쪽 절반이 정전 → 일방통행 셔터(북쪽 복도) 또는 약품 누출 바닥(남쪽 복도)으로 서쪽 진입 → 수간호사 사물함에서 선향과 쪽지 → 전원실 레버로 전원 복구 (조명 변화, 엘리베이터 가동) → **회복실 침대에서 공양** (쪽지를 읽어야 선택지가 나온다. 온모라키를 종류째 해결하고, 수술실 문을 긁던 넋이 물러나 자동문이 열린다) → 수술실에서 카드키 Lv2와 금고 비밀번호 → 엘리베이터로 1F
 4. **1F** 정문 셔터는 경비실에서만 열림 → 경비실 제어반으로 셔터 개방 (계단 B 지름길도 같이 열림) → 공중전화에서 세이브 → 정문 현관에서 보스전 → 탈출
 5. **선택**: 카드키 Lv2를 얻은 뒤 엘리베이터로 4F에 돌아가 금고(0413)를 연다. 되돌아가기 동선 테스트용
 6. **서브퀘스트 (선택, 악마의 약점 무기)**: 아래 "무기와 약점". 안 해도 끝까지 갈 수 있지만, 약점을 못 찌르는 악마는 도망쳐야 한다.
@@ -61,6 +69,7 @@ hospital-escape/
    2. 4F c → 플래그 know_solve_coagula
    3. 4F d → 아이템 bandage
    3. 4F d → 플래그 know_kappa_plate
+   3. 4F d → 플래그 know_kappa_pledge
    4. 4F g → 아이템 painkiller
    5. 4F j → 아이템 iv_pole
    6. 3F k → 플래그 saw_drawing
@@ -73,6 +82,7 @@ hospital-escape/
   10. 3F g → 아이템 card_lv1
   11. 3F i → 아이템 head_nurse_key
   12. 3F l → 플래그 know_rokurokubi
+  12. 3F l → 플래그 know_rokurokubi_body
   13. 2F j → 아이템 incense
   13. 2F j → 플래그 know_onmoraki
   14. 2F k → 플래그 know_guard_code
@@ -80,16 +90,18 @@ hospital-escape/
   16. 2F l → 아이템 nailgun
   16. 2F l → 아이템 nails
   16. 2F l → 플래그 power_on
-  17. 2F m → 아이템 card_lv2
-  18. 2F n → 플래그 code_known
-  18. 2F n → 플래그 know_ritual
-  19. 1F d → 아이템 adrenaline
-  20. 1F e → 플래그 lobby_circle_off
-  20. 1F e → 플래그 lobby_shutter_open
-  20. 1F e → 플래그 shutter_1f_open
-  21. 1F r → 플래그 boss_defeated
+  17. 2F o → 플래그 onmoraki_mourned
+  17. 2F o → 플래그 resolved:onmoraki
+  18. 2F m → 아이템 card_lv2
+  19. 2F n → 플래그 code_known
+  19. 2F n → 플래그 know_ritual
+  20. 1F d → 아이템 adrenaline
+  21. 1F e → 플래그 lobby_circle_off
+  21. 1F e → 플래그 lobby_shutter_open
+  21. 1F e → 플래그 shutter_1f_open
+  22. 1F r → 플래그 boss_defeated
   도달 가능한 칸: 4F 107/121, 3F 111/121, 2F 107/115, 1F 102/111
-  탐색한 상태 23가지
+  탐색한 상태 45가지
 ```
 
 ### 층마다 새로 시험하는 것
@@ -161,6 +173,9 @@ hospital-escape/
 | `4` | (6,9)–(7,9) | 막힌 문 | 열리지 않음 |
 | `5` | (9,5)–(10,5) | 막힌 문 | 열리지 않음 |
 
+환영 (어느 방식에서나):
+- `phantom_kappa`: 격리실을 나와 북쪽을 보면 복도 끝 방화 셔터 앞(9,5)에 젖은 형체가 서 있다. 두 칸 안으로 다가가면 "젖은 형체가 실험실 문 쪽으로 미끄러지듯 사라졌다. 물 비린내만 남았다." — 바로 옆 물웅덩이(9,6)·실험실 첫 전투의 복선. 첫 10분 안에 무언가를 보게 하려는 것.
+
 ### 3F — 3층 입원 병동
 
 ```
@@ -217,7 +232,11 @@ hospital-escape/
 | `3` | (2,6)–(3,6) | 잠긴 문 | 아이템 `nurse_key` |
 
 구역:
-- 랜덤 인카운트: 칸 8~11 × 0~11 — 표 `ward_east`, 확률 0.08
+- 랜덤 인카운트: 칸 8~11 × 0~11 — 표 `ward_east`, 확률 0.08 (랜덤 방식일 때만)
+
+떠도는 것 (실루엣 방식):
+- 갓파 둘 `kappa_pair`: 동쪽 병동 복도(칸 8~11 × 0~11)를 느리게 배회 (두 걸음에 한 칸, 쫓을 때 0.75). 2걸음 안이면 알아챈다. "젖은 발소리가 철벅거린다."
+- 로쿠로쿠비 `rokurokubi`: 남동쪽(칸 5~11 × 8~11)을 아주 느리게 (세 걸음에 한 칸). 목이 벽 너머를 보므로 곧은 거리 2칸 안이면 벽이 있어도 알아챈다. "천장 쪽에서 무언가 길게 스치는 소리가 난다."
 
 ### 2F — 2층 수술·검사 구역
 
@@ -267,13 +286,18 @@ hospital-escape/
 | 문 | 위치 | 종류 | 조건 |
 |---|---|---|---|
 | `1` | (7,2)–(8,2) | 일방통행 | 서쪽으로만 |
-| `2` | (2,7)–(3,7), (8,7)–(9,7) | 전원 문 | 플래그 `power_on` |
+| `2` | (2,7)–(3,7), (8,7)–(9,7) | 전원 문 | 플래그 `power_on`과 `onmoraki_mourned` (전원만 들어오면 "새 그림자가 문을 긁는다") |
 
 구역:
 - 정전(다크존): 칸 0~5 × 0~11 (해제 조건: 플래그 `power_on`)
 - 데미지 바닥: (5,9), (6,9) — 한 걸음에 3
-- 랜덤 인카운트: 칸 0~5 × 0~11 — 표 `surgery_dark`, 확률 0.12 (해제 조건: 플래그 `power_on`)
-- 랜덤 인카운트: 칸 0~11 × 0~11 — 표 `surgery`, 확률 0.05
+- 랜덤 인카운트: 칸 0~5 × 0~11 — 표 `surgery_dark`, 확률 0.12 (해제 조건: 플래그 `power_on`, 랜덤 방식일 때만)
+- 랜덤 인카운트: 칸 0~11 × 0~11 — 표 `surgery`, 확률 0.05 (랜덤 방식일 때만)
+
+떠도는 것 (실루엣 방식):
+- 온모라키 둘 `onmoraki_dark`: 정전된 서쪽(칸 0~5 × 0~11). 빠르다 (0.75, 쫓을 때 0.85). 발전기를 켜면 사라진다. 어둠 속에서는 붉은 눈이 먼저 보인다.
+- 온모라키 `onmoraki`: 동쪽(칸 6~11 × 0~11), 0.6 (쫓을 때 0.9).
+- 경비원 `guard_patrol`: 바깥 복도 고리(2,2)→(2,9)→(9,9)→(9,2)를 순찰. 손전등으로 앞쪽 4칸을 본다 (옆·뒤는 바로 옆만). 도망치면 흩어지지 않고 물러난다.
 
 ### 1F — 1층 로비
 
@@ -349,7 +373,7 @@ hospital-escape/
 | 플래그 | `lobby_shutter_open` | 1F e | 1F e, 1F 문1 |
 | 플래그 | `nurse_joined` | 3F f | 1F s |
 | 플래그 | `nurse_met` | 3F f | - |
-| 플래그 | `power_on` | 2F l | 1F E, 2F E, 2F l, 2F 구역(dark), 2F 구역(encounter), 2F 문2, 3F E, 4F E |
+| 플래그 | `power_on` | 2F l | 1F E, 2F E, 2F l, 2F 구역(dark), 2F 구역(encounter), 2F 떠도는 것 onmoraki_dark, 2F 문2, 3F E, 4F E |
 | 플래그 | `saw_drawing` | 3F k | 3F p, 3F s |
 | 플래그 | `shutter_1f_open` | 1F e | 1F B, 1F B 장면, 2F B, 2F B 장면 |
 | 아이템 | `adrenaline` | 1F d, 4F e | - |
@@ -384,7 +408,7 @@ hospital-escape/
 | 상태 | 행동 | 대응 |
 |---|---|---|
 | 접시: 물 | 공격 뒤 상처가 HP 4씩 아문다 | **인사**: 마주 보고 고개를 숙이면 따라 숙이다 물을 쏟는다. 그 턴은 공격하지 않는다 |
-| 접시: 마름 | 재생 없음, 공격력 ×0.6, 받는 피해 ×1.3 | 그냥 공격 |
+| 접시: 마름 | 재생 없음, 공격력 ×0.6, 받는 피해 ×2 | 그냥 공격 |
 
 - 인사는 4층 소독실 벽의 관리 수칙(`know_kappa_plate`)을 읽었으면 처음부터, 아니면 한 번 **관찰**하면 열린다. 같은 전투의 갓파 전부에 통하고, 한 번 관찰해서 알게 되면 다음 조우부터는 바로 쓸 수 있다 (3층 동쪽 두 마리 조우).
 - 규칙을 알면(단서나 관찰) 전투 시작과 상태가 바뀔 때 공략이 1인칭 화면 아래쪽에 팝업으로 뜬다 (`full.tip`, `dry.tip`). 바포메트도 같다 (`solve`·`coagula`·`imbalance`의 `tip`, 조건에 따라 문구가 다름).
@@ -572,6 +596,7 @@ hospital-escape/
 
 ### 조건
 `{"item": id}` `{"flag": name}` `{"self": name}` `{"not": 조건}` `{"all": [...]}` `{"any": [...]}`
+`{"resolved": 몬스터}` 그 종류를 해결했나 · `{"kills": {"gte": n, "lte": n}}` 쓰러뜨린 수 (엔딩 문장 분기용, validate.py는 0으로 본다) · `{"door": "층:문번호"}` 그 잠긴 문을 열었나 (`items.doneWhen`에만)
 
 ### 명령
 | 명령 | 뜻 |
@@ -583,15 +608,17 @@ hospital-escape/
 | `{"setFlag": name}` | 플래그 켜기 (전체 또는 맵별, `flags`의 `scope` 참고) |
 | `{"setSelf": name}` | 이 이벤트의 자기 상태 켜기 |
 | `{"setObjectState": "open" \| "hidden"}` | 이 이벤트 오브젝트의 상태 |
-| `{"battle": {"enemies": [...], "boss": bool}}` | 전투. 지면 게임 오버 |
+| `{"battle": {"enemies": [...], "boss": bool}}` | 전투. 지면 게임 오버. 종류째 해결한 몬스터는 빠지고, 다 빠지면 전투 없이 넘어간다 |
+| `{"resolve": {"monster": id, "how": "공양"}}` | 그 몬스터 종류를 해결 (전투 밖). 다시 나타나지 않고 `monsters.<id>.resolveExp` 경험치 |
 | `{"heal": "all"}` | 전체 회복 |
 | `{"save": true}` | 세이브 화면 |
 | `{"teleport": {"floor": "3F", "at": "A", "dir": "E"}}` | 다른 층의 해당 글자 칸으로, 지정 방향을 보고 도착 |
 | `{"elevatorMenu": ["4F", …]}` | 엘리베이터 층 선택 (각 층 `E` 칸으로 도착, 북쪽을 봄) |
 | `{"ending": "escape"}` | 엔딩 |
+| `{"sfx": "power"}` | 효과음 하나 (`data/sfx.json`의 이름, 없으면 합성음). 발전기 레버에서 쓴다 |
 | `{"take": id, "count": n}` | 아이템 빼앗기·소비 |
 | `{"clearFlag": name}` | 플래그 끄기 (되돌릴 수 있는 상태 변화) |
-| `{"journal": {"id": "…", "title": "…", "text": "…"}}` | 단서 기록에 남기기. 메뉴의 "단서" 탭에서 다시 읽을 수 있다. 같은 id면 내용만 고친다 |
+| `{"journal": {"id": "…", "topic": "kappa", "title": "…", "text": "…"}}` | 단서 기록에 남기기. 메뉴의 "단서" 탭에서 다시 읽을 수 있다. 같은 id면 내용만 고친다 (내용이 바뀌었을 때만 다시 "새"). `topic`은 `journalTopics`의 id — 단서 도감에서 그 악마의 카드에 묶인다 (없으면 "그 밖의 기록") |
 
 ### 문 (`doors`)
 | type | 동작 |
@@ -606,6 +633,164 @@ hospital-escape/
 - `dark`: 범위 안에서 바이옴의 `darkZone` 조명 사용. `until` 조건이 맞으면 해제
 - `damage`: 밟을 때마다 `amount` 피해. `firstTimeVar` 맵 변수로 첫 문구만 한 번 출력
 - `encounter`: 한 걸음마다 `rate` 확률로 `table`에서 골라 전투. `until`이 있으면 조건이 맞을 때 해제
+
+### 종류째 해결 · 살생 · 레벨 비례 · 동료
+
+악마를 죽여서 없앨 수도 있지만, 규칙을 풀면 그 **종류가 통째로** 사라진다. 죽인 수는 따로 세어 보스와 엔딩에 남는다.
+
+| 악마 | 해결 (방법 이름) | 필요한 것 | 근거 |
+|---|---|---|---|
+| 갓파 | 인사로 접시를 말린 뒤 **증서를 받는다** (`증서`) | 4F 소독실 관리 수칙 3번 (`know_kappa_pledge`) | 약해진 갓파가 사람을 해치지 않겠다는 증서를 쓴다는 민담 |
+| 로쿠로쿠비 | 목이 나간 사이 **몸통을 숨긴다** (`몸 숨기기`) | 3F 306호 기록지 2시 10분 기록 (`know_rokurokubi_body`) | 고이즈미 야쿠모 『괴담』 — 몸을 옮기면 머리가 돌아가지 못한다 |
+| 온모라키 | 2F 회복실 침대 머리맡에 **향을 올린다** (`공양`, 전투 밖) | 선향 쪽지 (`know_onmoraki`). 남아 있는 향을 쓰므로 선향 아이템은 필요 없다 | 공양받지 못한 넋 |
+| 경비원 | **교대 암호** (`암호`) — 경비원 전부가 같은 편으로 본다 | 2F 의국 메모 (`know_guard_code`) | |
+| 바포메트 | 봉인 결말 (이미 있음) | 의례 + 실험 기록 원본 | |
+
+- `monsters.<id>.resolveExp`: 해결 경험치 (갓파 25, 로쿠로쿠비 30, 온모라키 30, 경비원 15). 전투 안이면 승리 경험치에 더한다.
+- `behavior.pledge` / `behavior.hide` / `behavior.code.resolve`: `{ requires, label, how, text, passText, resolvedText, expMult }`. 온모라키의 전투 중 "향을 피운다"는 그 전투만 물리친다 (해결 아님, 선향 소모).
+- 해결한 종류는 떠도는 실루엣·랜덤 인카운트 표·고정 전투(`battle` 명령)에서 빠진다. 3F 306호 로쿠로쿠비와 2F 검사실 경비원 고정 전투는 `{"resolved": …}`로 다른 문구를 보여 준다.
+- **살생** `state.kills`: 공격으로 쓰러뜨린 것만 센다 (향·암호·증서·봉인은 아님). 엔딩에 "아무것도 죽이지 않았다"(0) / "원은 그 피를 다 받아 마셨다"(6 이상). 보스 `monsters.baphomet.blood`: `{ "hpPer": 4, "cap": 40, "text": "…{n}…" }` — 쓰러뜨린 수만큼 HP가 늘고 등장 문구가 붙는다.
+- **레벨 비례**: 적의 HP·공격은 플레이어 레벨에 비례해 오른다 (`HE.PLAYER.enemyScale`, 레벨마다 HP +15%·공격 +12%). 레벨을 올려도 싸움이 쉬워지지 않으니, 노가다보다 규칙을 풀어 종류째 없애는 편이 낫다.
+- **공략 힌트**: 전투 중 정답 팝업(`behavior.*.tip`)은 기본으로 꺼져 있다 (설정 › 공략 힌트). 단서 문장은 해법 대신 현상을 묘사한다.
+
+**동료 (`companions`)**: 함께 다니는 사람의 해설 대사와 전투 뒤 회복.
+
+```json
+"companions": { "nurse": {
+  "name": "간호사", "when": { "flag": "nurse_joined" },
+  "afterBattle": { "chance": 0.45, "heal": [6, 12], "texts": ["…"] },
+  "lines": { "event:3F:l": ["…", "…"], "floor:2F": "…", "battle:onmoraki": "…", "resolve:onmoraki": ["…"],
+             "event:2F:l": { "if": { "flag": "power_on" }, "then": "…" } }
+} }
+```
+
+- 키: `event:층:글자`(그 오브젝트를 조사한 뒤), `floor:층`(층에 들어왔을 때), `battle:몬스터`(그 종류와 처음 싸울 때, 전투 기록에 한 줄), `resolve:몬스터`(해결했을 때). 각 키는 한 번만 (`state.said`).
+- 줄은 문자열 또는 `{if, then, else}`. 조건이 안 맞아 할 말이 없으면 "말한 것"으로 치지 않으므로, 나중에 조건이 맞으면 그때 말한다.
+- 간호사는 3층에서 "같이 나가자"를 고르면 따라온다. 대사 41줄 — 말 없는 주인공 대신 병원과 사람들 이야기를 한다 (정답은 말하지 않고 자기가 본 것만).
+- 전투가 끝나면(이기거나 도망치면) 45% 확률로 HP 6~12 회복.
+
+### 물건 그림 (`faces`)과 벽 그림 (`render: "wall"`)
+
+고전 DRPG(메가텐·위저드리)처럼 그린다. 처음에는 상자에 그림을 입혔는데, 옆면·윗면 이음매가 어색하고 침대 윗면이 떠 보여서 바꿨다.
+
+```json
+"faces": { "cabinet": { "image": "art/obj-cabinet.png" },
+           "bed": { "image": "art/obj-bed.png", "end": "art/obj-bed-end.png" },
+           "fire_cabinet": { "image": "art/obj-fire_cabinet.png", "open": "art/obj-fire_cabinet-open.png" } }
+```
+
+- **서 있는 물건** (`render: "stack"` + 그림): 칸 가운데에 선 그림 판(빌보드). 판은 화면이 아니라 내가 선 칸의 중심을 향한다 — 제자리에서 돌 때 그림이 나를 따라 돌지 않고, 걸어서 자리를 옮기면 그쪽으로 천천히 돌아선다. 판은 칸 가운데가 아니라 물건의 내 쪽 가장자리(모델 w·d로 정한 상자의 앞면 자리, 최대 0.45칸)에 선다 — 가운데에 세우면 칸 안쪽 깊숙이 물러나 보인다. 간호사 같은 NPC 빌보드와 떠도는 실루엣의 무리 배치도 같은 기준. 높이는 `HE.MODELS`의 h(벽 높이 비율), 폭은 그림 비율대로. 칸을 막는다.
+  - `end`가 있으면(침대·수술대) 긴 쪽 끝에 서 있을 때는 끝면 그림, 옆에 서 있을 때는 옆면 그림 (보는 방향이 아니라 선 자리로 고른다 — 돌 때 그림이 바뀌지 않게). 옆면은 반대편에서 보면 좌우를 뒤집어 침대 머리가 늘 같은 쪽에 온다. 긴 쪽은 모델 w·d로 정한다.
+  - `open`: 연 뒤의 그림 (도끼를 꺼낸 소화전함). `cut_objects.py`의 `OPEN`이 지울 자리를 빈 유리 무늬로 메워 만든다.
+- **벽 그림** (`render: "wall"`, `facing` 필수, `blocking: false`): 칸은 비워 두고 그 칸의 뒤쪽 벽 면(앞면 방향의 반대)에 그림을 붙인다. 들어가서 벽을 마주 보고 조사하거나, 앞 칸에서 그 칸을 보고 조사한다.
+  - 높이(바닥에서 띄운 z0, 윗변 h)는 render.js `WALL`: 소화전함·공중전화·구급함·거울·발전기 제어반·텔레비전·감시 모니터·경비실 제어반·단말기.
+  - 이 때문에 1F 구급함 `facing: "W"`, 1F 거울 `facing: "E"`, 4F 관찰 단말기 `facing: "N"`을 붙였다.
+- 그림은 층 조명으로 물들고 안개도 먹는다 (4층 붉은 비상등, 3층 청록).
+- 만드는 법: ChatGPT로 단색 회색 바탕 시트 → `art/source/objects-*.png` → `python3 tools/cut_objects.py`. `SHEETS`에 모델 이름을 위 줄부터 왼쪽→오른쪽 순서로 (`'bed@end'`는 끝면, `None`은 버림). 막힌 틈의 바탕은 `HOLES` 시트에서 지운다. 256색 팔레트 PNG, 긴 변 256점 — 그림 23장 약 330KB.
+- 그림이 없는 물건(문서 더미)만 예전처럼 색 상자.
+- 시트 D·E의 윗면 그림은 빌보드로 바꾸면서 쓰지 않는다.
+
+### 전투 연출 (`data/fx.json`)
+
+공격할 때와 맞을 때 화면에 스프라이트 연출을 띄운다. 그림은 두 군데서 왔다.
+
+- **PVFX Foundry 1.2** (nerijs, https://nerijs.itch.io/pvfx-foundry — 스프라이트 시트와 manifest는 CC0): 할퀴기·의례를 뺀 나머지
+- **PixelFX** (patch-gg, https://github.com/patch-gg/pixelfx — MIT): `claw` (melee/claw-swipe), `ritual` (shadow/hex-sigil). 효과가 그림이 아니라 코드라서, 그 코드를 돌려 시트로 구웠다
+
+```json
+"slash": { "image": "art/fx/slash.png", "size": [128, 104], "pivot": [66, 50], "scale": 1.05, "source": "PVFX Foundry 1.2 melee/axe-smear (CC0)",
+  "frames": [[0, 0, 128, 104, 80], [128, 0, 128, 104, 80], …] }
+```
+
+- `frames`: 시트 안의 [x, y, w, h, 보여 줄 ms]. `pivot`: 프레임 안에서 붙일 자리(적 그림 위의 한 점, 또는 화면 좌표)에 올 점. `scale`: 화면에 그릴 배율 (적 그림 폭 100~160점에 맞춤, 없으면 1). 렌더러는 상황에 따라 여기에 곱한다 (급소면 1.2배, 방어 중에 맞으면 0.75배 등).
+- 시나리오 파일과 따로 둔다 (프레임 표가 길어서). 없어도 게임은 돌아가고, 그때는 렌더러가 점으로 그린 연출(베인 섬광·충격선·불꽃·할퀸 자국)을 쓴다.
+- 만드는 법 (두 스크립트는 자기 항목만 고치고 나머지는 둔다)
+  - PVFX: 팩을 받아 풀고 `python3 -I tools/prep_fx.py <풀어 둔 폴더>`. 고른 효과·배율은 `prep_fx.py`의 `EFFECTS`.
+  - PixelFX: 저장소를 받아 `python3 -I tools/prep_pixelfx.py <PixelFX 폴더>` (Node 18+). PixelFX의 코드를 실행하므로 먼저 저장소를 읽어 볼 것. 고른 효과·팔레트·배속·배율은 `prep_pixelfx.py`의 `EFFECTS`. 빈 테두리를 자르고 256색 팔레트로 줄여 쓴다 (의례 280KB → 76KB).
+- 라이선스 원문: `art/fx/LICENSE-PVFX-Foundry.txt` (CC0는 시트와 manifest에만 — 이름·상표와 제작 도구는 아님), `art/fx/LICENSE-PixelFX.txt` (MIT, Hugo Duprez의 Sprite Fusion 효과를 고친 부분 포함).
+- PixelFX 효과는 옆에서 본 화면 기준이다 (원점이 바닥, 파편이 바닥에 튐, 캐릭터 몸에 그리는 효과는 회색 인형 모양). 그래서 바닥·몸에 기대지 않는 것만 골랐다. 실제 전투 화면에서 지금 연출과 나란히 비교해 보니, 타격(impacts/blunt-hit)은 먼지 구름 위주라 회색 몬스터 위에서 흐렸고, 급소(impacts/crit-hit)는 비슷했다.
+- 그림은 가까운 점으로 키우고 알파로 섞은 뒤 디더링을 거친다. PixelFX의 더하는 빛은 굽는 단계에서 알파로 합쳤다 (따로 더해 그려도 번쩍이는 순간 말고는 차이가 작았다).
+
+| 일 | 연출 | 자리 |
+|---|---|---|
+| 맞힘 — 베기 / 타격 / 사격 | `slash` (번갈아 좌우 뒤집음) / `blunt` / `shot` | 적 가슴께, 조금씩 흩어짐 |
+| 급소·약점 | 위에 더해 `crit` + 한순간 흰 번쩍임 | 〃 |
+| 내성 | 위에 더해 `resist` (막히는 방패) | 〃 |
+| 흡수 (코아굴라) | `absorb` 소용돌이 | 적 |
+| 쓰러뜨림 | `burst` (그림이 사라지는 동안) | 적 |
+| 물러남 (향·암호·증서·몸 숨기기) | `purify` 솟는 빛 | 적 발치 |
+| 의례 / 봉인 | `ritual` 피로 긋는 문양이 그어지고 번쩍인 뒤 불씨로 무너짐 (2.5초) / `seal` 빛의 고리 (봉인 뒤에는 터짐 없음) | 바포메트 |
+| 내가 맞음 | `claw` 세 줄 할퀸 자국 (하얗게 달았다 피 색으로 식고 점선 흉터) + 붉은 테두리 (방어 중이면 작게 + `resist`, 주술 강공격이면 크게 + `burst`) | 화면 가운데 |
+| 의례의 대가 | 붉은 테두리만 | 화면 |
+| 회복 | `heal` | 화면 아래 |
+
+### 효과음 (`data/sfx.json`)
+
+```json
+"step": { "files": ["sfx/step-1.mp3", "sfx/step-2.mp3", "sfx/step-3.mp3", "sfx/step-4.mp3"], "gain": 0.32, "vary": 0.05, "source": "Lo-Fi Horror SFX (The2000demon, CC0)" }
+```
+
+- `files`: 칠 때마다 하나를 고른다. `gain`: 게임 안 크기 (전체 음량 0.55에 곱한다). `vary`: 높낮이를 그만큼 흔든다 (발소리·타격이 똑같이 들리지 않게).
+- 이름에 `:`가 있으면(`hit:slash`) 그 샘플 → 앞부분(`hit`) 샘플 → 앞부분 합성음 순서로 찾는다. 파일이 없거나 못 읽으면 audio.js의 합성음을 쓴다. 배경 드론은 그대로 합성음.
+- 부팅 때 파일을 받아 두고, 첫 입력으로 소리를 켤 때 디코드한다. 단일 파일 빌드는 MP3를 data URI로 넣는다 (`HE_BUNDLE.sounds`).
+- 만드는 법: 세 팩을 받아 풀고 `python3 -I tools/prep_sfx.py --lofi <폴더> --qvantor <폴더> --sfxmint <폴더>`. 고른 파일·자르기·겹치기·크기는 `prep_sfx.py`의 `SOUNDS`. 꼬리를 잘라(최고점보다 48dB 낮아지는 곳, 최대 길이 안) 끝을 줄이고, 최고점을 −1dBFS로 맞춰 모노 64kbps MP3로. 33개 파일 약 370KB.
+- 라이선스 원문은 `sfx/LICENSE-*.txt`.
+- 출처 (모두 CC0 1.0, 크레딧 의무 없음): [Lo-Fi Horror SFX](https://the2000demon.itch.io/lofi-horror-sfx) (The2000demon — 코드로 합성, AI 보조 표기), [Magic Sound Effects](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals) (Qvantor — Chisper 신스로 제작), [Action Game SFX Starter](https://sfxmint.itch.io/action-game-sfx-starter) (sfxmint — Stable Audio로 생성). 실사 녹음 타격음은 itch.io에서 CC0로 찾지 못했다.
+
+| 이름 | 언제 | 소리 |
+|---|---|---|
+| `step` / `stairs` | 한 칸 걸음 / 계단 | 콘크리트 발소리 4가지 / 다섯 걸음 |
+| `bump` / `locked` / `unlock` | 벽에 막힘 / 잠긴 문 / 열쇠로 엶 | 노크 한 번 / 자물쇠 덜컹 / 걸쇠 |
+| `door` / `shutter` | 문 지나감 / 한쪽 문 | 문 삐걱 / 쇠사슬 |
+| `examine` / `cursor` | 조사 / 선택지 고르기 | 종이 바스락 / 작은 딸깍 |
+| `item` / `clue` / `save` | 아이템 / 새 단서 / 세이브 | 줍는 소리 / 발견 스팅 / 세이브 |
+| `switch` / `power` | 플래그가 바뀜 / 발전기 레버 (`sfx` 명령) | 스위치 딸깍 / 딸깍 + 형광등 깜빡이는 소리 |
+| `alert` | 떠도는 것이 알아챔 | 낮은 으르렁 |
+| `battle` / `battle:boss` | 전투 시작 / 보스 | 낮은 충격 스팅 / 소환 주문 + 충격 |
+| `hit:blunt` / `hit:slash` / `hit:shot` | 맞힘 (타격 / 베기 / 사격) | 둔탁한 쾅 / 쇠 부딪힘 / 석궁 발사(네일건) |
+| `crit` / `resist` / `absorb` | 급소·약점 / 내성 / 흡수 (위에 겹침) | 묵직한 충격 / 울리는 쇳소리 / 소용돌이 |
+| `hurt` | 내가 맞음 | 쾅 + 심장 박동 |
+| `spell:ritual` / `spell:seal` / `purify` | 의례 / 봉인 / 물러남 | 어두운 저주 / 성스러운 빛 / 사라짐 |
+| `heal` / `win` / `death` | 회복 / 승리 / 게임 오버 | 치유 주문 / 낮은 확인음 / 낮은 충격 + 이명 |
+
+### 소지품 칸과 단서 주제
+
+- `items.<id>.bag`: 메뉴 › 소지품에서 들어갈 칸. `equip`(장비) / `use`(소모품) / `key`(중요한 것). 없으면 `kind`로 정한다 (weapon·ammo → 장비, heal → 소모품, 나머지 → 중요한 것). 선향은 `use`.
+- `items.<id>.doneWhen`: 이 조건이 맞으면 다 쓴 것으로 보고 "다 쓴 것"으로 접는다 (위 팔찌에서도 뺀다). 조건에 `{"door": "층:문번호"}`(그 잠긴 문을 열었나)를 쓸 수 있다.
+  - 머리핀 `4F:1`, 간호사실 열쇠 `3F:3`, 카드키 Lv1 `3F:1`과 `3F:2` 둘 다. 쓰면 없어지는 열쇠(소화전함·수간호사 사물함, 방전된 네일건)는 스크립트가 `take`한다.
+- `journalTopics`: 단서 도감의 주제. `{ "id": "rokurokubi", "monster": "rokurokubi", "unknown": "목이 긴 누나" }` — 그 몬스터와 싸워 보기 전에는 이름 대신 `unknown`과 흐린 실루엣을 보여 준다 (`name`을 주면 몬스터 이름 대신). 관찰 기록(`observe_<몬스터>`)은 저절로 그 몬스터의 주제.
+  - 지금 단서 14개 + 관찰 5개가 모두 다섯 악마(갓파·로쿠로쿠비·온모라키·경비원·바포메트)에 묶인다. 서브퀘스트 단서(아이 그림·소방도끼·수간호사의 향·네일건)는 그 무기가 통하는 악마 쪽.
+
+### 떠도는 것 (`wanderers`, 실루엣 방식 — 시험 중)
+
+설정 › 떠도는 적이 "실루엣"이면 랜덤 인카운트(`encounter` 구역) 대신 이것들이 복도를 돌아다닌다. 동작은 ARCHITECTURE.md "떠도는 실루엣".
+
+```json
+"wanderers": [
+  { "id": "kappa_pair", "party": ["kappa", "kappa"], "spawn": [[9, 6], [9, 7], [9, 3]], "area": [8, 0, 11, 11],
+    "pace": 0.5, "chasePace": 0.75, "sense": 2, "noise": "…", "alert": "…" },
+  { "id": "guard_patrol", "party": ["guard"], "at": [9, 2], "patrol": [[2, 2], [2, 9], [9, 9], [9, 2]], "sight": 4, "onFlee": "retreat" },
+  { "id": "phantom_kappa", "phantom": true, "look": "kappa", "at": [9, 5], "vanishAt": 2, "vanishText": "…" }
+]
+```
+
+| 필드 | 뜻 (기본값) |
+|---|---|
+| `party` / `table` | 싸울 몬스터들 / `encounterTables`에서 나타날 때 하나 고름 |
+| `spawn` / `at` | 나타날 칸 후보 (시드로 하나) / 한 칸. 도망친 뒤 다시 모이는 자리도 이 후보 중 먼 곳 |
+| `area` | 돌아다니는 범위 [x0, y0, x1, y1] (층 전체) |
+| `pace`, `chasePace` | 플레이어 한 걸음에 움직이는 칸 (0.5), 쫓을 때 (pace) |
+| `sense`, `senseWalls`, `sight` | 알아채는 걸음 수 (2), 벽 너머도 곧은 거리로 (false), 바라보는 쪽으로 트인 칸 (0) |
+| `lose` | 쫓다가 이만큼 멀어진 채 세 걸음이면 놓친다 (sense+3) |
+| `patrol` | 순찰 지점. 알아채기 전에는 이 순서로 돈다 |
+| `doors` | 일반 문 `D`를 지나다닌다 (true). 번호 붙은 특수 문은 언제나 못 지나간다 |
+| `until` / `when` | 이 조건이 맞으면 사라진다 / 맞는 동안만 있다 |
+| `noise`, `alert` | 가까운데 안 보일 때 / 알아챘을 때 토스트 |
+| `onFlee` | 도망쳤을 때: `disperse` 흩어졌다가 먼 곳에서 (악마) / `retreat` 두 칸 물러남 (사람) |
+| `phantom`, `look`, `vanishAt`, `vanishText` | 싸우지 않는 환영, 그 모습의 몬스터, 이 거리 안이면 사라짐 (2), 그때 문구 |
+
+- 계단·엘리베이터 칸과 막는 오브젝트 칸에는 들어가지 않는다. `validate.py`가 칸·범위·몬스터를 검사한다.
+- `monsters.<id>.silhouette`: `{ "h": 0.66, "lift": 0.24, "eyes": [0.1, 0.06] }` — 벽 높이에 대한 형체 높이, 바닥에서 떠 있는 높이, 눈 위치(위에서부터·가운데서 옆으로, 형체 높이 비율).
 
 ### 선택 필드 (엔진 테스트 빌드에서 추가)
 - `intro`: 새 게임 시작 때 보여 줄 문구 배열
@@ -641,8 +826,9 @@ hospital-escape/
 - **벽 장식**: 거울
 - **바닥 그림**: 배수구
 - **몬스터 정면 그림**: ~~갓파, 로쿠로쿠비, 온모라키, 바포메트, 경비원~~ (ChatGPT 생성 그림으로 채움, 갓파·바포메트는 상태별 그림까지)
+- **전투 연출**: ~~타격·할퀴기·터짐·의례·봉인·정화·회복~~ (PVFX Foundry CC0, 할퀴기·의례는 PixelFX MIT)
 - **대화 초상화**: 간호사
-- **소리**: 발소리, 문, 셔터, 레버, 엘리베이터, 전투 시작, 세이브, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
+- **소리**: ~~발소리, 문, 셔터, 레버, 전투 시작, 세이브, 타격·주술~~ (itch.io CC0 팩), 엘리베이터, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
 
 ## 아직 정하지 않은 것
 

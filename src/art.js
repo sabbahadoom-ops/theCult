@@ -257,6 +257,68 @@
       return cache['s:' + model];
     },
     has: id => !!MONSTERS[id],
+    // 전투 연출 시트: { w, h, data, def: { size, pivot, frames: [[x, y, w, h, ms], …] } } 또는 null
+    fx(name) { return cache['fx:' + name] || null; },
+
+    // 상자 오브젝트의 앞면 그림 (scenario faces.<model>.image). 없으면 null → 렌더러는 원래 무늬를 쓴다.
+    //   side: 그림 좌우 가장자리의 평균 색 (상자 옆면·윗면 색으로 쓴다)
+    face(model) {
+      const f = cache['f:' + model];
+      if (!f) return null;
+      if (!f.side) {
+        let r = 0, g = 0, b = 0, n = 0;
+        const band = Math.max(1, Math.round(f.w * 0.1));
+        for (let y = 0; y < f.h; y++) for (const x0 of [0, f.w - band]) for (let x = x0; x < x0 + band; x++) {
+          const i = (y * f.w + x) * 4;
+          if (f.data[i + 3] < 200) continue;
+          r += f.data[i]; g += f.data[i + 1]; b += f.data[i + 2]; n++;
+        }
+        f.side = n ? [r / n, g / n, b / n] : [128, 128, 128];
+      }
+      return f;
+    },
+    // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
+    //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
+    //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
+    silhouette(id) {
+      const src = this.monster(id);
+      const key = 'sil:' + id, old = cache[key];
+      if (old && old.src === src) return old;
+      const SH = 72, R = 3;
+      const sh = SH, sw = Math.max(8, Math.round(src.w * SH / src.h));
+      const W = sw + R * 4, H = sh + R * 4;
+      let a = new Float32Array(W * H);
+      // 상자 평균으로 줄인다
+      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+        const x0 = Math.floor(x * src.w / sw), x1 = Math.max(x0 + 1, Math.floor((x + 1) * src.w / sw));
+        const y0 = Math.floor(y * src.h / sh), y1 = Math.max(y0 + 1, Math.floor((y + 1) * src.h / sh));
+        let sum = 0, n = 0;
+        for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { sum += src.data[(yy * src.w + xx) * 4 + 3]; n++; }
+        a[(y + R * 2) * W + x + R * 2] = sum / n / 255;
+      }
+      // 상자 흐림 두 번 (가우스 비슷하게)
+      const blur = (inp) => {
+        const tmp = new Float32Array(W * H), out = new Float32Array(W * H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0; for (let k = -R; k <= R; k++) { const xx = x + k; if (xx >= 0 && xx < W) s += inp[y * W + xx]; }
+          tmp[y * W + x] = s / (2 * R + 1);
+        }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0; for (let k = -R; k <= R; k++) { const yy = y + k; if (yy >= 0 && yy < H) s += tmp[yy * W + x]; }
+          out[y * W + x] = s / (2 * R + 1);
+        }
+        return out;
+      };
+      a = blur(blur(a));
+      // R: 가장자리 세기 (번진 테두리에서 가장 크다), A: 짙기
+      const data = new Uint8ClampedArray(W * H * 4);
+      for (let i = 0; i < W * H; i++) {
+        const v = Math.min(1, a[i] * 1.35);   // 가운데는 짙게, 가장자리만 번지게
+        const rim = Math.min(1, 4 * a[i] * (1 - a[i]) * 1.15);
+        data[i * 4] = rim * 255; data[i * 4 + 1] = 0; data[i * 4 + 2] = 0; data[i * 4 + 3] = v * 255;
+      }
+      return (cache[key] = { w: W, h: H, data, src, pad: R * 2, core: sh });
+    },
     // 시나리오의 그림을 읽어 임시 그림 대신 쓴다. 단일 파일 빌드는 HE_BUNDLE.images에 들어 있다.
     //   monsters.<id>.image          기본 정면 그림
     //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula).
@@ -284,6 +346,12 @@
           });
         }
       }
+      for (const [model, fc] of Object.entries(sc.faces || {})) {
+        if (fc.image) add('f:' + model, fc.image, FACE_H);
+        for (const k of ['open', 'end']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면
+      }
+      // 전투 연출 스프라이트 시트 (data/fx.json) — 줄이지 않고 그대로 (렌더러가 프레임을 잘라 키운다)
+      for (const [name, d] of Object.entries(world.fx || {})) if (d && d.image) add('fx:' + name, d.image, Infinity, { def: d });
       for (const [model, sp] of Object.entries(sc.sprites || {})) {
         if (!sp.image) continue;
         const proc = this.sprite(model);
@@ -296,7 +364,7 @@
   // 전투 화면에서 가장 크게 그리는 높이(보스 192px)에 맞춰 미리 부드럽게 줄여 둔다.
   // 렌더러는 이 픽셀을 가까운 점으로 뽑으므로, 원본(256px)을 그대로 쓰면 하프톤 무늬가 자글거린다.
   // 빌보드는 바로 앞 칸에서도 화면 높이 80px 남짓이라 더 작게 둔다.
-  const ART_H = 192, SPRITE_H = 128;
+  const ART_H = 192, SPRITE_H = 128, FACE_H = 192;
   function fromImage(url, maxH) {
     return new Promise((resolve, reject) => {
       const img = new root.Image();

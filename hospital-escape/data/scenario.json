@@ -56,6 +56,7 @@
       "wallSideShade": 0.82,
       "flicker": 0.08,
       "inkColor": "#1c2420",
+      "paperColor": "#dcdccc",
       "darkZone": {
         "fogDistance": 1.6,
         "fogColor": "#000000"
@@ -71,17 +72,33 @@
     "hairpin": {
       "name": "머리핀",
       "kind": "key",
-      "desc": "구부러진 머리핀. 간단한 자물쇠라면 딸 수 있을 것 같다."
+      "desc": "구부러진 머리핀. 간단한 자물쇠라면 딸 수 있을 것 같다.",
+      "doneWhen": {
+        "door": "4F:1"
+      }
     },
     "nurse_key": {
       "name": "간호사실 열쇠",
       "kind": "key",
-      "desc": "3층 간호사실 열쇠."
+      "desc": "3층 간호사실 열쇠.",
+      "doneWhen": {
+        "door": "3F:3"
+      }
     },
     "card_lv1": {
       "name": "보안 카드키 Lv1",
       "kind": "key",
-      "desc": "병동 출입용."
+      "desc": "병동 출입용.",
+      "doneWhen": {
+        "all": [
+          {
+            "door": "3F:1"
+          },
+          {
+            "door": "3F:2"
+          }
+        ]
+      }
     },
     "card_lv2": {
       "name": "보안 카드키 Lv2",
@@ -112,7 +129,8 @@
     "incense": {
       "name": "선향",
       "kind": "key",
-      "desc": "가는 향 묶음. 온모라키 앞에서 피우면 넋을 달랠 수 있다."
+      "desc": "가는 향 묶음. 온모라키 앞에서 피우면 넋을 달랠 수 있다.",
+      "bag": "use"
     },
     "iv_pole": {
       "name": "부러진 링거대",
@@ -204,8 +222,23 @@
           "text": "갓파를 마주 보고 천천히 고개를 숙였다.",
           "spillText": "{name}도 엉겁결에 따라 고개를 숙인다. 접시의 물이 바닥으로 쏟아졌다!",
           "bowedText": "{name}가 쏟아진 물을 내려다보며 허둥댄다."
+        },
+        "pledge": {
+          "requires": {
+            "flag": "know_kappa_pledge"
+          },
+          "label": "증서를 받는다",
+          "how": "증서",
+          "text": "마른 접시를 감싸 쥔 갓파 앞에 종이와 펜을 내밀었다.",
+          "passText": "{name}가 물갈퀴 손으로 삐뚤빼뚤 무언가 적더니, 종이를 내밀고 뒷걸음질 친다.",
+          "resolvedText": "갓파의 증서를 받았다. 이 병원의 갓파는 더 이상 사람을 끌고 가지 않는다.",
+          "expMult": 0
         }
-      }
+      },
+      "silhouette": {
+        "h": 0.66
+      },
+      "resolveExp": 25
     },
     "rokurokubi": {
       "name": "로쿠로쿠비",
@@ -245,8 +278,23 @@
         },
         "knowStates": {
           "flag": "know_rokurokubi"
+        },
+        "hide": {
+          "requires": {
+            "flag": "know_rokurokubi_body"
+          },
+          "label": "몸통을 숨긴다",
+          "how": "몸 숨기기",
+          "text": "잠든 듯 늘어진 몸통을 끌어다 커튼 뒤 빈 침대에 눕히고 이불을 덮었다.",
+          "passText": "천장에서 내려온 {name}의 머리가 제 몸이 있던 자리를 더듬다가, 길게 울며 흩어졌다.",
+          "resolvedText": "돌아갈 몸을 잃은 머리는 새벽을 넘기지 못한다. 이 병원의 로쿠로쿠비는 사라졌다.",
+          "expMult": 0
         }
-      }
+      },
+      "silhouette": {
+        "h": 1.0
+      },
+      "resolveExp": 30
     },
     "onmoraki": {
       "name": "온모라키",
@@ -291,7 +339,12 @@
         "knowStates": {
           "flag": "know_onmoraki"
         }
-      }
+      },
+      "silhouette": {
+        "h": 0.72,
+        "lift": 0.24
+      },
+      "resolveExp": 30
     },
     "guard": {
       "name": "조직 경비원",
@@ -316,7 +369,10 @@
           "label": "암호를 댄다",
           "text": "\"…남은 별은 셋.\"",
           "passText": "{name}가 멈칫하더니 손전등을 내리고 길을 비켜 준다.",
-          "expMult": 0.5
+          "expMult": 0.5,
+          "how": "암호",
+          "resolve": true,
+          "resolvedText": "무전기에서 \"확인. 그쪽은 아군.\" 하는 소리가 흘러나온다. 이제 경비원들은 당신을 막지 않는다."
         },
         "normal": {
           "label": "손전등",
@@ -332,7 +388,11 @@
         "knowStates": {
           "flag": "know_guard_code"
         }
-      }
+      },
+      "silhouette": {
+        "h": 1.0
+      },
+      "resolveExp": 15
     },
     "baphomet": {
       "name": "바포메트",
@@ -430,6 +490,14 @@
             "text": "원을 비추던 빛이 꺼져 있다. 그것의 윤곽이 흐릿하게 떨린다."
           }
         ]
+      },
+      "silhouette": {
+        "h": 1.0
+      },
+      "blood": {
+        "hpPer": 4,
+        "cap": 40,
+        "text": "바닥의 원이 그동안 흘린 피를 머금고 검붉게 젖어 있다. (쓰러뜨린 것 {n})"
       }
     },
     "_note": "능력치는 진행 테스트용 임시값. 전투 사양이 정해지면 교체."
@@ -438,6 +506,91 @@
     "nurse": {
       "image": "art/nurse.png",
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음"
+    }
+  },
+  "faces": {
+    "cabinet": {
+      "image": "art/obj-cabinet.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "locker": {
+      "image": "art/obj-locker.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "vending_machine": {
+      "image": "art/obj-vending_machine.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "file_cabinet": {
+      "image": "art/obj-file_cabinet.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "safe": {
+      "image": "art/obj-safe.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "shelf": {
+      "image": "art/obj-shelf.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "generator_panel": {
+      "image": "art/obj-generator_panel.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "control_panel": {
+      "image": "art/obj-control_panel.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "first_aid_box": {
+      "image": "art/obj-first_aid_box.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "payphone": {
+      "image": "art/obj-payphone.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "terminal": {
+      "image": "art/obj-terminal.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "fire_cabinet": {
+      "image": "art/obj-fire_cabinet.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄",
+      "open": "art/obj-fire_cabinet-open.png"
+    },
+    "television": {
+      "image": "art/obj-television.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "monitor": {
+      "image": "art/obj-monitor.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "mirror": {
+      "image": "art/obj-mirror.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "bed": {
+      "image": "art/obj-bed.png",
+      "end": "art/obj-bed-end.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "operating_table": {
+      "image": "art/obj-operating_table.png",
+      "end": "art/obj-operating_table-end.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "lab_desk": {
+      "image": "art/obj-lab_desk.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "reception_desk": {
+      "image": "art/obj-reception_desk.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "instrument_cart": {
+      "image": "art/obj-instrument_cart.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
   "encounterTables": {
@@ -464,6 +617,151 @@
         "onmoraki"
       ]
     ]
+  },
+  "journalTopics": [
+    {
+      "id": "kappa",
+      "monster": "kappa",
+      "unknown": "젖은 것"
+    },
+    {
+      "id": "rokurokubi",
+      "monster": "rokurokubi",
+      "unknown": "목이 긴 누나"
+    },
+    {
+      "id": "onmoraki",
+      "monster": "onmoraki",
+      "unknown": "새 우는 소리"
+    },
+    {
+      "id": "guard",
+      "monster": "guard",
+      "unknown": "경비원"
+    },
+    {
+      "id": "baphomet",
+      "monster": "baphomet",
+      "unknown": "4층에서 나온 것"
+    }
+  ],
+  "companions": {
+    "nurse": {
+      "name": "간호사",
+      "when": {
+        "flag": "nurse_joined"
+      },
+      "afterBattle": {
+        "chance": 0.45,
+        "heal": [
+          6,
+          12
+        ],
+        "texts": [
+          "상처 좀 볼게요. …깊지 않아요.",
+          "가만있어요, 붕대 감을게요.",
+          "숨 고르고 가요. 피는 멈췄어요.",
+          "손 줘 봐요. 소독할게요."
+        ]
+      },
+      "lines": {
+        "event:3F:g": [
+          "\"그 카드면 동쪽 병동 문 두 개를 다 열 수 있어요.\"",
+          "\"감염 구역이라고 막아 둔 거지, 안에 환자분들이… 아직 계실지도 몰라요.\""
+        ],
+        "event:3F:h": "\"스테이션 단말기는 비상 전원이라 아직 살아 있어요. 여기서 숨 좀 돌려요.\"",
+        "event:3F:i": "\"수간호사님은 열쇠를 늘 거기 거셨어요. 밤마다 그걸 들고 2층으로 내려가셨죠. 방울 소리가 복도 끝에서도 들렸어요.\"",
+        "event:3F:j": "\"붕대는 아껴 써요. 2층 공급실에 더 있을 거예요.\"",
+        "event:3F:k": [
+          "\"301호 아이 그림이에요. 그 애는 밤마다 복도에 목 긴 누나가 다닌다고 했어요.\"",
+          "\"다들 꿈이라고 했는데… 그림 속 누나, 도끼 앞에서만 울고 있네요.\""
+        ],
+        "event:3F:l": [
+          "\"306호 기록지예요. 그날 밤 근무, 저도 있었어요.\"",
+          "\"몸을 옮겨 둔 날 새벽까지 복도에서 울음소리가 났어요. 제 몸을 찾는 것 같았어요. 그 뒤로 306호에는 아무도 안 들어가요.\""
+        ],
+        "event:3F:m": "\"…동전만 있으면 커피라도 뽑아 드리고 싶네요.\"",
+        "event:3F:n": "\"이 방 환자분은 지난주에 퇴원… 했다고 들었어요. 짐은 그대로네요.\"",
+        "event:3F:p": "\"곰인형 배를 누가 뜯었네요. 그 애 솜씨예요. 숨기는 걸 좋아했거든요.\"",
+        "event:3F:s": {
+          "if": {
+            "item": "fire_axe"
+          },
+          "then": "\"도끼… 손 조심하세요. 그런 거 휘두르는 사람 처음 봐요.\""
+        },
+        "floor:3F": "\"3층은 제가 일하던 층이에요. 길은 제가 알아요.\"",
+        "floor:2F": [
+          "\"2층은 수술 구역이에요. 불 꺼진 서쪽은 가까이 가지 마세요.\"",
+          "\"…새 울음, 들리죠? 저기서 나요.\""
+        ],
+        "event:2F:k": "\"'남은 별은 셋'… 경비원들 무전에서 들은 적 있어요. 그게 암호였구나.\"",
+        "event:2F:j": [
+          "\"수간호사님 글씨예요.\"",
+          "\"회복실… 수술 끝나고 끝내 못 깨어난 분들이 마지막으로 누워 계셨던 곳이에요.\""
+        ],
+        "event:2F:l": {
+          "if": {
+            "flag": "power_on"
+          },
+          "then": "\"불이 들어왔어요! …그런데 수술실 쪽에서 날갯짓 소리가 더 커졌어요.\""
+        },
+        "event:2F:o": {
+          "if": {
+            "not": {
+              "resolved": "onmoraki"
+            }
+          },
+          "then": "\"여기예요. 수간호사님이 향을 올리던 자리. 이름 없는 팔찌들, 다 수술실에서 넘어온 분들 거예요.\""
+        },
+        "event:2F:n": [
+          "\"이 원… 4층에서 내려오던 날 밤에도 바닥에 있었어요.\"",
+          "\"0413은 연구실장님 생일이에요. 금고 비밀번호도 늘 그거였대요.\""
+        ],
+        "event:2F:m": "\"Lv2면 엘리베이터가 움직여요. 1층으로 내려갈 수 있어요!\"",
+        "event:2F:r": "\"네일건? 공사하던 분들이 두고 간 거예요. 발전기 옆에 충전 단자가 있어요.\"",
+        "event:2F:p": "\"판독실이에요. 엑스레이 사진들… 다 같은 사람 손이네요. 손가락이 일곱 개.\"",
+        "floor:1F": [
+          "\"1층… 정문만 지나면 밖이에요.\"",
+          "\"그런데 들려요? 바닥 밑에서 누가 숨 쉬는 것 같아요.\""
+        ],
+        "event:1F:b": "\"제 립스틱 색이에요. …아니, 아니에요. 전 여기 온 적 없어요.\"",
+        "event:1F:c": "\"석 달 전… 병원이 문 닫았다고 들은 날이에요. 그런데 우린 계속 근무했어요. 이상하죠, 아무도 이상하다고 안 했어요.\"",
+        "event:1F:e": {
+          "if": {
+            "flag": "lobby_circle_off"
+          },
+          "then": "\"불 끄길 잘했어요. 저 원이 빛나는 밤이면 4층에서 뭔가 내려왔어요.\""
+        },
+        "event:1F:f": "\"재단 이름이 지워져 있네요. 월급 명세서에도 이름이 없었어요.\"",
+        "event:1F:h": "\"전화… 걸 데가 생각이 안 나요. 집 번호가 기억이 안 나요.\"",
+        "event:1F:i": "\"○○의료재단… 412번 환자분 입원 서류에도 그 도장이 찍혀 있었어요.\"",
+        "event:1F:d": "\"아드레날린이에요. 쓰러질 것 같으면 그걸로 버텨요. 제가 놔 드릴게요.\"",
+        "floor:4F": "\"4층… 저 여기 처음 와요. 다들 4층은 묻지 말라고 했어요.\"",
+        "event:4F:e": {
+          "if": {
+            "item": "research_log"
+          },
+          "then": "\"그릇이 412라니… 환자분 번호잖아요. 무슨 뜻이에요?\""
+        },
+        "event:4F:h": "\"가족 연락 불필요… 이런 비고는 처음 봐요.\"",
+        "event:4F:i": "\"환자분 침대예요. 누가 계속 보고 있었던 거네요.\"",
+        "battle:kappa": "\"저게 4층의 07…? 머리 위 접시가 반짝여요.\"",
+        "battle:rokurokubi": "\"306호 분이에요…! 목이 천장에 닿으면 몸은 잠든 것처럼 돼요.\"",
+        "battle:onmoraki": "\"새 울음이… 사람 목소리 같아요. 수술실에서 돌아가신 분들 목소리 같아요.\"",
+        "battle:guard": "\"재단 경비원이에요. 교대할 때마다 이상한 말을 주고받았어요.\"",
+        "battle:baphomet": "\"저게… 4층에서 나온 그거예요. 굳어 있을 땐 때리지 마세요, 제발.\"",
+        "resolve:kappa": "\"07이 사람한테 종이를 내미는 건 처음 봐요.\"",
+        "resolve:rokurokubi": [
+          "\"머리가 몸을 못 찾았어요…\"",
+          "\"불쌍해요. 그래도 이제 그 울음소리는 안 들리겠죠.\""
+        ],
+        "resolve:onmoraki": [
+          "\"새 소리가 그쳤어요.\"",
+          "\"수간호사님이 하시던 걸… 우리가 했네요.\""
+        ],
+        "resolve:guard": "\"무전기에서 '아군'이래요. 이제 저 사람들이 길을 막진 않을 거예요.\""
+      }
+    }
   },
   "flags": {
     "nurse_met": {
@@ -538,6 +836,18 @@
     "saw_drawing": {
       "scope": "global",
       "desc": "3층 301호 아이 그림을 봄 (소방도끼 서브퀘스트)"
+    },
+    "onmoraki_mourned": {
+      "scope": "global",
+      "desc": "2층 회복실에서 공양했다 (온모라키 해결, 수술실 문)"
+    },
+    "know_kappa_pledge": {
+      "scope": "global",
+      "desc": "갓파 관리 수칙 3번을 읽음 (마른 갓파에게서 증서를 받는다)"
+    },
+    "know_rokurokubi_body": {
+      "scope": "global",
+      "desc": "306호 기록지의 2시 10분 기록을 읽음 (목이 나간 사이 몸통 숨기기)"
     }
   },
   "sharedRules": [
@@ -556,6 +866,8 @@
         "tint": "#e6c4bc",
         "fogDistance": 4.0,
         "flicker": 0.15,
+        "inkColor": "#2a1210",
+        "paperColor": "#ecd2c6",
         "note": "비상등만 켜진 붉은 조명"
       },
       "doors": {
@@ -665,6 +977,20 @@
         }
       ],
       "zones": [],
+      "wanderers": [
+        {
+          "id": "phantom_kappa",
+          "phantom": true,
+          "look": "kappa",
+          "at": [
+            9,
+            5
+          ],
+          "dir": "W",
+          "vanishAt": 2,
+          "vanishText": "젖은 형체가 실험실 문 쪽으로 미끄러지듯 사라졌다. 물 비린내만 남았다."
+        }
+      ],
       "events": {
         "a": {
           "trigger": "examine",
@@ -756,6 +1082,7 @@
             {
               "journal": {
                 "id": "solve_coagula",
+                "topic": "baphomet",
                 "title": "실험 기록 07의 메모",
                 "text": "현현체는 녹아 흐르는 상태(SOLVE)와 돌처럼 굳는 상태(COAGULA)를 일정한 주기로 오간다."
               }
@@ -807,14 +1134,21 @@
               "text": "'1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것.'"
             },
             {
+              "text": "'3. 접시가 마른 07이 종이를 찾으면 내어 줄 것. 07이 쓴 종이는 금고에 보관한다. 그 종이가 있는 동안 07은 물가로 사람을 끌고 가지 않았다.'"
+            },
+            {
               "journal": {
                 "id": "kappa_rules",
+                "topic": "kappa",
                 "title": "피험체 07 관리 수칙",
-                "text": "1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것."
+                "text": "1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것. 3. 접시가 마른 07이 종이를 찾으면 내어 줄 것. 07이 쓴 종이가 있는 동안 07은 사람을 끌고 가지 않았다."
               }
             },
             {
               "setFlag": "know_kappa_plate"
+            },
+            {
+              "setFlag": "know_kappa_pledge"
             }
           ]
         },
@@ -866,6 +1200,7 @@
                               {
                                 "journal": {
                                   "id": "seal_method",
+                                  "topic": "baphomet",
                                   "title": "실험 기록 원본",
                                   "text": "찢어진 현현체는 소환에 쓴 그릇의 이름으로 다시 묶을 수 있다. 그릇: 피험체 412."
                                 }
@@ -965,9 +1300,9 @@
         "i": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "monitor",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -1170,9 +1505,10 @@
         "l": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "terminal",
-            "blocking": true
+            "blocking": false,
+            "facing": "N"
           },
           "do": [
             {
@@ -1206,6 +1542,8 @@
       "map": "maps/3F.txt",
       "biome": "hospital",
       "lighting": {
+        "inkColor": "#14211c",
+        "paperColor": "#dfe2d2",
         "note": "형광등 일부만 켜짐 (기본 병원 조명)"
       },
       "doors": {
@@ -1377,6 +1715,72 @@
           "rate": 0.08
         }
       ],
+      "wanderers": [
+        {
+          "id": "kappa_pair",
+          "party": [
+            "kappa",
+            "kappa"
+          ],
+          "spawn": [
+            [
+              9,
+              6
+            ],
+            [
+              9,
+              7
+            ],
+            [
+              9,
+              3
+            ]
+          ],
+          "area": [
+            8,
+            0,
+            11,
+            11
+          ],
+          "pace": 0.5,
+          "chasePace": 0.75,
+          "sense": 2,
+          "noise": "젖은 발소리가 철벅거린다. 가까이 있다.",
+          "alert": "철벅거리던 발소리가 이쪽으로 방향을 튼다."
+        },
+        {
+          "id": "rokurokubi",
+          "party": [
+            "rokurokubi"
+          ],
+          "spawn": [
+            [
+              8,
+              9
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              7,
+              9
+            ]
+          ],
+          "area": [
+            5,
+            8,
+            11,
+            11
+          ],
+          "pace": 0.34,
+          "chasePace": 0.5,
+          "sense": 2,
+          "senseWalls": true,
+          "noise": "천장 쪽에서 무언가 길게 스치는 소리가 난다.",
+          "alert": "벽 너머로 목이 넘어와 이쪽을 내려다본다."
+        }
+      ],
       "events": {
         "k": {
           "trigger": "examine",
@@ -1401,6 +1805,7 @@
             {
               "journal": {
                 "id": "child_drawing",
+                "topic": "rokurokubi",
                 "title": "301호 아이의 그림",
                 "text": "목이 긴 누나와 빨간 상자(소화전함) 속 도끼. 소화전함 열쇠는 곰인형 배 속에 — 곰인형은 휴게실 소파에."
               }
@@ -1438,6 +1843,7 @@
                 {
                   "journal": {
                     "id": "nurse_testimony",
+                    "topic": "baphomet",
                     "title": "간호사의 증언",
                     "text": "4층에서 나온 것들은 굳어 있을 때 공격하면 오히려 더 커진다. 경비원들이 그렇게 당했다."
                   }
@@ -1453,7 +1859,7 @@
                   "count": 1
                 },
                 {
-                  "text": "\"…그리고 수간호사님. 매일 밤 2층에 내려가서 향을 피우셨어요. 수술실에서 돌아가신 분들 넋을 달랜다고. 그분이 안 보인 뒤로 2층에서 새 우는 소리가 나요.\""
+                  "text": "\"…그리고 수간호사님. 매일 밤 2층에 내려가서 향을 피우셨어요. 수술 끝나고 끝내 못 깨어난 분들 넋을 달랜다고. 그분이 안 보인 뒤로 2층에서 새 우는 소리가 나요.\""
                 },
                 {
                   "text": "\"수간호사님 사물함은 2층에 있고, 열쇠는 늘 동쪽 병동 약제실 선반에 걸어 두셨어요.\""
@@ -1461,8 +1867,9 @@
                 {
                   "journal": {
                     "id": "head_nurse",
+                    "topic": "onmoraki",
                     "title": "수간호사의 향",
-                    "text": "수간호사는 밤마다 2층에서 향을 피웠다. 사물함은 2층, 열쇠는 3층 동쪽 병동 약제실 선반. 그 뒤로 2층에서 새 우는 소리."
+                    "text": "수간호사는 밤마다 2층에서 향을 피웠다. 수술 뒤 끝내 깨어나지 못한 이들을 위해. 사물함은 2층, 열쇠는 3층 동쪽 병동 약제실 선반. 그분이 사라진 뒤로 2층에서 새 우는 소리."
                   }
                 },
                 {
@@ -1555,9 +1962,9 @@
         "h": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "terminal",
-            "blocking": true,
+            "blocking": false,
             "facing": "S"
           },
           "do": [
@@ -1701,17 +2108,24 @@
               "text": "침대 발치에 야간 관찰 기록지가 걸려 있다."
             },
             {
-              "text": "'0시 40분, 환자의 목이 다시 늘어남. 몸통은 잠든 듯 움직이지 않음. 몸을 흔들어 깨우자 목이 고무줄처럼 되돌아옴. — 늘어난 머리가 내려오기 전에 깨울 것.'"
+              "text": "'0시 40분, 환자의 목이 다시 늘어남. 몸통은 잠든 듯 움직이지 않음. 어깨를 흔들자 복도 끝에서 머리가 고무줄처럼 날아와 베개에 박혔다.'"
+            },
+            {
+              "text": "'2시 10분, 목이 나간 사이 몸통을 커튼 뒤 빈 침대로 옮겨 둠 (원장 지시). 머리는 새벽까지 병동을 떠돌며 제 몸을 찾아 울었다. 해 뜰 무렵 울음이 그쳤다. 몸통은 지금도 그 침대에 있다.'"
             },
             {
               "journal": {
                 "id": "rokurokubi_chart",
+                "topic": "rokurokubi",
                 "title": "야간 관찰 기록",
-                "text": "목이 늘어나 있는 동안 몸통은 잠든 듯 움직이지 않는다. 몸을 흔들어 깨우면(치면) 목이 되돌아온다. 늘어난 머리가 내려오기 전에."
+                "text": "0시 40분: 목이 늘어난 동안 몸통은 잠든 듯했다. 흔들자 머리가 고무줄처럼 날아와 제자리에 붙었다. 2시 10분: 목이 나간 사이 몸통을 다른 침대로 옮겨 두자, 머리는 새벽까지 제 몸을 찾아 울다가 해 뜰 무렵 그쳤다."
               }
             },
             {
               "setFlag": "know_rokurokubi"
+            },
+            {
+              "setFlag": "know_rokurokubi_body"
             }
           ]
         },
@@ -1763,17 +2177,32 @@
               },
               "then": [
                 {
-                  "text": "침대 커튼 너머로 목이 천천히, 너무 길게 늘어난다."
-                },
-                {
-                  "battle": {
-                    "enemies": [
-                      "rokurokubi"
-                    ]
-                  }
-                },
-                {
-                  "setSelf": "done"
+                  "if": {
+                    "resolved": "rokurokubi"
+                  },
+                  "then": [
+                    {
+                      "text": "커튼 너머 침대는 비어 있다. 베개에 긴 머리카락이 몇 올 남아 있다."
+                    },
+                    {
+                      "setSelf": "done"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "침대 커튼 너머로 목이 천천히, 너무 길게 늘어난다."
+                    },
+                    {
+                      "battle": {
+                        "enemies": [
+                          "rokurokubi"
+                        ]
+                      }
+                    },
+                    {
+                      "setSelf": "done"
+                    }
+                  ]
                 }
               ]
             }
@@ -1989,9 +2418,9 @@
         "s": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "fire_cabinet",
-            "blocking": true,
+            "blocking": false,
             "facing": "S"
           },
           "do": [
@@ -2026,8 +2455,9 @@
                     {
                       "journal": {
                         "id": "fire_axe",
+                        "topic": "rokurokubi",
                         "title": "소방도끼",
-                        "text": "베기. 늘어나는 목(로쿠로쿠비)은 둔기는 흘려보내지만 날붙이에는 약하다는 그림이었다."
+                        "text": "그림 속 목이 긴 누나는 도끼 앞에서만 울고 있었다. 망치를 든 아이 옆에서는 웃고 있었다."
                       }
                     },
                     {
@@ -2067,6 +2497,8 @@
       "map": "maps/2F.txt",
       "biome": "hospital",
       "lighting": {
+        "inkColor": "#16191e",
+        "paperColor": "#d8dad2",
         "note": "전원 복구 전: 서쪽 절반 정전(다크존). 복구 후: 기본 병원 조명"
       },
       "doors": {
@@ -2079,9 +2511,22 @@
         "2": {
           "type": "powered",
           "requires": {
-            "flag": "power_on"
+            "all": [
+              {
+                "flag": "power_on"
+              },
+              {
+                "flag": "onmoraki_mourned"
+              }
+            ]
           },
-          "lockedText": "수술실 자동문이다. 전원이 없어 꿈쩍도 않는다."
+          "lockedText": {
+            "if": {
+              "flag": "power_on"
+            },
+            "then": "자동문 센서에 불은 들어왔지만 문이 열리지 않는다. 유리 너머 수술실 안을 새 그림자 여럿이 맴돈다. 안쪽에서 무언가 문을 긁는다.",
+            "else": "수술실 자동문이다. 전원이 없어 꿈쩍도 않는다."
+          }
         }
       },
       "rooms": [
@@ -2213,13 +2658,117 @@
           "rate": 0.05
         }
       ],
+      "wanderers": [
+        {
+          "id": "onmoraki_dark",
+          "party": [
+            "onmoraki",
+            "onmoraki"
+          ],
+          "spawn": [
+            [
+              2,
+              7
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              1,
+              8
+            ]
+          ],
+          "area": [
+            0,
+            0,
+            5,
+            11
+          ],
+          "until": {
+            "flag": "power_on"
+          },
+          "pace": 0.75,
+          "chasePace": 0.85,
+          "sense": 2,
+          "noise": "어둠 속에서 젖은 날갯짓 소리가 맴돈다.",
+          "alert": "날갯짓 소리가 곧장 이쪽으로 다가온다!"
+        },
+        {
+          "id": "onmoraki",
+          "party": [
+            "onmoraki"
+          ],
+          "spawn": [
+            [
+              7,
+              2
+            ],
+            [
+              9,
+              7
+            ],
+            [
+              6,
+              9
+            ]
+          ],
+          "area": [
+            6,
+            0,
+            11,
+            11
+          ],
+          "pace": 0.6,
+          "chasePace": 0.9,
+          "sense": 2,
+          "noise": "머리 위에서 깃털 스치는 소리가 난다.",
+          "alert": "날갯짓 소리가 이쪽으로 꺾여 온다."
+        },
+        {
+          "id": "guard_patrol",
+          "party": [
+            "guard"
+          ],
+          "at": [
+            9,
+            2
+          ],
+          "dir": "W",
+          "patrol": [
+            [
+              2,
+              2
+            ],
+            [
+              2,
+              9
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              9,
+              2
+            ]
+          ],
+          "pace": 0.5,
+          "chasePace": 0.8,
+          "sense": 1,
+          "sight": 4,
+          "onFlee": "retreat",
+          "noise": "구둣발 소리가 일정한 간격으로 울린다.",
+          "alert": "손전등 불빛이 이쪽을 비춘다. \"거기 누구야!\""
+        }
+      ],
       "events": {
         "l": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "generator_panel",
-            "blocking": true,
+            "blocking": false,
             "facing": "E"
           },
           "do": [
@@ -2240,6 +2789,9 @@
                       {
                         "label": "올린다",
                         "do": [
+                          {
+                            "sfx": "power"
+                          },
                           {
                             "setFlag": "power_on"
                           },
@@ -2271,8 +2823,9 @@
                               {
                                 "journal": {
                                   "id": "nailgun",
+                                  "topic": "onmoraki",
                                   "title": "네일건",
-                                  "text": "사격. 못이 있어야 쏜다. 날아다니는 것(온모라키)에게는 휘두르는 것보다 쏘는 게 낫다."
+                                  "text": "충전한 네일건. 못이 있어야 쏜다. 팔을 휘둘러 닿지 않는 높이도 이걸로는 닿는다."
                                 }
                               }
                             ]
@@ -2310,8 +2863,9 @@
                     {
                       "journal": {
                         "id": "nailgun",
+                        "topic": "onmoraki",
                         "title": "네일건",
-                        "text": "사격. 못이 있어야 쏜다. 날아다니는 것(온모라키)에게는 휘두르는 것보다 쏘는 게 낫다."
+                        "text": "충전한 네일건. 못이 있어야 쏜다. 팔을 휘둘러 닿지 않는 높이도 이걸로는 닿는다."
                       }
                     }
                   ],
@@ -2432,6 +2986,7 @@
             {
               "journal": {
                 "id": "ritual_words",
+                "topic": "baphomet",
                 "title": "수술실 바닥의 원",
                 "text": "원 안에 SOLVE와 COAGULA. '굳었을 때 원의 말을 거꾸로 읊으면 형체가 찢어진다.' 원 가장자리의 숫자 0413."
               }
@@ -2468,7 +3023,7 @@
                       "text": "수간호사 사물함을 열었다. 붕대와 선향 한 묶음이 들어 있다. 묶음에 쪽지가 끼워져 있다."
                     },
                     {
-                      "text": "'수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. — 수간호사'"
+                      "text": "'수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면, 그분들이 마지막으로 누워 계셨던 회복실 침대 머리맡에 향을 올려 드릴 것. — 수간호사'"
                     },
                     {
                       "give": "bandage",
@@ -2481,8 +3036,9 @@
                     {
                       "journal": {
                         "id": "incense_note",
+                        "topic": "onmoraki",
                         "title": "선향 묶음의 쪽지",
-                        "text": "수술실에서 돌아가신 분들께. 밤에 새 우는 소리가 들리면 향을 피워 드릴 것. (온모라키 — 공양받지 못한 넋)"
+                        "text": "수술실에서 돌아가신 분들께. 새 우는 소리가 들리면, 그분들이 마지막으로 누워 계셨던 회복실 침대 머리맡에 향을 올려 드릴 것."
                       }
                     },
                     {
@@ -2537,8 +3093,9 @@
                 {
                   "journal": {
                     "id": "guard_code",
+                    "topic": "guard",
                     "title": "경비 교대 암호",
-                    "text": "\"남은 별은 셋.\" 경비원에게 대면 같은 편으로 알고 비켜 준다."
+                    "text": "\"남은 별은 셋.\" 메모 아래 줄: '교대 때 이 말을 못 대는 놈은 침입자로 본다.'"
                   }
                 },
                 {
@@ -2574,17 +3131,32 @@
               },
               "then": [
                 {
-                  "text": "검사실 그늘에서 경비원이 경봉을 뽑아 든다. \"412번. 침대로 돌아가.\""
-                },
-                {
-                  "battle": {
-                    "enemies": [
-                      "guard"
-                    ]
-                  }
-                },
-                {
-                  "setSelf": "done"
+                  "if": {
+                    "resolved": "guard"
+                  },
+                  "then": [
+                    {
+                      "text": "검사실의 경비원이 무전기를 들어 보이고는 고개를 까딱하며 비켜 선다."
+                    },
+                    {
+                      "setSelf": "done"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "검사실 그늘에서 경비원이 경봉을 뽑아 든다. \"412번. 침대로 돌아가.\""
+                    },
+                    {
+                      "battle": {
+                        "enemies": [
+                          "guard"
+                        ]
+                      }
+                    },
+                    {
+                      "setSelf": "done"
+                    }
+                  ]
                 }
               ]
             }
@@ -2594,10 +3166,71 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "bed",
             "blocking": true
           },
           "do": [
+            {
+              "if": {
+                "resolved": "onmoraki"
+              },
+              "then": [
+                {
+                  "text": "향꽂이의 선향은 다 타고 재만 남았다. 회복실이 조용하다."
+                }
+              ],
+              "else": [
+                {
+                  "text": "회복실 침대. 머리맡에 작은 향꽂이가 놓여 있다. 타다 만 선향 몇 대와, 이름 칸이 빈 환자 팔찌가 한 줌."
+                },
+                {
+                  "if": {
+                    "flag": "know_onmoraki"
+                  },
+                  "then": [
+                    {
+                      "text": "수간호사가 향을 올리던 자리다."
+                    },
+                    {
+                      "choice": {
+                        "prompt": "향을 올린다?",
+                        "options": [
+                          {
+                            "label": "향을 올린다",
+                            "do": [
+                              {
+                                "text": "타다 만 선향에 불을 붙였다. 가는 연기가 회복실 천장으로 올라간다."
+                              },
+                              {
+                                "text": "2층 곳곳에서 들리던 새 울음이 하나씩 그친다. 수술실 쪽에서 무언가 날개를 접는 소리가 났다."
+                              },
+                              {
+                                "setFlag": "onmoraki_mourned"
+                              },
+                              {
+                                "resolve": {
+                                  "monster": "onmoraki",
+                                  "how": "공양"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "label": "그만둔다",
+                            "do": []
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "누군가 여기서 오래 향을 피웠던 것 같다."
+                    }
+                  ]
+                }
+              ]
+            },
             {
               "if": {
                 "not": {
@@ -2606,7 +3239,7 @@
               },
               "then": [
                 {
-                  "text": "회복실 침대 밑에서 붕대를 찾았다."
+                  "text": "침대 밑에서 붕대를 찾았다."
                 },
                 {
                   "give": "bandage",
@@ -2614,14 +3247,6 @@
                 },
                 {
                   "setSelf": "opened"
-                },
-                {
-                  "setObjectState": "open"
-                }
-              ],
-              "else": [
-                {
-                  "text": "비어 있다."
                 }
               ]
             }
@@ -2829,6 +3454,8 @@
       "biome": "hospital",
       "lighting": {
         "tint": "#c8d4e6",
+        "inkColor": "#111a2c",
+        "paperColor": "#d4dde8",
         "note": "새벽 직전의 푸른 빛이 정문으로 스며듦"
       },
       "doors": {
@@ -2978,9 +3605,10 @@
         "b": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "mirror",
-            "blocking": true
+            "blocking": false,
+            "facing": "E"
           },
           "do": [
             {
@@ -3007,9 +3635,10 @@
         "d": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "first_aid_box",
-            "blocking": true
+            "blocking": false,
+            "facing": "W"
           },
           "do": [
             {
@@ -3044,9 +3673,9 @@
         "e": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "control_panel",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -3128,6 +3757,7 @@
                           {
                             "journal": {
                               "id": "lobby_circle",
+                              "topic": "baphomet",
                               "title": "경비실의 붉은 스위치",
                               "text": "로비 바닥의 원은 '의식용' 조명으로 빛나고 있었다. 스위치를 내려 빛을 껐다."
                             }
@@ -3198,9 +3828,9 @@
         "h": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "payphone",
-            "blocking": true,
+            "blocking": false,
             "facing": "W"
           },
           "do": [
@@ -3234,9 +3864,9 @@
         "i": {
           "trigger": "examine",
           "object": {
-            "render": "stack",
+            "render": "wall",
             "model": "television",
-            "blocking": true,
+            "blocking": false,
             "facing": "N"
           },
           "do": [
@@ -3352,6 +3982,30 @@
                   "then": [
                     {
                       "text": "손목의 이름표를 내려다본다. 412라는 숫자가 지워져 있다."
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "kills": {
+                      "lte": 0
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": "돌아보니 손이 깨끗하다. 이 병원에서 아무것도 죽이지 않았다."
+                    }
+                  ]
+                },
+                {
+                  "if": {
+                    "kills": {
+                      "gte": 6
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": "손에 묻은 것이 무엇의 피인지 더는 모르겠다. 원은 그 피를 다 받아 마셨다."
                     }
                   ]
                 },

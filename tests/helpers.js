@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const SRC = ['core', 'map', 'rules', 'script', 'combat', 'game', 'playtest'];
+const SRC = ['core', 'map', 'rules', 'script', 'combat', 'game', 'wander', 'playtest'];
 
 function loadEngine() {
   for (const f of SRC) require(path.join(ROOT, 'src', f + '.js'));
@@ -108,7 +108,9 @@ class Bot {
         const n = this.canStep(x, y, d);
         if (!n) continue;
         const [nx, ny, cost] = n;
-        const nc = c + cost + (this.isStepCell(nx, ny) && !goalFn(nx, ny) ? 60 : 0);
+        // 떠도는 실루엣이 있는 칸은 돌아갈 길이 있으면 피한다 (사람도 보이면 피하니까). avoidWanderers=false면 무시
+        const wander = this.avoidWanderers !== false && this.HE.Wander && this.HE.Wander.at(this.game, nx, ny) ? 40 : 0;
+        const nc = c + cost + wander + (this.isStepCell(nx, ny) && !goalFn(nx, ny) ? 60 : 0);
         if (nc < (dist.has(key(nx, ny)) ? dist.get(key(nx, ny)) : Infinity)) {
           dist.set(key(nx, ny), nc);
           prev.set(key(nx, ny), [key(x, y), d]);
