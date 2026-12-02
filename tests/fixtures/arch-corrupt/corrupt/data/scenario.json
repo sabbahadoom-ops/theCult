@@ -1,0 +1,1877 @@
+{
+  "_generated": {
+    "note": "자동 생성 파일 — 직접 고치지 말 것. building/building.original.json과 data/scenario.base.json을 고친 뒤 node tools/arch/export.js로 다시 만든다.",
+    "building": "hospital-412",
+    "schemaVersion": 1,
+    "source": {
+      "by": "archgen",
+      "version": "archgen-2.2",
+      "type": "hospital",
+      "seed": 412,
+      "attempt": 0,
+      "options": {}
+    },
+    "overlay": {
+      "source": {
+        "by": "corrupt",
+        "version": "corrupt-1",
+        "seed": 412,
+        "options": {
+          "profile": "strong",
+          "source": "4F"
+        }
+      },
+      "ops": [
+        "maze:cx_maze_4F_2",
+        "warp:cx_warp_4F_28",
+        "warp:cx_warp_4F_3",
+        "warp:cx_drop_4F_27",
+        "seal:cx_stitch_3F_1",
+        "oneway:cx_oneway_3F_9N",
+        "warp:cx_warp_3F_3",
+        "oneway:cx_oneway_2F_1E",
+        "warp:cx_warp_2F_3",
+        "warp:cx_fall_3F_4"
+      ]
+    }
+  },
+  "title": "해안 요양원 (침식 비교 테스트)",
+  "version": "fixture",
+  "intro": [
+    "생성기 v2.2 병원 seed 412에 침식 오버레이(strong)를 얹어 정상/침식을 비교하는 테스트용 시나리오.",
+    "4층 데이룸까지 간다: 2층 간호사실 열쇠로 4층 방화문을 열거나, 1층 경비실 차단기로 전원을 올려 동쪽 계단·엘리베이터를 쓴다."
+  ],
+  "biomes": {
+    "hospital": {
+      "wallTextures": [
+        "hospital_tile_a",
+        "hospital_tile_stained",
+        "hospital_tile_cracked",
+        "hospital_tile_bloodstain"
+      ],
+      "variantWeights": [
+        70,
+        15,
+        10,
+        5
+      ],
+      "floorTexture": "hospital_linoleum",
+      "ceilingTexture": "hospital_ceiling_panel",
+      "doorTextures": {
+        "D": "hospital_door",
+        "locked": "hospital_door_security",
+        "shutter": "hospital_shutter"
+      },
+      "fogColor": "#0c0f0e",
+      "fogDistance": 5,
+      "tint": "#d8e0d8",
+      "wallSideShade": 0.82,
+      "flicker": 0.08,
+      "inkColor": "#1c2420",
+      "darkZone": {
+        "fogDistance": 1.6,
+        "fogColor": "#000000"
+      }
+    }
+  },
+  "items": {
+    "ward_key": {
+      "name": "병동 방화문 열쇠",
+      "kind": "key",
+      "desc": "4층 병동 방화문 열쇠."
+    }
+  },
+  "flags": {
+    "power_on": {
+      "scope": "global",
+      "desc": "1층 경비실 차단기 (엘리베이터·동쪽 계단 셔터 전원)"
+    }
+  },
+  "damageTypes": {},
+  "monsters": {},
+  "sprites": {},
+  "encounterTables": {},
+  "start": {
+    "floor": "1F",
+    "x": 11,
+    "y": 7,
+    "dir": "N"
+  },
+  "floors": {
+    "4F": {
+      "title": "4층 병동",
+      "map": "maps/4F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "gate_1n": {
+          "type": "locked",
+          "requires": {
+            "item": "ward_key"
+          },
+          "lockedText": "병동 방화문이 잠겨 있다.",
+          "openText": "열쇠로 방화문을 열었다.",
+          "edge": [
+            8,
+            2,
+            "E"
+          ]
+        },
+        "gate_1s": {
+          "type": "locked",
+          "requires": {
+            "item": "ward_key"
+          },
+          "lockedText": "병동 방화문이 잠겨 있다.",
+          "openText": "열쇠로 방화문을 열었다.",
+          "edge": [
+            8,
+            5,
+            "E"
+          ]
+        },
+        "closed_ward_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            2,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_5": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              1,
+              6,
+              "N"
+            ],
+            [
+              3,
+              6,
+              "E"
+            ]
+          ]
+        },
+        "closed_isolation_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              10,
+              6,
+              "N"
+            ],
+            [
+              11,
+              6,
+              "E"
+            ]
+          ]
+        },
+        "closed_toilet_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            3,
+            4,
+            "S"
+          ]
+        },
+        "closed_treatment_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            6,
+            4,
+            "S"
+          ]
+        }
+      },
+      "rooms": [
+        {
+          "name": "병실",
+          "no": "401",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            0,
+            0,
+            3,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "402",
+          "rect": [
+            4,
+            0,
+            8,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "403",
+          "rect": [
+            9,
+            0,
+            12,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "404",
+          "rect": [
+            13,
+            0,
+            16,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "401",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            0,
+            6,
+            3,
+            7
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "402",
+          "rect": [
+            4,
+            6,
+            8,
+            7
+          ]
+        },
+        {
+          "name": "격리 병실",
+          "no": "403",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            9,
+            6,
+            11,
+            7
+          ]
+        },
+        {
+          "name": "데이룸",
+          "rect": [
+            12,
+            6,
+            16,
+            7
+          ]
+        },
+        {
+          "name": "화장실",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            2,
+            3,
+            4,
+            4
+          ]
+        },
+        {
+          "name": "처치실",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            5,
+            3,
+            7,
+            4
+          ]
+        },
+        {
+          "name": "린넨실",
+          "rect": [
+            9,
+            3,
+            10,
+            4
+          ]
+        },
+        {
+          "name": "간호사실",
+          "rect": [
+            11,
+            3,
+            14,
+            4
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            1,
+            3
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "mark": "A",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "내려간다 — 3F 3층 병동",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "3F",
+                          "at": "stairs_w",
+                          "dir": "N"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "elev": {
+          "trigger": "step",
+          "at": [
+            8,
+            4
+          ],
+          "kind": "elevator",
+          "label": "엘리베이터",
+          "mark": "E",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "4F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "3F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "2F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev",
+                      "dir": "S"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 들어오지 않는다."
+                }
+              ]
+            }
+          ]
+        },
+        "stairs_e": {
+          "trigger": "step",
+          "at": [
+            15,
+            3
+          ],
+          "kind": "stairs",
+          "label": "동쪽 계단",
+          "mark": "B",
+          "scene": {
+            "type": "stairs",
+            "label": "동쪽 계단",
+            "down": "open"
+          },
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "choice": {
+                    "prompt": "동쪽 계단",
+                    "options": [
+                      {
+                        "label": "내려간다 — 3F 3층 병동",
+                        "do": [
+                          {
+                            "teleport": {
+                              "floor": "3F",
+                              "at": "stairs_e",
+                              "dir": "N"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그만둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "text": "동쪽 계단 셔터가 내려와 있다. 전원이 필요하다."
+                }
+              ]
+            }
+          ]
+        },
+        "bed": {
+          "trigger": "step",
+          "at": [
+            14,
+            7
+          ],
+          "do": [
+            {
+              "text": "데이룸 소파 밑에서 건물 비상 탈출 경로가 적힌 쪽지를 찾았다."
+            },
+            {
+              "ending": "escape"
+            }
+          ]
+        },
+        "cx_warp_4F_28_a": {
+          "trigger": "step",
+          "at": [
+            16,
+            4
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  12,
+                  6
+                ],
+                "dir": "S"
+              }
+            }
+          ]
+        },
+        "cx_warp_4F_28_b": {
+          "trigger": "step",
+          "at": [
+            12,
+            6
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  16,
+                  4
+                ],
+                "dir": "N"
+              }
+            }
+          ]
+        },
+        "cx_warp_4F_3_a": {
+          "trigger": "step",
+          "at": [
+            12,
+            0
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  11,
+                  3
+                ],
+                "dir": "S"
+              }
+            }
+          ]
+        },
+        "cx_warp_4F_3_b": {
+          "trigger": "step",
+          "at": [
+            11,
+            3
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  12,
+                  0
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        },
+        "cx_drop_4F_27_a": {
+          "trigger": "step",
+          "at": [
+            14,
+            3
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  6,
+                  6
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "3F": {
+      "title": "3층 병동",
+      "map": "maps/3F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "closed_ward_2": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            5,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_3": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              9,
+              1,
+              "S"
+            ],
+            [
+              11,
+              1,
+              "E"
+            ]
+          ]
+        },
+        "closed_ward_4": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            13,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_5": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            6,
+            6,
+            "N"
+          ]
+        },
+        "closed_toilet_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            7,
+            4,
+            "S"
+          ]
+        },
+        "cx_stitch_3F_1": {
+          "type": "blocked",
+          "text": "방화문이 벽처럼 굳어 붙었다. 문틈 너머로 반대편 복도가 보인다.",
+          "edge": [
+            [
+              7,
+              2,
+              "E"
+            ],
+            [
+              7,
+              5,
+              "E"
+            ]
+          ]
+        },
+        "cx_oneway_3F_9N": {
+          "type": "oneway",
+          "pass": "N",
+          "text": "등 뒤에서 문이 저절로 닫혔다.",
+          "blockedText": "이쪽에서는 문이 열리지 않는다.",
+          "edge": [
+            14,
+            4,
+            "S"
+          ]
+        }
+      },
+      "rooms": [
+        {
+          "name": "병실",
+          "no": "301",
+          "rect": [
+            0,
+            0,
+            3,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "302",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            4,
+            0,
+            7,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "303",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            8,
+            0,
+            11,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "304",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            12,
+            0,
+            16,
+            1
+          ]
+        },
+        {
+          "name": "격리 병실",
+          "no": "301",
+          "rect": [
+            0,
+            6,
+            3,
+            7
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "302",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            4,
+            6,
+            7,
+            7
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "303",
+          "rect": [
+            8,
+            6,
+            11,
+            7
+          ]
+        },
+        {
+          "name": "데이룸",
+          "rect": [
+            12,
+            6,
+            16,
+            7
+          ]
+        },
+        {
+          "name": "처치실",
+          "rect": [
+            2,
+            3,
+            5,
+            4
+          ]
+        },
+        {
+          "name": "화장실",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            6,
+            3,
+            7,
+            4
+          ]
+        },
+        {
+          "name": "간호사실",
+          "rect": [
+            9,
+            3,
+            12,
+            4
+          ]
+        },
+        {
+          "name": "린넨실",
+          "rect": [
+            13,
+            3,
+            14,
+            4
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            1,
+            3
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "mark": "A",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "up": "open",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "올라간다 — 4F 4층 병동",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "4F",
+                          "at": "stairs_w",
+                          "dir": "N"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "내려간다 — 2F 2층 병동",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "2F",
+                          "at": "stairs_w",
+                          "dir": "N"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "elev": {
+          "trigger": "step",
+          "at": [
+            8,
+            4
+          ],
+          "kind": "elevator",
+          "label": "엘리베이터",
+          "mark": "E",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "4F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "3F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "2F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev",
+                      "dir": "S"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 들어오지 않는다."
+                }
+              ]
+            }
+          ]
+        },
+        "stairs_e": {
+          "trigger": "step",
+          "at": [
+            15,
+            3
+          ],
+          "kind": "stairs",
+          "label": "동쪽 계단",
+          "mark": "B",
+          "scene": {
+            "type": "stairs",
+            "label": "동쪽 계단",
+            "up": "open",
+            "down": "open"
+          },
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "choice": {
+                    "prompt": "동쪽 계단",
+                    "options": [
+                      {
+                        "label": "올라간다 — 4F 4층 병동",
+                        "do": [
+                          {
+                            "teleport": {
+                              "floor": "4F",
+                              "at": "stairs_e",
+                              "dir": "N"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "내려간다 — 2F 2층 병동",
+                        "do": [
+                          {
+                            "teleport": {
+                              "floor": "2F",
+                              "at": "stairs_e",
+                              "dir": "N"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그만둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "text": "동쪽 계단 셔터가 내려와 있다. 전원이 필요하다."
+                }
+              ]
+            }
+          ]
+        },
+        "cx_warp_3F_3_a": {
+          "trigger": "step",
+          "at": [
+            8,
+            2
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "3F",
+                "at": [
+                  7,
+                  5
+                ],
+                "dir": "W"
+              }
+            }
+          ]
+        },
+        "cx_warp_3F_3_b": {
+          "trigger": "step",
+          "at": [
+            7,
+            5
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "3F",
+                "at": [
+                  8,
+                  2
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        },
+        "cx_fall_3F_4_a": {
+          "trigger": "step",
+          "at": [
+            7,
+            2
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "4F",
+                "at": [
+                  6,
+                  0
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "2F": {
+      "title": "2층 병동",
+      "map": "maps/2F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "closed_ward_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            1,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_3": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            9,
+            1,
+            "S"
+          ]
+        },
+        "closed_ward_5": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              15,
+              1,
+              "S"
+            ],
+            [
+              13,
+              1,
+              "E"
+            ]
+          ]
+        },
+        "closed_isolation_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              6,
+              6,
+              "N"
+            ],
+            [
+              4,
+              7,
+              "E"
+            ]
+          ]
+        },
+        "closed_treatment_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            3,
+            3,
+            "N"
+          ]
+        },
+        "cx_oneway_2F_1E": {
+          "type": "oneway",
+          "pass": "E",
+          "text": "등 뒤에서 문이 저절로 닫혔다.",
+          "blockedText": "이쪽에서는 문이 열리지 않는다.",
+          "edge": [
+            7,
+            2,
+            "E"
+          ]
+        }
+      },
+      "rooms": [
+        {
+          "name": "병실",
+          "no": "201",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            0,
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "202",
+          "rect": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "203",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            8,
+            0,
+            10,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "204",
+          "rect": [
+            11,
+            0,
+            13,
+            1
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "205",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            14,
+            0,
+            16,
+            1
+          ]
+        },
+        {
+          "name": "데이룸",
+          "rect": [
+            0,
+            6,
+            4,
+            7
+          ]
+        },
+        {
+          "name": "격리 병실",
+          "no": "201",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            5,
+            6,
+            7,
+            7
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "202",
+          "rect": [
+            8,
+            6,
+            9,
+            7
+          ]
+        },
+        {
+          "name": "병실",
+          "no": "203",
+          "rect": [
+            14,
+            6,
+            16,
+            7
+          ]
+        },
+        {
+          "name": "처치실",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            2,
+            3,
+            5,
+            4
+          ]
+        },
+        {
+          "name": "화장실",
+          "rect": [
+            6,
+            3,
+            7,
+            4
+          ]
+        },
+        {
+          "name": "린넨실",
+          "rect": [
+            9,
+            3,
+            10,
+            4
+          ]
+        },
+        {
+          "name": "간호사실",
+          "rect": [
+            11,
+            3,
+            14,
+            4
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            1,
+            3
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "mark": "A",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "up": "open",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "올라간다 — 3F 3층 병동",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "3F",
+                          "at": "stairs_w",
+                          "dir": "N"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "내려간다 — 1F 1층 로비·외래",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "1F",
+                          "at": "stairs_w",
+                          "dir": "N"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "elev": {
+          "trigger": "step",
+          "at": [
+            8,
+            4
+          ],
+          "kind": "elevator",
+          "label": "엘리베이터",
+          "mark": "E",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "4F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "3F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "2F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev",
+                      "dir": "S"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 들어오지 않는다."
+                }
+              ]
+            }
+          ]
+        },
+        "stairs_e": {
+          "trigger": "step",
+          "at": [
+            15,
+            3
+          ],
+          "kind": "stairs",
+          "label": "동쪽 계단",
+          "mark": "B",
+          "scene": {
+            "type": "stairs",
+            "label": "동쪽 계단",
+            "up": "open",
+            "down": "open"
+          },
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "choice": {
+                    "prompt": "동쪽 계단",
+                    "options": [
+                      {
+                        "label": "올라간다 — 3F 3층 병동",
+                        "do": [
+                          {
+                            "teleport": {
+                              "floor": "3F",
+                              "at": "stairs_e",
+                              "dir": "N"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "내려간다 — 1F 1층 로비·외래",
+                        "do": [
+                          {
+                            "teleport": {
+                              "floor": "1F",
+                              "at": "stairs_e",
+                              "dir": "N"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그만둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "text": "동쪽 계단 셔터가 내려와 있다. 전원이 필요하다."
+                }
+              ]
+            }
+          ]
+        },
+        "key_drawer": {
+          "trigger": "step",
+          "at": [
+            13,
+            4
+          ],
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "taken"
+                }
+              },
+              "then": [
+                {
+                  "text": "간호사실 책상 위에 '4F 방화문' 꼬리표가 붙은 열쇠."
+                },
+                {
+                  "give": "ward_key"
+                },
+                {
+                  "setSelf": "taken"
+                }
+              ],
+              "else": [
+                {
+                  "text": "빈 책상이다."
+                }
+              ]
+            }
+          ]
+        },
+        "cx_warp_2F_3_a": {
+          "trigger": "step",
+          "at": [
+            7,
+            3
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "2F",
+                "at": [
+                  14,
+                  7
+                ],
+                "dir": "E"
+              }
+            }
+          ]
+        },
+        "cx_warp_2F_3_b": {
+          "trigger": "step",
+          "at": [
+            14,
+            7
+          ],
+          "kind": "warp",
+          "do": [
+            {
+              "text": "발밑이 기울어지는 듯하더니, 다른 곳에 서 있다."
+            },
+            {
+              "teleport": {
+                "floor": "2F",
+                "at": [
+                  7,
+                  3
+                ],
+                "dir": "W"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "1F": {
+      "title": "1층 로비·외래",
+      "map": "maps/1F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "closed_office_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            5,
+            1,
+            "S"
+          ]
+        },
+        "closed_exam_2": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              14,
+              1,
+              "S"
+            ],
+            [
+              11,
+              1,
+              "E"
+            ]
+          ]
+        },
+        "closed_support_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            [
+              1,
+              6,
+              "N"
+            ],
+            [
+              2,
+              6,
+              "E"
+            ]
+          ]
+        },
+        "closed_pharmacy_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            9,
+            6,
+            "N"
+          ]
+        },
+        "closed_shop_1": {
+          "type": "blocked",
+          "look": "locked",
+          "text": "문이 잠겨 있다. 「관계자 외 출입금지」",
+          "edge": [
+            15,
+            6,
+            "N"
+          ]
+        }
+      },
+      "rooms": [
+        {
+          "name": "응급처치실",
+          "rect": [
+            0,
+            0,
+            2,
+            1
+          ]
+        },
+        {
+          "name": "원무과",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            3,
+            0,
+            7,
+            1
+          ]
+        },
+        {
+          "name": "진료실 1",
+          "rect": [
+            8,
+            0,
+            11,
+            1
+          ]
+        },
+        {
+          "name": "진료실 2",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            12,
+            0,
+            16,
+            1
+          ]
+        },
+        {
+          "name": "로비",
+          "rect": [
+            10,
+            6,
+            14,
+            7
+          ]
+        },
+        {
+          "name": "검사실",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            0,
+            6,
+            2,
+            7
+          ]
+        },
+        {
+          "name": "상담실",
+          "rect": [
+            3,
+            6,
+            7,
+            7
+          ]
+        },
+        {
+          "name": "약국",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            8,
+            6,
+            9,
+            7
+          ]
+        },
+        {
+          "name": "편의점",
+          "note": "관계자 외 출입금지",
+          "rect": [
+            15,
+            6,
+            16,
+            7
+          ]
+        },
+        {
+          "name": "의무기록실",
+          "rect": [
+            2,
+            3,
+            4,
+            4
+          ]
+        },
+        {
+          "name": "안내 데스크",
+          "rect": [
+            5,
+            3,
+            7,
+            4
+          ]
+        },
+        {
+          "name": "화장실",
+          "rect": [
+            9,
+            3,
+            10,
+            4
+          ]
+        },
+        {
+          "name": "경비실",
+          "rect": [
+            11,
+            3,
+            14,
+            4
+          ]
+        }
+      ],
+      "zones": [],
+      "events": {
+        "stairs_w": {
+          "trigger": "step",
+          "at": [
+            1,
+            3
+          ],
+          "kind": "stairs",
+          "label": "서쪽 계단",
+          "mark": "A",
+          "scene": {
+            "type": "stairs",
+            "label": "서쪽 계단",
+            "up": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "서쪽 계단",
+                "options": [
+                  {
+                    "label": "올라간다 — 2F 2층 병동",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "2F",
+                          "at": "stairs_w",
+                          "dir": "N"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "elev": {
+          "trigger": "step",
+          "at": [
+            8,
+            4
+          ],
+          "kind": "elevator",
+          "label": "엘리베이터",
+          "mark": "E",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "4F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "3F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "2F",
+                      "at": "elev",
+                      "dir": "S"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev",
+                      "dir": "S"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 들어오지 않는다."
+                }
+              ]
+            }
+          ]
+        },
+        "stairs_e": {
+          "trigger": "step",
+          "at": [
+            15,
+            3
+          ],
+          "kind": "stairs",
+          "label": "동쪽 계단",
+          "mark": "B",
+          "scene": {
+            "type": "stairs",
+            "label": "동쪽 계단",
+            "up": "open"
+          },
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "choice": {
+                    "prompt": "동쪽 계단",
+                    "options": [
+                      {
+                        "label": "올라간다 — 2F 2층 병동",
+                        "do": [
+                          {
+                            "teleport": {
+                              "floor": "2F",
+                              "at": "stairs_e",
+                              "dir": "N"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "그만둔다",
+                        "do": []
+                      }
+                    ]
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "text": "동쪽 계단 셔터가 내려와 있다. 전원이 필요하다."
+                }
+              ]
+            }
+          ]
+        },
+        "breaker": {
+          "trigger": "step",
+          "at": [
+            14,
+            4
+          ],
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "setFlag": "power_on"
+                },
+                {
+                  "text": "경비실 차단기를 올렸다. 멀리서 셔터가 감기는 소리가 난다."
+                }
+              ],
+              "else": [
+                {
+                  "text": "차단기는 올라가 있다."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

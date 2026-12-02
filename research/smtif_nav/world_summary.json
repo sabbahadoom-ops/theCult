@@ -1,0 +1,857 @@
+{
+ "tiles": 7093,
+ "transitions": {
+  "stairs": 325,
+  "warp": 257
+ },
+ "doors": {
+  "records": 516,
+  "stairCloset": 325,
+  "special": 191,
+  "types": {
+   "stair": {
+    "6": 162,
+    "7": 160,
+    "19": 3
+   },
+   "special": {
+    "0": 10,
+    "1": 8,
+    "2": 1,
+    "3": 1,
+    "5": 13,
+    "6": 3,
+    "7": 2,
+    "8": 27,
+    "9": 14,
+    "11": 1,
+    "12": 4,
+    "13": 1,
+    "14": 1,
+    "15": 10,
+    "16": 10,
+    "17": 8,
+    "18": 5,
+    "20": 1,
+    "21": 5,
+    "22": 1,
+    "23": 2,
+    "24": 1,
+    "25": 1,
+    "27": 1,
+    "28": 3,
+    "29": 1,
+    "30": 3,
+    "31": 3,
+    "32": 2,
+    "33": 8,
+    "34": 7,
+    "35": 3,
+    "37": 1,
+    "38": 1,
+    "39": 1,
+    "40": 1,
+    "41": 1,
+    "42": 1,
+    "43": 1,
+    "44": 1,
+    "45": 5,
+    "46": 13,
+    "47": 3,
+    "48": 1
+   }
+  }
+ },
+ "components": {
+  "walk": {
+   "wcc": 218,
+   "scc": 301,
+   "sccMulti": 290,
+   "mainTiles": 256,
+   "mainShare": 0.03609192161285775,
+   "downstream": 0,
+   "upstream": 0,
+   "detached": 6837,
+   "regionsFullyInMain": 1,
+   "regionsMostlyInMain": 1,
+   "regionsOutsideMain": 109
+  },
+  "walkStairs": {
+   "wcc": 81,
+   "scc": 159,
+   "sccMulti": 143,
+   "mainTiles": 2395,
+   "mainShare": 0.33765684477654023,
+   "downstream": 0,
+   "upstream": 44,
+   "detached": 4654,
+   "regionsFullyInMain": 35,
+   "regionsMostlyInMain": 37,
+   "regionsOutsideMain": 71
+  },
+  "full": {
+   "wcc": 11,
+   "scc": 36,
+   "sccMulti": 27,
+   "mainTiles": 3004,
+   "mainShare": 0.4235161426758776,
+   "downstream": 0,
+   "upstream": 66,
+   "detached": 4023,
+   "regionsFullyInMain": 47,
+   "regionsMostlyInMain": 49,
+   "regionsOutsideMain": 59
+  },
+  "fullStrict": {
+   "wcc": 89,
+   "scc": 221,
+   "sccMulti": 115,
+   "mainTiles": 2398,
+   "mainShare": 0.33807979698294094,
+   "downstream": 4,
+   "upstream": 227,
+   "detached": 4464,
+   "regionsFullyInMain": 30,
+   "regionsMostlyInMain": 34,
+   "regionsOutsideMain": 70
+  },
+  "fullLoose": {
+   "wcc": 11,
+   "scc": 25,
+   "sccMulti": 17,
+   "mainTiles": 3023,
+   "mainShare": 0.4261948399830819,
+   "downstream": 0,
+   "upstream": 47,
+   "detached": 4023,
+   "regionsFullyInMain": 50,
+   "regionsMostlyInMain": 50,
+   "regionsOutsideMain": 59
+  },
+  "fullSpecialClosed": {
+   "wcc": 190,
+   "scc": 224,
+   "sccMulti": 43,
+   "mainTiles": 942,
+   "mainShare": 0.13280699280981248,
+   "downstream": 0,
+   "upstream": 2,
+   "detached": 6149,
+   "regionsFullyInMain": 2,
+   "regionsMostlyInMain": 8,
+   "regionsOutsideMain": 101
+  }
+ },
+ "sections": [
+  {
+   "tiles": 3070,
+   "regions": 52,
+   "scc": 10,
+   "mainShare": 0.979,
+   "outsideMainTiles": 66
+  },
+  {
+   "tiles": 996,
+   "regions": 9,
+   "scc": 2,
+   "mainShare": 0.999,
+   "outsideMainTiles": 1
+  },
+  {
+   "tiles": 895,
+   "regions": 12,
+   "scc": 4,
+   "mainShare": 0.675,
+   "outsideMainTiles": 291
+  },
+  {
+   "tiles": 737,
+   "regions": 12,
+   "scc": 7,
+   "mainShare": 0.853,
+   "outsideMainTiles": 108
+  },
+  {
+   "tiles": 507,
+   "regions": 7,
+   "scc": 2,
+   "mainShare": 0.663,
+   "outsideMainTiles": 171
+  },
+  {
+   "tiles": 348,
+   "regions": 9,
+   "scc": 3,
+   "mainShare": 0.931,
+   "outsideMainTiles": 24
+  },
+  {
+   "tiles": 240,
+   "regions": 1,
+   "scc": 1,
+   "mainShare": 1,
+   "outsideMainTiles": 0
+  },
+  {
+   "tiles": 160,
+   "regions": 6,
+   "scc": 1,
+   "mainShare": 1,
+   "outsideMainTiles": 0
+  },
+  {
+   "tiles": 109,
+   "regions": 1,
+   "scc": 4,
+   "mainShare": 0.917,
+   "outsideMainTiles": 9
+  },
+  {
+   "tiles": 16,
+   "regions": 1,
+   "scc": 1,
+   "mainShare": 1,
+   "outsideMainTiles": 0
+  },
+  {
+   "tiles": 15,
+   "regions": 1,
+   "scc": 1,
+   "mainShare": 1,
+   "outsideMainTiles": 0
+  }
+ ],
+ "sectionSummary": {
+  "sections": 11,
+  "multiRegion": 7,
+  "tilesInSections": 6713,
+  "tilesOutsideSectionMain": 661
+ },
+ "specialDoors": {
+  "pairs": 191,
+  "usable": 191,
+  "gate": 186,
+  "detour": {
+   "n": 5,
+   "q25": 12,
+   "median": 38,
+   "q75": 38,
+   "q90": 54.2,
+   "max": 65
+  },
+  "cut": {
+   "n": 186,
+   "q25": 1,
+   "median": 1,
+   "q75": 1,
+   "q90": 1,
+   "max": 670
+  },
+  "cutBins": {
+   "0": 23,
+   "1-5": 155,
+   "6-30": 1,
+   "31-200": 3,
+   ">200": 4
+  },
+  "byType": {
+   "0": {
+    "n": 10,
+    "gate": 10
+   },
+   "1": {
+    "n": 8,
+    "gate": 8
+   },
+   "2": {
+    "n": 1,
+    "gate": 1
+   },
+   "3": {
+    "n": 1,
+    "gate": 1
+   },
+   "5": {
+    "n": 13,
+    "gate": 13
+   },
+   "6": {
+    "n": 3,
+    "gate": 3
+   },
+   "7": {
+    "n": 2,
+    "gate": 2
+   },
+   "8": {
+    "n": 27,
+    "gate": 27
+   },
+   "9": {
+    "n": 14,
+    "gate": 14
+   },
+   "11": {
+    "n": 1,
+    "gate": 1
+   },
+   "12": {
+    "n": 4,
+    "gate": 4
+   },
+   "13": {
+    "n": 1,
+    "gate": 1
+   },
+   "14": {
+    "n": 1,
+    "gate": 1
+   },
+   "15": {
+    "n": 10,
+    "gate": 10
+   },
+   "16": {
+    "n": 10,
+    "gate": 10
+   },
+   "17": {
+    "n": 8,
+    "gate": 8
+   },
+   "18": {
+    "n": 5,
+    "gate": 5
+   },
+   "20": {
+    "n": 1,
+    "gate": 1
+   },
+   "21": {
+    "n": 5,
+    "gate": 5
+   },
+   "22": {
+    "n": 1,
+    "gate": 1
+   },
+   "23": {
+    "n": 2,
+    "gate": 2
+   },
+   "24": {
+    "n": 1,
+    "gate": 1
+   },
+   "25": {
+    "n": 1,
+    "gate": 1
+   },
+   "27": {
+    "n": 1,
+    "gate": 1
+   },
+   "28": {
+    "n": 3,
+    "gate": 3
+   },
+   "29": {
+    "n": 1,
+    "gate": 1
+   },
+   "30": {
+    "n": 3,
+    "gate": 3
+   },
+   "31": {
+    "n": 3,
+    "gate": 3
+   },
+   "32": {
+    "n": 2,
+    "gate": 2
+   },
+   "33": {
+    "n": 8,
+    "gate": 8
+   },
+   "34": {
+    "n": 7,
+    "gate": 7
+   },
+   "35": {
+    "n": 3,
+    "gate": 3
+   },
+   "37": {
+    "n": 1,
+    "gate": 1
+   },
+   "38": {
+    "n": 1,
+    "gate": 1
+   },
+   "39": {
+    "n": 1,
+    "gate": 1
+   },
+   "40": {
+    "n": 1,
+    "gate": 1
+   },
+   "41": {
+    "n": 1,
+    "gate": 1
+   },
+   "42": {
+    "n": 1,
+    "gate": 1
+   },
+   "43": {
+    "n": 1,
+    "gate": 1
+   },
+   "44": {
+    "n": 1,
+    "gate": 1
+   },
+   "45": {
+    "n": 5,
+    "gate": 5
+   },
+   "46": {
+    "n": 13,
+    "gate": 8
+   },
+   "47": {
+    "n": 3,
+    "gate": 3
+   },
+   "48": {
+    "n": 1,
+    "gate": 1
+   }
+  }
+ },
+ "pieces": {
+  "pieces": 226,
+  "piecesWithoutTransition": 4,
+  "piecesWithoutTransitionInMain": 0,
+  "piecesMainShare": 0.35398230088495575,
+  "tilesInTransitionlessPieces": 41
+ },
+ "warps": {
+  "total": 257,
+  "sameRegion": 216,
+  "cross": 41,
+  "padArrival": 145,
+  "unreachableSource": 0,
+  "essential": 121,
+  "shortcut": 135,
+  "noGain": 1,
+  "gain": {
+   "n": 135,
+   "q25": 7,
+   "median": 18,
+   "q75": 37,
+   "q90": 82.60000000000001,
+   "max": 106
+  },
+  "bySize": {
+   "M": {
+    "n": 122,
+    "essential": 55,
+    "shortcut": 66,
+    "gainMedian": 15
+   },
+   "L": {
+    "n": 132,
+    "essential": 63,
+    "shortcut": 69,
+    "gainMedian": 19
+   },
+   "S": {
+    "n": 3,
+    "essential": 3,
+    "shortcut": 0,
+    "gainMedian": null
+   }
+  },
+  "reciprocalRecords": 136,
+  "crosstab": {
+   "oneWay/cross/shortcut": 23,
+   "oneWay/cross/essential": 14,
+   "oneWay/same/essential": 45,
+   "pair/same/shortcut": 70,
+   "pair/same/essential": 62,
+   "oneWay/same/shortcut": 38,
+   "oneWay/same/none": 1,
+   "pair/cross/shortcut": 4
+  },
+  "inClosets": 227
+ },
+ "oneways": {
+  "total": 327,
+  "essential": 112,
+  "shortcut": 215,
+  "noReturn": 13,
+  "gain": {
+   "n": 215,
+   "q25": 2,
+   "median": 8,
+   "q75": 28.5,
+   "q90": 44.39999999999998,
+   "max": 127
+  },
+  "bySize": {
+   "M": {
+    "n": 161,
+    "essential": 43,
+    "noReturn": 8,
+    "gainMedian": 6,
+    "gainQ90": 37.19999999999999
+   },
+   "S": {
+    "n": 15,
+    "essential": 13,
+    "noReturn": 0,
+    "gainMedian": 14.5,
+    "gainQ90": 21.3
+   },
+   "L": {
+    "n": 151,
+    "essential": 56,
+    "noReturn": 5,
+    "gainMedian": 22,
+    "gainQ90": 54.800000000000026
+   }
+  }
+ },
+ "entryRoutes": {
+  "all": {
+   "pairs": 1080,
+   "reachable": 1073,
+   "leftFloor": 599,
+   "full": {
+    "n": 1073,
+    "q25": 11,
+    "median": 20,
+    "q75": 33,
+    "q90": 49,
+    "max": 112
+   },
+   "noWarpUnreachable": 144,
+   "noWarpLonger": 66,
+   "noWarpRatio": {
+    "n": 66,
+    "q25": 1.175,
+    "median": 1.3564872757613684,
+    "q75": 1.9960340775558167,
+    "q90": 3.0307692307692307,
+    "max": 11.833333333333334
+   },
+   "noOnewayUnreachable": 116,
+   "noOnewayLonger": 129,
+   "noOnewayShorter": 0,
+   "geoUnreachable": 472,
+   "geoShorter": 88,
+   "geoStretch": {
+    "n": 601,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.5,
+    "max": 21.333333333333332
+   },
+   "unreachableButGeo": 1,
+   "inFloorWalk": 480,
+   "inFloorNeedWarp": 53,
+   "needOtherFloor": 540,
+   "otherFloorShorter": 56
+  },
+  "S": {
+   "pairs": 160,
+   "reachable": 160,
+   "leftFloor": 79,
+   "full": {
+    "n": 160,
+    "q25": 7.75,
+    "median": 14.5,
+    "q75": 31,
+    "q90": 44,
+    "max": 72
+   },
+   "noWarpUnreachable": 14,
+   "noWarpLonger": 8,
+   "noWarpRatio": {
+    "n": 8,
+    "q25": 1.1165178571428571,
+    "median": 1.209375,
+    "q75": 1.2389523336643495,
+    "q90": 1.2488409703504042,
+    "max": 1.2571428571428571
+   },
+   "noOnewayUnreachable": 22,
+   "noOnewayLonger": 8,
+   "noOnewayShorter": 0,
+   "geoUnreachable": 76,
+   "geoShorter": 6,
+   "geoStretch": {
+    "n": 84,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1,
+    "max": 12
+   },
+   "unreachableButGeo": 0,
+   "inFloorWalk": 81,
+   "inFloorNeedWarp": 0,
+   "needOtherFloor": 79,
+   "otherFloorShorter": 0
+  },
+  "L": {
+   "pairs": 278,
+   "reachable": 275,
+   "leftFloor": 166,
+   "full": {
+    "n": 275,
+    "q25": 14,
+    "median": 29,
+    "q75": 48,
+    "q90": 65.6,
+    "max": 112
+   },
+   "noWarpUnreachable": 108,
+   "noWarpLonger": 41,
+   "noWarpRatio": {
+    "n": 41,
+    "q25": 1.1379310344827587,
+    "median": 1.457142857142857,
+    "q75": 2.0217391304347827,
+    "q90": 3.1,
+    "max": 3.914285714285714
+   },
+   "noOnewayUnreachable": 70,
+   "noOnewayLonger": 56,
+   "noOnewayShorter": 0,
+   "geoUnreachable": 96,
+   "geoShorter": 40,
+   "geoStretch": {
+    "n": 179,
+    "q25": 0.7722222222222223,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.797794117647059,
+    "max": 5.666666666666667
+   },
+   "unreachableButGeo": 1,
+   "inFloorWalk": 91,
+   "inFloorNeedWarp": 39,
+   "needOtherFloor": 145,
+   "otherFloorShorter": 20
+  },
+  "M": {
+   "pairs": 642,
+   "reachable": 638,
+   "leftFloor": 354,
+   "full": {
+    "n": 638,
+    "q25": 11,
+    "median": 18,
+    "q75": 29,
+    "q90": 42,
+    "max": 80
+   },
+   "noWarpUnreachable": 22,
+   "noWarpLonger": 17,
+   "noWarpRatio": {
+    "n": 17,
+    "q25": 1.2571428571428571,
+    "median": 1.4838709677419355,
+    "q75": 2.2083333333333335,
+    "q90": 3.062028985507247,
+    "max": 11.833333333333334
+   },
+   "noOnewayUnreachable": 24,
+   "noOnewayLonger": 65,
+   "noOnewayShorter": 0,
+   "geoUnreachable": 300,
+   "geoShorter": 42,
+   "geoStretch": {
+    "n": 338,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.2020689655172414,
+    "max": 21.333333333333332
+   },
+   "unreachableButGeo": 0,
+   "inFloorWalk": 308,
+   "inFloorNeedWarp": 14,
+   "needOtherFloor": 316,
+   "otherFloorShorter": 36
+  }
+ },
+ "returns": {
+  "stairs": {
+   "n": 325,
+   "returnable": 320,
+   "immediate": 320,
+   "floorReturnable": 320,
+   "back": {
+    "n": 0,
+    "q25": null,
+    "median": null,
+    "q75": null,
+    "q90": null,
+    "max": null
+   },
+   "noReturnInMain": 0
+  },
+  "warpSame": {
+   "n": 216,
+   "returnable": 213,
+   "immediate": 10,
+   "floorReturnable": 216,
+   "back": {
+    "n": 203,
+    "q25": 3,
+    "median": 3,
+    "q75": 10,
+    "q90": 32.60000000000002,
+    "max": 45
+   },
+   "noReturnInMain": 0
+  },
+  "warpCross": {
+   "n": 41,
+   "returnable": 40,
+   "immediate": 0,
+   "floorReturnable": 41,
+   "back": {
+    "n": 40,
+    "q25": 23.5,
+    "median": 40,
+    "q75": 76,
+    "q90": 86.60000000000001,
+    "max": 135
+   },
+   "noReturnInMain": 0
+  }
+ },
+ "geometry": {
+  "S": {
+   "pairs": 16032,
+   "drawn": 12932,
+   "drawnWalk": 12767,
+   "drawnNeedWarp": 0,
+   "drawnNeedOtherFloor": 165,
+   "drawnUnreach": 0,
+   "notDrawnWarp": 0,
+   "notDrawnOtherFloor": 3100,
+   "notDrawnUnreach": 0,
+   "stretchWalk": {
+    "n": 12767,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1,
+    "max": 11
+   },
+   "stretchFull": {
+    "n": 12932,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1,
+    "max": 79
+   },
+   "walkLonger2": 181
+  },
+  "M": {
+   "pairs": 174342,
+   "drawn": 138306,
+   "drawnWalk": 128795,
+   "drawnNeedWarp": 2612,
+   "drawnNeedOtherFloor": 5818,
+   "drawnUnreach": 1081,
+   "notDrawnWarp": 4946,
+   "notDrawnOtherFloor": 28049,
+   "notDrawnUnreach": 3041,
+   "stretchWalk": {
+    "n": 128795,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1,
+    "max": 35
+   },
+   "stretchFull": {
+    "n": 137225,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.2857142857142858,
+    "max": 78
+   },
+   "walkLonger2": 3807
+  },
+  "L": {
+   "pairs": 461274,
+   "drawn": 321614,
+   "drawnWalk": 273880,
+   "drawnNeedWarp": 27275,
+   "drawnNeedOtherFloor": 19023,
+   "drawnUnreach": 1436,
+   "notDrawnWarp": 95439,
+   "notDrawnOtherFloor": 39476,
+   "notDrawnUnreach": 4745,
+   "stretchWalk": {
+    "n": 273880,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.0952380952380953,
+    "max": 57
+   },
+   "stretchFull": {
+    "n": 320178,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.5,
+    "max": 135
+   },
+   "walkLonger2": 6637
+  },
+  "all": {
+   "pairs": 651648,
+   "drawn": 472852,
+   "drawnWalk": 415442,
+   "drawnNeedWarp": 29887,
+   "drawnNeedOtherFloor": 25006,
+   "drawnUnreach": 2517,
+   "notDrawnWarp": 100385,
+   "notDrawnOtherFloor": 70625,
+   "notDrawnUnreach": 7786,
+   "stretchWalk": {
+    "n": 415442,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1,
+    "max": 57
+   },
+   "stretchFull": {
+    "n": 470335,
+    "q25": 1,
+    "median": 1,
+    "q75": 1,
+    "q90": 1.4090909090909092,
+    "max": 135
+   },
+   "walkLonger2": 10625
+  }
+ }
+}

@@ -1,0 +1,1166 @@
+{
+  "title": "좌표 배치 테스트 건물",
+  "version": "fixture",
+  "start": {
+    "floor": "1F",
+    "x": 0,
+    "y": 9,
+    "dir": "N"
+  },
+  "mapLegend": {
+    "note": "엔진 테스트용. 이벤트·문은 대부분 좌표(at/edge)로 놓고, 예전 글자 방식(a, E, 1)을 섞었다."
+  },
+  "biomes": {
+    "hospital": {
+      "wallTextures": [
+        "hospital_tile_a",
+        "hospital_tile_stained",
+        "hospital_tile_cracked",
+        "hospital_tile_bloodstain"
+      ],
+      "variantWeights": [
+        70,
+        15,
+        10,
+        5
+      ],
+      "floorTexture": "hospital_linoleum",
+      "ceilingTexture": "hospital_ceiling_panel",
+      "doorTextures": {
+        "D": "hospital_door",
+        "locked": "hospital_door_security",
+        "shutter": "hospital_shutter"
+      },
+      "fogColor": "#0c0f0e",
+      "fogDistance": 5.0,
+      "tint": "#d8e0d8",
+      "wallSideShade": 0.82,
+      "flicker": 0.08,
+      "inkColor": "#1c2420",
+      "darkZone": {
+        "fogDistance": 1.6,
+        "fogColor": "#000000"
+      }
+    }
+  },
+  "damageTypes": {},
+  "items": {
+    "vault_key": {
+      "name": "금고실 열쇠",
+      "kind": "key",
+      "desc": "테스트용 열쇠."
+    }
+  },
+  "monsters": {},
+  "sprites": {},
+  "encounterTables": {},
+  "flags": {
+    "power_on": {
+      "scope": "global",
+      "desc": "금고실 전원 레버"
+    }
+  },
+  "floors": {
+    "1F": {
+      "title": "1층 홀",
+      "map": "maps/1F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "vault_door": {
+          "edge": [
+            9,
+            1,
+            "E"
+          ],
+          "type": "locked",
+          "requires": {
+            "item": "vault_key"
+          },
+          "lockedText": "금고실 문이 잠겨 있다.",
+          "openText": "열쇠로 금고실 문을 열었다."
+        },
+        "lobby_shutter": {
+          "edge": [
+            [
+              9,
+              4,
+              "E"
+            ],
+            [
+              9,
+              5,
+              "E"
+            ]
+          ],
+          "type": "shutter",
+          "requires": {
+            "flag": "power_on"
+          },
+          "lockedText": "복도 셔터가 내려와 있다."
+        }
+      },
+      "rooms": [
+        {
+          "rect": [
+            10,
+            0,
+            13,
+            3
+          ],
+          "name": "금고실"
+        }
+      ],
+      "zones": [],
+      "events": {
+        "memo_00": {
+          "trigger": "examine",
+          "at": [
+            0,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 00."
+            }
+          ]
+        },
+        "memo_01": {
+          "trigger": "examine",
+          "at": [
+            1,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 01."
+            }
+          ]
+        },
+        "memo_02": {
+          "trigger": "examine",
+          "at": [
+            2,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 02."
+            }
+          ]
+        },
+        "memo_03": {
+          "trigger": "examine",
+          "at": [
+            3,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 03."
+            }
+          ]
+        },
+        "memo_04": {
+          "trigger": "examine",
+          "at": [
+            4,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 04."
+            }
+          ]
+        },
+        "memo_05": {
+          "trigger": "examine",
+          "at": [
+            5,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 05."
+            }
+          ]
+        },
+        "memo_06": {
+          "trigger": "examine",
+          "at": [
+            6,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 06."
+            }
+          ]
+        },
+        "memo_07": {
+          "trigger": "examine",
+          "at": [
+            7,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 07."
+            }
+          ]
+        },
+        "memo_08": {
+          "trigger": "examine",
+          "at": [
+            8,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 08."
+            }
+          ]
+        },
+        "memo_09": {
+          "trigger": "examine",
+          "at": [
+            9,
+            0
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 09."
+            }
+          ]
+        },
+        "memo_10": {
+          "trigger": "examine",
+          "at": [
+            0,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 10."
+            }
+          ]
+        },
+        "memo_11": {
+          "trigger": "examine",
+          "at": [
+            1,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 11."
+            }
+          ]
+        },
+        "memo_12": {
+          "trigger": "examine",
+          "at": [
+            2,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 12."
+            }
+          ]
+        },
+        "memo_13": {
+          "trigger": "examine",
+          "at": [
+            3,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 13."
+            }
+          ]
+        },
+        "memo_14": {
+          "trigger": "examine",
+          "at": [
+            4,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 14."
+            }
+          ]
+        },
+        "memo_15": {
+          "trigger": "examine",
+          "at": [
+            5,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 15."
+            }
+          ]
+        },
+        "memo_16": {
+          "trigger": "examine",
+          "at": [
+            6,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 16."
+            }
+          ]
+        },
+        "memo_17": {
+          "trigger": "examine",
+          "at": [
+            7,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 17."
+            }
+          ]
+        },
+        "memo_18": {
+          "trigger": "examine",
+          "at": [
+            8,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 18."
+            }
+          ]
+        },
+        "memo_19": {
+          "trigger": "examine",
+          "at": [
+            9,
+            1
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 19."
+            }
+          ]
+        },
+        "memo_20": {
+          "trigger": "examine",
+          "at": [
+            0,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 20."
+            }
+          ]
+        },
+        "memo_21": {
+          "trigger": "examine",
+          "at": [
+            1,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 21."
+            }
+          ]
+        },
+        "memo_22": {
+          "trigger": "examine",
+          "at": [
+            2,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 22."
+            }
+          ]
+        },
+        "memo_23": {
+          "trigger": "examine",
+          "at": [
+            3,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 23."
+            }
+          ]
+        },
+        "memo_24": {
+          "trigger": "examine",
+          "at": [
+            4,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 24."
+            }
+          ]
+        },
+        "memo_25": {
+          "trigger": "examine",
+          "at": [
+            5,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 25."
+            }
+          ]
+        },
+        "memo_26": {
+          "trigger": "examine",
+          "at": [
+            6,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 26."
+            }
+          ]
+        },
+        "memo_27": {
+          "trigger": "examine",
+          "at": [
+            7,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 27."
+            }
+          ]
+        },
+        "memo_28": {
+          "trigger": "examine",
+          "at": [
+            8,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 28."
+            }
+          ]
+        },
+        "memo_29": {
+          "trigger": "examine",
+          "at": [
+            9,
+            2
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 29."
+            }
+          ]
+        },
+        "memo_30": {
+          "trigger": "examine",
+          "at": [
+            0,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 30."
+            }
+          ]
+        },
+        "memo_31": {
+          "trigger": "examine",
+          "at": [
+            1,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 31."
+            }
+          ]
+        },
+        "memo_32": {
+          "trigger": "examine",
+          "at": [
+            2,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 32."
+            }
+          ]
+        },
+        "memo_33": {
+          "trigger": "examine",
+          "at": [
+            3,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 33."
+            }
+          ]
+        },
+        "memo_34": {
+          "trigger": "examine",
+          "at": [
+            4,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 34."
+            }
+          ]
+        },
+        "memo_35": {
+          "trigger": "examine",
+          "at": [
+            5,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 35."
+            }
+          ]
+        },
+        "memo_36": {
+          "trigger": "examine",
+          "at": [
+            6,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 36."
+            }
+          ]
+        },
+        "memo_37": {
+          "trigger": "examine",
+          "at": [
+            7,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 37."
+            }
+          ]
+        },
+        "memo_38": {
+          "trigger": "examine",
+          "at": [
+            8,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 38."
+            }
+          ]
+        },
+        "memo_39": {
+          "trigger": "examine",
+          "at": [
+            9,
+            3
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 39."
+            }
+          ]
+        },
+        "memo_40": {
+          "trigger": "examine",
+          "at": [
+            0,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 40."
+            }
+          ]
+        },
+        "memo_41": {
+          "trigger": "examine",
+          "at": [
+            1,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 41."
+            }
+          ]
+        },
+        "memo_42": {
+          "trigger": "examine",
+          "at": [
+            2,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 42."
+            }
+          ]
+        },
+        "memo_43": {
+          "trigger": "examine",
+          "at": [
+            3,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 43."
+            }
+          ]
+        },
+        "memo_44": {
+          "trigger": "examine",
+          "at": [
+            4,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 44."
+            }
+          ]
+        },
+        "memo_45": {
+          "trigger": "examine",
+          "at": [
+            5,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 45."
+            }
+          ]
+        },
+        "memo_46": {
+          "trigger": "examine",
+          "at": [
+            6,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 46."
+            }
+          ]
+        },
+        "memo_47": {
+          "trigger": "examine",
+          "at": [
+            7,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 47."
+            }
+          ]
+        },
+        "memo_48": {
+          "trigger": "examine",
+          "at": [
+            8,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 48."
+            }
+          ]
+        },
+        "memo_49": {
+          "trigger": "examine",
+          "at": [
+            9,
+            4
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 49."
+            }
+          ]
+        },
+        "memo_50": {
+          "trigger": "examine",
+          "at": [
+            0,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 50."
+            }
+          ]
+        },
+        "memo_51": {
+          "trigger": "examine",
+          "at": [
+            1,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 51."
+            }
+          ]
+        },
+        "memo_52": {
+          "trigger": "examine",
+          "at": [
+            2,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 52."
+            }
+          ]
+        },
+        "memo_53": {
+          "trigger": "examine",
+          "at": [
+            3,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 53."
+            }
+          ]
+        },
+        "memo_54": {
+          "trigger": "examine",
+          "at": [
+            4,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 54."
+            }
+          ]
+        },
+        "memo_55": {
+          "trigger": "examine",
+          "at": [
+            5,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 55."
+            }
+          ]
+        },
+        "memo_56": {
+          "trigger": "examine",
+          "at": [
+            6,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 56."
+            }
+          ]
+        },
+        "memo_57": {
+          "trigger": "examine",
+          "at": [
+            7,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 57."
+            }
+          ]
+        },
+        "memo_58": {
+          "trigger": "examine",
+          "at": [
+            8,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 58."
+            }
+          ]
+        },
+        "memo_59": {
+          "trigger": "examine",
+          "at": [
+            9,
+            5
+          ],
+          "do": [
+            {
+              "text": "벽에 붙은 메모 59."
+            }
+          ]
+        },
+        "a": {
+          "trigger": "examine",
+          "do": [
+            {
+              "text": "예전 방식 글자 이벤트."
+            }
+          ]
+        },
+        "key_box": {
+          "trigger": "examine",
+          "at": [
+            1,
+            8
+          ],
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "opened"
+                }
+              },
+              "then": [
+                {
+                  "text": "서랍에서 열쇠를 찾았다."
+                },
+                {
+                  "give": "vault_key"
+                },
+                {
+                  "setSelf": "opened"
+                },
+                {
+                  "setObjectState": "open"
+                }
+              ],
+              "else": [
+                {
+                  "text": "비어 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "power_lever": {
+          "trigger": "examine",
+          "at": [
+            12,
+            1
+          ],
+          "object": {
+            "render": "stack",
+            "model": "generator_panel",
+            "blocking": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "flag": "power_on"
+                }
+              },
+              "then": [
+                {
+                  "setFlag": "power_on"
+                },
+                {
+                  "text": "전원이 들어왔다."
+                }
+              ],
+              "else": [
+                {
+                  "text": "전원은 이미 켜져 있다."
+                }
+              ]
+            }
+          ]
+        },
+        "elev_main": {
+          "trigger": "step",
+          "at": [
+            11,
+            6
+          ],
+          "kind": "elevator",
+          "label": "주 엘리베이터",
+          "mark": "E1",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "2F",
+                      "at": "elev_main",
+                      "dir": "E"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev_main",
+                      "dir": "W"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 없다."
+                }
+              ]
+            }
+          ]
+        },
+        "elev_service": {
+          "trigger": "step",
+          "at": [
+            11,
+            8
+          ],
+          "kind": "elevator",
+          "label": "화물 엘리베이터",
+          "mark": "E2",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "1F",
+                      "at": "elev_service",
+                      "dir": "W"
+                    },
+                    "B1"
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 없다."
+                }
+              ]
+            }
+          ]
+        },
+        "stairs_down": {
+          "trigger": "step",
+          "at": [
+            5,
+            9
+          ],
+          "scene": {
+            "type": "stairs",
+            "label": "중앙 계단",
+            "down": "open"
+          },
+          "do": [
+            {
+              "choice": {
+                "prompt": "중앙 계단",
+                "options": [
+                  {
+                    "label": "지하로 내려간다",
+                    "do": [
+                      {
+                        "teleport": {
+                          "floor": "B1",
+                          "at": [
+                            1,
+                            1
+                          ],
+                          "dir": "E"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "그만둔다",
+                    "do": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "2F": {
+      "title": "2층 사무실",
+      "map": "maps/2F.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {
+        "1": {
+          "type": "blocked",
+          "text": "문이 용접되어 있다."
+        }
+      },
+      "zones": [],
+      "events": {
+        "elev_main": {
+          "trigger": "step",
+          "at": [
+            0,
+            0
+          ],
+          "kind": "elevator",
+          "label": "주 엘리베이터",
+          "mark": "E1",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "2F",
+                      "at": "elev_main",
+                      "dir": "E"
+                    },
+                    {
+                      "floor": "1F",
+                      "at": "elev_main",
+                      "dir": "W"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 없다."
+                }
+              ]
+            }
+          ]
+        },
+        "roof_exit": {
+          "trigger": "step",
+          "at": [
+            7,
+            5
+          ],
+          "do": [
+            {
+              "text": "옥상 문을 열고 나왔다."
+            },
+            {
+              "ending": "escape"
+            }
+          ]
+        }
+      }
+    },
+    "B1": {
+      "title": "지하 창고",
+      "map": "maps/B1.txt",
+      "biome": "hospital",
+      "lighting": {},
+      "doors": {},
+      "zones": [],
+      "events": {
+        "E": {
+          "trigger": "step",
+          "kind": "elevator",
+          "label": "화물 엘리베이터",
+          "mark": "E2",
+          "do": [
+            {
+              "if": {
+                "flag": "power_on"
+              },
+              "then": [
+                {
+                  "elevatorMenu": [
+                    {
+                      "floor": "1F",
+                      "at": "elev_service",
+                      "dir": "W"
+                    },
+                    "B1"
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "text": "엘리베이터에 전원이 없다."
+                }
+              ]
+            }
+          ]
+        },
+        "stairs_up": {
+          "trigger": "step",
+          "at": [
+            1,
+            1
+          ],
+          "kind": "stairs",
+          "do": [
+            {
+              "teleport": {
+                "floor": "1F",
+                "at": "stairs_down",
+                "dir": "N"
+              }
+            }
+          ]
+        },
+        "a": {
+          "trigger": "examine",
+          "do": [
+            {
+              "text": "지하의 예전 방식 글자 이벤트."
+            }
+          ]
+        }
+      }
+    }
+  }
+}

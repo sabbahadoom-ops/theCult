@@ -1,0 +1,12 @@
+Lo-Fi Horror SFX - license: CC0 1.0 Universal (Public Domain Dedication)
+
+All 70 sounds in this pack were synthesized from scratch in code. No recordings,
+samples or third-party material were used.
+
+To the extent possible under law, the author has waived all copyright and related
+rights to these sounds. You can copy, modify, distribute and use them, including
+for commercial purposes, without asking permission and without credit.
+Full text: https://creativecommons.org/publicdomain/zero/1.0/
+
+Credit is not required, but a link back is always appreciated:
+https://the2000demon.itch.io

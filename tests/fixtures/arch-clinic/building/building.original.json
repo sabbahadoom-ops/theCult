@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "id": "clinic_001",
+  "name": "새벽 의원",
+  "buildingType": "clinic",
+  "source": { "by": "hand", "note": "변환기 테스트용. 지하가 지상보다 넓고(지하 확장형), 2층은 좁아지며(셋백) 로비 위가 비어 있다(아트리움)." },
+  "units": { "cellMeters": 2 },
+  "floors": [
+    {
+      "id": "2F",
+      "name": "2층 병동",
+      "elevation": 4,
+      "height": 3.5,
+      "origin": { "x": 3, "y": 1 },
+      "size": { "w": 6, "h": 6 },
+      "footprint": { "rects": [{ "x": 0, "y": 0, "w": 6, "h": 6 }], "voids": [{ "x": 0, "y": 3, "w": 2, "h": 3 }] },
+      "spaces": [
+        { "id": "linen", "type": "room", "name": "린넨실", "use": "storage", "rects": [{ "x": 0, "y": 0, "w": 1, "h": 2 }] },
+        { "id": "stairs_2f", "type": "stairs", "rects": [{ "x": 1, "y": 1, "w": 1, "h": 1 }] },
+        { "id": "stairs_2f_shaft", "type": "solid", "rects": [{ "x": 1, "y": 0, "w": 1, "h": 1 }], "note": "계단실 뒤 막힌 칸" },
+        { "id": "ward_a", "type": "room", "name": "병실 A", "no": "201", "use": "ward", "rects": [{ "x": 2, "y": 0, "w": 3, "h": 2 }] },
+        { "id": "shaft_2f", "type": "solid", "rects": [{ "x": 5, "y": 0, "w": 1, "h": 1 }] },
+        { "id": "elev_2f", "type": "elevator", "rects": [{ "x": 5, "y": 1, "w": 1, "h": 1 }] },
+        { "id": "corridor_2f", "type": "corridor", "use": "corridor", "rects": [{ "x": 0, "y": 2, "w": 6, "h": 1 }] },
+        { "id": "ward_b", "type": "room", "name": "병실 B", "no": "202", "use": "ward", "note": "격리 병실", "rects": [{ "x": 2, "y": 3, "w": 4, "h": 3 }] }
+      ],
+      "openings": [
+        { "type": "door", "edge": { "x": 0, "y": 1, "dir": "S" } },
+        { "type": "door", "edge": { "x": 1, "y": 1, "dir": "S" } },
+        { "type": "door", "edge": { "x": 3, "y": 1, "dir": "S" } },
+        { "type": "door", "edge": { "x": 5, "y": 1, "dir": "S" } },
+        { "id": "door_ward_b", "type": "door", "edge": { "x": 3, "y": 3, "dir": "N" } },
+        { "id": "atrium_glass", "type": "window", "edge": { "x": 0, "y": 2, "dir": "S" }, "len": 2 },
+        { "type": "window", "edge": { "x": 2, "y": 0, "dir": "N" }, "len": 3 },
+        { "type": "window", "edge": { "x": 5, "y": 3, "dir": "E" }, "len": 3 }
+      ]
+    },
+    {
+      "id": "1F",
+      "name": "1층 로비·외래",
+      "elevation": 0,
+      "height": 4,
+      "origin": { "x": 1, "y": 1 },
+      "size": { "w": 10, "h": 6 },
+      "spaces": [
+        { "id": "office", "type": "room", "name": "원무과", "no": "101", "use": "office", "rects": [{ "x": 0, "y": 0, "w": 3, "h": 2 }] },
+        { "id": "stairs_1f", "type": "stairs", "rects": [{ "x": 3, "y": 1, "w": 1, "h": 1 }] },
+        { "id": "stairs_1f_shaft", "type": "solid", "rects": [{ "x": 3, "y": 0, "w": 1, "h": 1 }], "note": "계단실 뒤 막힌 칸" },
+        { "id": "exam", "type": "room", "name": "진료실", "no": "102", "use": "exam", "rects": [{ "x": 4, "y": 0, "w": 3, "h": 2 }] },
+        { "id": "shaft_1f", "type": "solid", "rects": [{ "x": 7, "y": 0, "w": 1, "h": 1 }] },
+        { "id": "elev_1f", "type": "elevator", "rects": [{ "x": 7, "y": 1, "w": 1, "h": 1 }] },
+        { "id": "records", "type": "room", "name": "기록실", "no": "103", "use": "records", "rects": [{ "x": 8, "y": 0, "w": 2, "h": 2 }] },
+        { "id": "corridor_1f", "type": "corridor", "use": "corridor", "rects": [{ "x": 0, "y": 2, "w": 10, "h": 1 }] },
+        { "id": "pharmacy", "type": "room", "name": "약국", "use": "pharmacy", "rects": [{ "x": 0, "y": 3, "w": 2, "h": 3 }] },
+        { "id": "lobby", "type": "room", "name": "로비", "use": "lobby", "rects": [{ "x": 2, "y": 3, "w": 6, "h": 3 }] },
+        { "id": "storage_1f", "type": "room", "name": "창고", "use": "storage", "rects": [{ "x": 8, "y": 3, "w": 2, "h": 1 }] },
+        { "id": "lift_1f", "type": "elevator", "rects": [{ "x": 9, "y": 4, "w": 1, "h": 1 }] },
+        { "id": "solid_1f", "type": "solid", "rects": [{ "x": 8, "y": 4, "w": 1, "h": 2 }, { "x": 9, "y": 5, "w": 1, "h": 1 }] }
+      ],
+      "openings": [
+        { "type": "door", "edge": { "x": 1, "y": 1, "dir": "S" } },
+        { "type": "door", "edge": { "x": 3, "y": 1, "dir": "S" } },
+        { "id": "door_exam", "type": "door", "edge": { "x": 5, "y": 1, "dir": "S" } },
+        { "type": "door", "edge": { "x": 7, "y": 1, "dir": "S" } },
+        { "id": "door_records", "type": "door", "edge": { "x": 8, "y": 1, "dir": "S" } },
+        { "type": "door", "edge": { "x": 0, "y": 3, "dir": "N" } },
+        { "id": "lobby_open", "type": "open", "edge": { "x": 2, "y": 3, "dir": "N" }, "len": 6 },
+        { "type": "door", "edge": { "x": 8, "y": 3, "dir": "N" } },
+        { "type": "door", "edge": { "x": 9, "y": 4, "dir": "N" } },
+        { "id": "door_main", "type": "door", "edge": { "x": 4, "y": 5, "dir": "S" }, "len": 2 },
+        { "type": "window", "edge": { "x": 2, "y": 5, "dir": "S" }, "len": 2 },
+        { "type": "window", "edge": { "x": 6, "y": 5, "dir": "S" }, "len": 2 },
+        { "type": "window", "edge": { "x": 0, "y": 0, "dir": "W" }, "len": 2 },
+        { "type": "window", "edge": { "x": 0, "y": 3, "dir": "W" }, "len": 3 }
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "지하 창고·기계실",
+      "elevation": -3.5,
+      "height": 3.5,
+      "origin": { "x": 0, "y": 0 },
+      "size": { "w": 12, "h": 8 },
+      "spaces": [
+        { "id": "storage_b1", "type": "room", "name": "창고", "use": "storage", "rects": [{ "x": 0, "y": 0, "w": 4, "h": 3 }] },
+        { "id": "solid_b1_stairs", "type": "solid", "rects": [{ "x": 4, "y": 0, "w": 1, "h": 2 }] },
+        { "id": "stairs_b1", "type": "stairs", "rects": [{ "x": 4, "y": 2, "w": 1, "h": 1 }] },
+        { "id": "machine", "type": "room", "name": "기계실", "use": "mechanical", "rects": [{ "x": 5, "y": 0, "w": 3, "h": 3 }] },
+        { "id": "shaft_b1", "type": "solid", "rects": [{ "x": 8, "y": 0, "w": 1, "h": 3 }] },
+        { "id": "pump", "type": "room", "name": "펌프실", "use": "mechanical", "rects": [{ "x": 9, "y": 0, "w": 3, "h": 3 }] },
+        { "id": "corridor_b1", "type": "corridor", "use": "corridor", "rects": [{ "x": 0, "y": 3, "w": 12, "h": 1 }] },
+        { "id": "archive", "type": "room", "name": "기록 보관실", "use": "archive", "rects": [{ "x": 0, "y": 4, "w": 5, "h": 4 }] },
+        { "id": "loading", "type": "room", "name": "하역장", "use": "loading", "rects": [{ "x": 5, "y": 4, "w": 5, "h": 4 }] },
+        { "id": "lift_b1", "type": "elevator", "rects": [{ "x": 10, "y": 5, "w": 1, "h": 1 }] },
+        { "id": "solid_b1", "type": "solid", "rects": [{ "x": 10, "y": 4, "w": 2, "h": 1 }, { "x": 11, "y": 5, "w": 1, "h": 1 }, { "x": 10, "y": 6, "w": 2, "h": 2 }] }
+      ],
+      "openings": [
+        { "type": "door", "edge": { "x": 2, "y": 2, "dir": "S" } },
+        { "type": "door", "edge": { "x": 4, "y": 2, "dir": "S" } },
+        { "id": "door_machine", "type": "door", "edge": { "x": 6, "y": 2, "dir": "S" } },
+        { "type": "door", "edge": { "x": 10, "y": 2, "dir": "S" } },
+        { "type": "door", "edge": { "x": 2, "y": 4, "dir": "N" } },
+        { "type": "open", "edge": { "x": 5, "y": 4, "dir": "N" }, "len": 5 },
+        { "type": "door", "edge": { "x": 10, "y": 5, "dir": "W" } }
+      ]
+    }
+  ],
+  "cores": [
+    {
+      "id": "stairs_w", "type": "stairs", "name": "서쪽 계단",
+      "at": { "x": 4, "y": 2 },
+      "stops": [
+        { "floor": "B1", "cell": { "x": 4, "y": 2 } },
+        { "floor": "1F", "cell": { "x": 3, "y": 1 } },
+        { "floor": "2F", "cell": { "x": 1, "y": 1 } }
+      ]
+    },
+    {
+      "id": "elev", "type": "elevator", "name": "엘리베이터", "mark": "E",
+      "at": { "x": 8, "y": 2 },
+      "stops": [
+        { "floor": "1F", "cell": { "x": 7, "y": 1 } },
+        { "floor": "2F", "cell": { "x": 5, "y": 1 } }
+      ]
+    },
+    {
+      "id": "lift", "type": "elevator", "name": "화물 리프트", "mark": "L",
+      "at": { "x": 10, "y": 5 },
+      "stops": [
+        { "floor": "B1", "cell": { "x": 10, "y": 5 } },
+        { "floor": "1F", "cell": { "x": 9, "y": 4 } }
+      ]
+    }
+  ],
+  "entrances": [
+    { "id": "main", "name": "정문", "floor": "1F", "opening": "door_main" }
+  ]
+}
