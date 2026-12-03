@@ -22,7 +22,7 @@
     const doc = root.document;
     const ui = new HE.UI(doc);
     const params = new URLSearchParams(root.location.search);
-    const base = (params.get('scenario') || 'hospital-escape').replace(/[^\w-]/g, '');
+    const base = (params.get('scenario') || root.HE_SCENARIO || 'hospital-escape').replace(/[^\w-]/g, '');
     let world;
     try {
       world = await HE.loadWorld(base);

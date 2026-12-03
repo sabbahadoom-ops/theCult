@@ -1,6 +1,7 @@
 // 브라우저 종단 테스트: 실제 페이지(렌더러·UI·입력)를 띄우고, 봇이 키 입력으로 대사·선택지·전투 메뉴를 처리하며
-// 타이틀부터 엔딩 화면까지 간다.  실행: node tests/e2e/playthrough.e2e.js [--build]
+// 타이틀부터 엔딩 화면까지 간다.  실행: node tests/e2e/playthrough.e2e.js [--build | --artifact]
 //   --build 를 주면 dist/hospital-escape.html(단일 파일 빌드)을 file://로 연다.
+//   --artifact 를 주면 dist/hospital-escape.artifact/(아티팩트에 올리는 폴더)를 로컬 서버로 연다.
 //   --anim 을 주면 이동·회전·문 애니메이션을 켠다.
 //   --touch 를 주면 휴대폰 화면에서 조작 패드와 터치로만 조작한다.
 const http = require('http');
@@ -11,11 +12,11 @@ const { chromium, devices } = require('playwright');
 const ROOT = path.resolve(__dirname, '..', '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png' };
 
-function serve() {
+function serve(dir) {
   return new Promise(res => {
     const srv = http.createServer((req, rsp) => {
-      const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
-      if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { rsp.writeHead(404); rsp.end(); return; }
+      const p = path.join(dir, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
+      if (!p.startsWith(dir) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { rsp.writeHead(404); rsp.end(); return; }
       rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
       fs.createReadStream(p).pipe(rsp);
     });
@@ -143,7 +144,10 @@ async function main() {
   const useBuild = process.argv.includes('--build');
   let srv = null, url;
   if (useBuild) url = 'file://' + path.join(ROOT, 'dist', 'hospital-escape.html');
-  else { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/index.html`; }
+  else {
+    const dir = process.argv.includes('--artifact') ? path.join(ROOT, 'dist', 'hospital-escape.artifact') : ROOT;
+    srv = await serve(dir); url = `http://127.0.0.1:${srv.address().port}/index.html`;
+  }
   // --touch: 휴대폰처럼 조작 패드와 선택지 터치로만 조작
   const touch = process.argv.includes('--touch');
   const browser = await chromium.launch();

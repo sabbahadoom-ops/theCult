@@ -21,6 +21,7 @@
     MOVE_MS: 190,
     TURN_MS: 160,
     DOOR_MS: 220,
+    HITSTOP_MS: [0, 60, 120],   // 역경직: 보통 / 급소·약점 / 마지막 일격 — 그동안 적이 굳고 문구가 늦게 뜬다
     ENCOUNTER_COOLDOWN: 4, // 전투 직후 이만큼 걷는 동안은 랜덤 인카운트 없음
   };
 
@@ -115,6 +116,22 @@
   };
 
   HE.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  // 위험 신호 ---------------------------------------------------------------
+  // 낮은 HP 정도 0~1: HP가 LOW_HP[0] 비율 아래로 내려가면 0에서 오르기 시작해 LOW_HP[1]에서 1 (화면 채도 빼기·심장 박동)
+  HE.LOW_HP = [0.35, 0.1];
+  HE.lowHpLevel = st => (!st || st.ended || !(st.hp > 0) || !st.maxHp ? 0
+    : HE.clamp((HE.LOW_HP[0] - st.hp / st.maxHp) / (HE.LOW_HP[0] - HE.LOW_HP[1]), 0, 1));
+  HE.heartBpm = level => 66 + 54 * level;   // 낮은 HP 정도에 따른 심장 박동 (분당)
+  // 칸 (x, y)가 플레이어가 보는 쪽에서 어디에 있는지: fwd(앞 +) · right(오른쪽 +) · pan(-1 왼쪽 ~ 1 오른쪽) · side(front/back/left/right)
+  HE.relDir = function (st, x, y) {
+    const [fx, fy] = HE.DV[st.dir], [rx, ry] = HE.DV[HE.turnDir(st.dir, 1)];
+    const vx = x - st.x, vy = y - st.y;
+    const fwd = vx * fx + vy * fy, right = vx * rx + vy * ry;
+    const dist = Math.hypot(vx, vy) || 1;
+    const side = Math.abs(right) > Math.abs(fwd) ? (right > 0 ? 'right' : 'left') : fwd < 0 ? 'back' : 'front';
+    return { fwd, right, pan: HE.clamp(right / dist, -1, 1), side };
+  };
   HE.lerp = (a, b, t) => a + (b - a) * t;
 
   HE.hexToRgb = function (hex) {

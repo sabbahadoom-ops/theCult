@@ -6,6 +6,17 @@
 
   // 층별 드론 기본 주파수 (Hz)
   const FLOOR_BASE = { '4F': 36.7, '3F': 41.2, '2F': 32.7, '1F': 49.0 };
+  // 맞았을 때 먹먹함 (muffle): 첫 타격음(at초)은 그대로 두고, 그 뒤 hold초 동안 freq Hz 아래만 들리게 했다가 release초에 걸쳐 되돌린다
+  const MUFFLE = {
+    normal: { freq: 420, at: 0.03, hold: 0.2, release: 0.4 },
+    big: { freq: 260, at: 0.03, hold: 0.32, release: 0.6 },     // 주술 강공격
+    light: { freq: 900, at: 0.03, hold: 0.12, release: 0.3 },   // 방어 중 · 데미지 바닥
+  };
+  // 큰 타격 때 배경 드론 누르기 (duck): depth배로 순간 내렸다가 hold초 뒤 release초에 걸쳐 되돌린다
+  const DUCK = {
+    short: { depth: 0.15, hold: 0.12, release: 0.5 },   // 급소 · 약점 · 보스를 칠 때
+    long: { depth: 0.05, hold: 0.22, release: 0.8 },    // 마지막 일격
+  };
 
   class Audio {
     constructor() {
@@ -15,6 +26,8 @@
       this.floor = null;
       this.dark = false;
       this.samples = {};   // 이름 → { gain, vary, raw: [ArrayBuffer], buffers: [AudioBuffer] }
+      this.lowHp = 0;      // 낮은 HP 정도 (심장 박동)
+      this.beats = [];     // 최근에 잡아 둔 심장 박동 시각 (performance.now 기준 ms) — 렌더러가 화면 맥박을 맞춘다
     }
 
     // 효과음 샘플을 받아 둔다 (부팅 때, 기다리지 않는다). 디코드는 소리를 켤 때(init) — AudioContext가 그때 생긴다.
@@ -48,8 +61,20 @@
       }
     }
 
+    // 소리를 내보낼 곳. opt: { pan: -1 왼쪽 ~ 1 오른쪽, gain: 크기 배율, behind: 등 뒤라 먹먹하게, out: 보낼 노드 }
+    route(opt) {
+      const c = this.ctx;
+      let out = (opt && opt.out) || this.master;
+      if (!opt) return out;
+      if (opt.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = HE.clamp(opt.pan, -1, 1); p.connect(out); out = p; }
+      if (opt.behind) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(out); out = f; }
+      if (opt.gain != null && opt.gain !== 1) { const g = c.createGain(); g.gain.value = opt.gain; g.connect(out); out = g; }
+      return out;
+    }
+
     // 샘플이 있으면 재생하고 true. vary: 칠 때마다 높낮이를 조금씩 흔든다 (발소리·타격이 똑같이 들리지 않게)
-    playSample(name) {
+    // delay: 몇 초 뒤에 낼지 (드론을 누른 빈자리에 타격음이 떨어지게). opt: route 참고
+    playSample(name, delay = 0, opt) {
       const e = this.samples[name];
       if (!e || !e.buffers.length) return false;
       const c = this.ctx, src = c.createBufferSource();
@@ -57,8 +82,8 @@
       if (e.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * e.vary;
       const g = c.createGain();
       g.gain.value = e.gain;
-      src.connect(g); g.connect(this.master);
-      src.start(c.currentTime + 0.005);
+      src.connect(g); g.connect(this.route(opt));
+      src.start(c.currentTime + 0.005 + delay);
       return true;
     }
 
@@ -70,7 +95,16 @@
       const c = this.ctx;
       this.master = c.createGain();
       this.master.gain.value = 0.55;
-      this.master.connect(c.destination);
+      // 맞았을 때 먹먹하게 하는 필터. 평소에는 나이퀴스트까지 열어 두어 소리가 그대로 지나간다
+      this.lp = c.createBiquadFilter();
+      this.lp.type = 'lowpass';
+      this.lp.frequency.value = c.sampleRate / 2;
+      this.lp.Q.value = -3;   // dB — 울림 없이 (버터워스 정도)
+      this.master.connect(this.lp);
+      this.lp.connect(c.destination);
+      // 배경(드론) 버스: 큰 타격 때 잠깐 누른다 (duck)
+      this.bg = c.createGain();
+      this.bg.connect(this.master);
       // 노이즈 버퍼
       const len = c.sampleRate * 2;
       this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
@@ -79,7 +113,7 @@
       // 드론: 살짝 어긋난 두 사인파 + 낮게 거른 노이즈 + 긴장 음
       this.drone = c.createGain();
       this.drone.gain.value = 0.0;
-      this.drone.connect(this.master);
+      this.drone.connect(this.bg);
       this.osc1 = c.createOscillator(); this.osc2 = c.createOscillator(); this.osc3 = c.createOscillator();
       this.osc1.type = 'sine'; this.osc2.type = 'sine'; this.osc3.type = 'triangle';
       const g3 = c.createGain(); g3.gain.value = 0; this.tensionGain = g3;
@@ -93,12 +127,44 @@
       this.drone.gain.setTargetAtTime(0.16, c.currentTime, 1.5);
       this.applyDrone();
       this.decodeAll();
+      // 심장 박동 버스 (낮은 HP). 드론 누르기는 받지 않고 먹먹함은 받는다
+      this.hb = c.createGain();
+      this.hb.gain.value = 0;
+      this.hb.connect(this.master);
+      this.setLowHp(this.lowHp);
     }
 
     setEnabled(v) {
       this.enabled = v;
       if (!this.ctx) { if (v) this.init(); return; }
       this.master.gain.setTargetAtTime(v ? 0.55 : 0, this.ctx.currentTime, 0.1);
+    }
+
+    // 맞았을 때: 첫 타격음은 또렷하게 두고, 그 뒤를 잠깐 먹먹하게(저음만) 했다가 서서히 되돌린다. kind: normal | big | light
+    muffle(kind) {
+      if (!this.ctx) return;
+      const p = MUFFLE[kind] || MUFFLE.normal, c = this.ctx, f = this.lp.frequency;
+      const t = c.currentTime, top = c.sampleRate / 2;
+      const t1 = t + p.at, t2 = t1 + 0.025, t3 = t2 + p.hold, t4 = t3 + p.release;
+      const v = Math.min(top, Math.max(10, f.value));   // 앞의 먹먹함이 덜 풀렸으면 거기서 이어 간다
+      f.cancelScheduledValues(t);
+      f.setValueAtTime(v, t);
+      f.setValueAtTime(v, t1);
+      f.exponentialRampToValueAtTime(p.freq, t2);
+      f.setValueAtTime(p.freq, t3);
+      f.exponentialRampToValueAtTime(top, t4);   // 귀에 고르게 들리도록 주파수 비율로 되돌린다
+    }
+
+    // 큰 타격: 배경 드론을 순간 눌렀다가 되돌린다. 부르는 쪽은 타격음을 DUCK_LEAD초 늦게 내서 빈자리에 떨어지게 한다.
+    // kind: short | long
+    duck(kind) {
+      if (!this.ctx) return;
+      const p = DUCK[kind] || DUCK.short, g = this.bg.gain, t = this.ctx.currentTime;
+      const v = g.value;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(v, t);
+      g.setTargetAtTime(p.depth, t, 0.006);
+      g.setTargetAtTime(1, t + p.hold, p.release / 4);
     }
 
     setFloor(fid, dark) { this.floor = fid; this.dark = !!dark; this.applyDrone(); }
@@ -123,7 +189,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(peak, t + a);
       g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
-      node.connect(g); g.connect(this.master);
+      node.connect(g); g.connect(this.out || this.master);
       return g;
     }
     noise(t, dur, type, freq, peak, q = 1) {
@@ -144,17 +210,66 @@
       o.start(t); o.stop(t + dur + 0.1);
     }
 
-    // name: 'hit:slash'처럼 세부 이름이면 그 샘플 → 앞부분('hit') 샘플 → 앞부분 합성음 순서로 찾는다
-    play(name) {
+    // name: 'hit:slash'처럼 세부 이름이면 그 샘플 → 앞부분('hit') 샘플 → 앞부분 합성음 순서로 찾는다. delay: 몇 초 뒤에
+    // opt: { pan, gain, behind } — 떠도는 것의 소리를 그 방향에서 들리게 (route)
+    play(name, delay = 0, opt) {
       if (!this.ctx || !this.enabled) return;
-      if (this.playSample(name)) return;
+      if (this.playSample(name, delay, opt)) return;
       const head = name.split(':')[0];
-      if (head !== name && this.playSample(head)) return;
-      this.synth(head);
+      if (head !== name && this.playSample(head, delay, opt)) return;
+      this.synth(head, delay, opt);
     }
 
-    synth(name) {
-      const t = this.ctx.currentTime + 0.01;
+    synth(name, delay = 0, opt) {
+      this.out = opt ? this.route(opt) : null;   // env가 여기로 보낸다
+      try { this.synthAt(name, this.ctx.currentTime + 0.01 + delay); } finally { this.out = null; }
+    }
+
+    // ---------------------------------------------------------------- 심장 박동 (낮은 HP)
+    // level 0~1 (HE.lowHpLevel). 0보다 크면 박동을 미리 잡아 두는 타이머가 돌고, 낮을수록 빠르고 크다
+    setLowHp(level) {
+      this.lowHp = level || 0;
+      const c = this.ctx;
+      if (!c || !this.hb) return;
+      this.hb.gain.setTargetAtTime(this.lowHp > 0 ? 0.35 + 0.5 * this.lowHp : 0, c.currentTime, this.lowHp > 0 ? 0.3 : 0.6);
+      if (this.lowHp > 0 && !this.hbTimer) {
+        this.nextBeat = c.currentTime + 0.15;
+        this.hbTimer = root.setInterval(() => this.hbTick(), 50);
+      }
+    }
+    hbTick() {
+      const c = this.ctx;
+      if (!c || !(this.lowHp > 0)) { root.clearInterval(this.hbTimer); this.hbTimer = null; return; }
+      while (this.nextBeat < c.currentTime + 0.2) {
+        const t = Math.max(this.nextBeat, c.currentTime + 0.01);
+        this.beatAt(t);
+        this.beats.push(root.performance.now() + (t - c.currentTime) * 1000);
+        if (this.beats.length > 4) this.beats.shift();
+        this.nextBeat = t + 60 / HE.heartBpm(this.lowHp);
+      }
+    }
+    // 쿵-쿵 한 번. data/sfx.json에 heartbeat가 있으면 그 샘플, 없으면 합성 (낮은 사인 + 둔탁한 노이즈)
+    beatAt(t) {
+      const c = this.ctx, e = this.samples.heartbeat;
+      if (e && e.buffers.length) {
+        const src = c.createBufferSource(), g = c.createGain();
+        src.buffer = e.buffers[0]; g.gain.value = e.gain;
+        src.connect(g); g.connect(this.hb); src.start(t);
+        return;
+      }
+      this.out = this.hb;
+      try {
+        for (const [dt, k] of [[0, 1], [0.15, 0.62]]) {
+          const o = c.createOscillator(); o.type = 'sine';
+          o.frequency.setValueAtTime(68, t + dt); o.frequency.exponentialRampToValueAtTime(40, t + dt + 0.12);
+          this.env(o, t + dt, 0.012, 0.9 * k, 0.17);
+          o.start(t + dt); o.stop(t + dt + 0.25);
+          this.noise(t + dt, 0.06, 'lowpass', 240, 0.4 * k);
+        }
+      } finally { this.out = null; }
+    }
+
+    synthAt(name, t) {
       switch (name) {
         case 'step': this.noise(t, 0.07, 'bandpass', 260 + Math.random() * 160, 0.35, 1.2); break;
         case 'bump': this.tone(t, 70, 0.14, 'sine', 0.35); this.noise(t, 0.08, 'lowpass', 300, 0.25); break;
@@ -196,5 +311,6 @@
     return u8.buffer;
   }
 
+  Audio.DUCK_LEAD = 0.025;   // 드론을 누른 뒤 타격음까지 (초). 소리가 비는 건 느껴지고 늦은 줄은 모를 만큼
   HE.Audio = Audio;
 })(typeof window !== 'undefined' ? window : globalThis);

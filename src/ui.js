@@ -152,7 +152,12 @@
     }
 
     // ---------------------------------------------------------------- 전투
+    // 역경직 동안은 다음 전투 문구를 띄우지 않는다 (굳은 화면이 먼저, 글은 그다음)
+    holdText(ms) { this.textHoldUntil = Math.max(this.textHoldUntil || 0, now() + ms); }
+
     battleLog(text, kind) {
+      const hold = (this.textHoldUntil || 0) - now();
+      if (hold > 0) return wait(hold).then(() => this.battleLog(text, kind));
       return new Promise(res => {
         this.showDialog('전투', true);
         this.setText(text, kind);
@@ -209,6 +214,8 @@
       this.renderEnemies();
       this.audio && this.audio.play(b.boss ? 'battle:boss' : 'battle');
       this.shake();
+      // 등 뒤를 잡혔다: 화면 아래 가장자리가 붉게 (뒤에서 덮쳤다는 방향 신호)
+      if (b.surprise === 'enemy' && this.renderer) this.renderer.screenEffect('edge', now(), { side: 'back', kind: 'ambush' });
       await wait(380);
     }
 
@@ -239,17 +246,27 @@
     // 물러나게 하면 정화되는 빛, 의례·봉인은 그 문양, 회복은 솟는 빛 (그림은 data/fx.json, 없으면 렌더러가 점으로 그린다)
     battleFx(kind, target, info = {}) {
       const t = now(), R = this.renderer;
+      const boss = !!(this.battle && this.battle.boss);
       if (kind === 'hit') {
+        // 타격 등급: 0 보통(내성 포함) · 1 급소·약점 · 2 마지막 일격. 등급이 오를수록 역경직이 길고 소리·흔들림이 커진다
+        const tier = info.lethal ? 2 : info.crit || info.tag === 'weak' ? 1 : 0;
+        const stop = HE.CONFIG.HITSTOP_MS[tier] || 0;
+        if (stop) { R && R.hitstop(stop, t); this.holdText(stop); }
         R && R.enemyEffect('hit', target, t, info);
-        // 무기 종류별 타격음, 급소·약점이면 묵직한 충격을, 내성이면 튕겨 나가는 쇳소리를 겹친다
+        // 무기 종류별 타격음, 급소·약점이면 묵직한 충격을, 내성이면 튕겨 나가는 쇳소리를 겹친다.
+        // 큰 타격(등급 1·2, 보스)은 배경 드론을 먼저 눌러 두고 그 빈자리에 타격음을 떨어뜨린다
         if (this.audio) {
-          this.audio.play('hit:' + (info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt'));
-          if (info.crit || info.tag === 'weak') this.audio.play('crit');
-          else if (info.tag === 'resist') this.audio.play('resist');
+          const big = tier > 0 || boss;
+          if (big && this.audio.duck) this.audio.duck(tier === 2 ? 'long' : 'short');
+          const lead = big && HE.Audio ? HE.Audio.DUCK_LEAD : 0;
+          this.audio.play('hit:' + (info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt'), lead);
+          if (info.crit || info.tag === 'weak') this.audio.play('crit', lead);
+          else if (info.tag === 'resist') this.audio.play('resist', lead);
         }
         if (info.dmg != null) this.pop(target, info.crit ? `급소! ${info.dmg}` : info.tag === 'weak' ? `약점! ${info.dmg}` : String(info.dmg),
           'dmg' + (info.crit ? ' crit' : '') + (info.tag === 'weak' ? ' weak' : '') + (info.tag === 'resist' ? ' resist' : ''));
-        if (info.crit || info.tag === 'weak') this.shake();
+        if (tier === 2) this.shake(boss ? 'big' : null);
+        else if (tier === 1) this.shake();
       }
       if (kind === 'miss') this.pop(target, '빗나감', 'miss');
       if (kind === 'absorb') { R && R.enemyEffect('absorb', target, t); this.pop(target, '흡수', 'absorb'); this.audio && this.audio.play('absorb'); }
@@ -259,9 +276,12 @@
       }
       if (kind === 'spell') { R && R.enemyEffect('spell', target, t, info); this.audio && this.audio.play('spell:' + (info.fx || '')); }
       if (kind === 'hurt') {
-        this.flash('hurt'); this.shake(info.special ? 'big' : null);
+        // 화면 전체를 빨갛게 덮지 않는다: 할퀸 자국 + 가장자리 붉은 테두리(렌더러)로 가운데 시야는 남긴다
+        this.shake(info.special ? 'big' : null);
         R && R.screenEffect(info.self ? 'bleed' : 'claw', t, info);   // self: 의례처럼 스스로 치른 대가 — 할퀸 자국 없이 붉은 테두리만
         this.audio && this.audio.play('hurt');
+        // 첫 타격음 뒤를 잠깐 먹먹하게. 의례의 대가는 뒤따르는 의례 소리를 가리지 않게 빼 둔다
+        if (this.audio && this.audio.muffle && !info.self) this.audio.muffle(info.special ? 'big' : info.defend ? 'light' : 'normal');
         if (info.dmg != null) this.pop(null, `-${info.dmg}`, 'hurt' + (info.special ? ' big' : ''));
       }
       if (kind === 'dodge') this.pop(null, '회피', 'dodge');
@@ -311,7 +331,14 @@
       this.clueTimer = setTimeout(() => el.classList.remove('show'), 4200);
     }
 
+    // 떠도는 것의 신호가 온 쪽 (Game.threat): side front/back/left/right 가장자리를 잠깐 물들인다
+    threatCue(kind, side) {
+      this.renderer && this.renderer.screenEffect('edge', now(), { side, kind });
+    }
+
     flash(kind) {
+      // 맞음(데미지 바닥 등)은 화면 전체가 아니라 가장자리만 붉게 — 렌더러의 테두리
+      if (kind === 'hurt') { this.renderer && this.renderer.screenEffect('bleed', now()); return; }
       const f = this.el.flash;
       f.className = 'flash ' + kind;
       void f.offsetWidth;
@@ -365,6 +392,9 @@
       const ratio = Math.max(0, st.hp / st.maxHp);
       this.el.hpBar.style.width = `${ratio * 100}%`;
       this.el.hpMeter.classList.toggle('low', ratio < 0.3);
+      // 낮은 HP: 심장 박동 (화면 채도는 렌더러가 같은 값으로 뺀다)
+      const low = HE.lowHpLevel(st);
+      if (this.audio && this.audio.setLowHp && low !== this.lowHpSent) { this.lowHpSent = low; this.audio.setLowHp(low); }
       this.el.hpMeter.setAttribute('aria-valuenow', st.hp);
       this.el.hpNum.textContent = `${st.hp}/${st.maxHp}`;
       this.el.lv.textContent = st.lv;

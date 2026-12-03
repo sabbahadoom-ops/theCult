@@ -18,6 +18,8 @@ python3 -m http.server 8000
 node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 ```
 
+같은 빌드가 claude.ai 아티팩트용 폴더 `dist/hospital-escape.artifact/`(저장소와 같은 경로의 파일 70개)도 만든다. 아티팩트에는 효과음 파일을 넣지 않아 소리는 합성음으로 난다. 게시 방법은 `CLAUDE.md`.
+
 ## 조작
 
 | 키 | 동작 |
@@ -51,7 +53,9 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 - 플레이 테스트용: 떠도는 적 방식(실루엣/랜덤 배율/끔), 전투 메시지 속도, 화면 필터(시험), 플레이 기록과 JSON 복사
 - 몬스터 정면 그림과 간호사 빌보드: ChatGPT로 생성한 그림(사용자 제공). 갓파(접시 마름)와 바포메트(SOLVE·COAGULA·불균형)는 상태가 바뀌면 그림도 바뀐다
 - 오브젝트: 20종을 ChatGPT로 생성한 그림(사용자 제공)으로, 고전 DRPG처럼 그린다 — 서 있는 물건은 내가 선 칸을 향한 그림 판(제자리에서 돌아도 따라 돌지 않는다. 침대·수술대는 어느 쪽에 서 있느냐에 따라 옆면·끝면), 벽걸이는 칸을 비우고 벽에 붙인 그림. 문서 더미만 아직 색 상자
-- 전투 연출: 맞힐 때 무기별 타격 자국(베기·타격·사격, 급소·약점·내성)과 피해 숫자, 맞을 때 할퀸 자국·붉은 테두리·흔들림, 쓰러뜨림·물러남·의례·봉인·회복마다 다른 연출. 스프라이트는 [PVFX Foundry 1.2](https://nerijs.itch.io/pvfx-foundry) (nerijs, CC0), 할퀴기·의례는 [PixelFX](https://github.com/patch-gg/pixelfx) (patch-gg, MIT) 효과 코드로 구운 시트
+- 전투 연출: 맞힐 때 무기별 타격 자국(베기·타격·사격, 급소·약점·내성)과 피해 숫자, 맞을 때 할퀸 자국·가장자리 붉은 테두리(화면 전체를 칠하지 않는다)·흔들림, 쓰러뜨림·물러남·의례·봉인·회복마다 다른 연출.
+- 타격감: 타격 등급(보통 / 급소·약점 / 마지막 일격)마다 짧은 역경직(적이 밀려난 채 하얗게 굳는다, 0·60·120ms)과 1인칭 넉백(뒤로 밀렸다 돌아옴), 큰 타격은 배경 드론을 순간 눌러 그 빈자리에 타격음을 떨어뜨린다. 맞으면 첫 타격음 뒤로 소리가 잠깐 먹먹해진다.
+- 위험 신호: HP가 35% 아래로 내려가면 화면 채도가 빠지고(붉은 것은 남는다) 심장 박동이 들리며, 낮을수록 빠르고 짙다. 떠도는 것이 알아채거나 가까이서 소리를 내면 그 방향에서 들리고(좌우, 등 뒤는 먹먹하게) 화면 그쪽 가장자리가 물든다 (알아챔 붉게·소리 푸르게, 등 뒤는 아래). 등 뒤에서 기습당하면 화면 아래가 붉다 스프라이트는 [PVFX Foundry 1.2](https://nerijs.itch.io/pvfx-foundry) (nerijs, CC0), 할퀴기·의례는 [PixelFX](https://github.com/patch-gg/pixelfx) (patch-gg, MIT) 효과 코드로 구운 시트
 - 효과음 30종: 발소리·문·자물쇠·셔터·발전기·단서·전투 시작(보스는 따로)·무기별 타격·급소·내성·흡수·맞음·의례·봉인·정화·회복·게임 오버. itch.io의 CC0 팩 [Lo-Fi Horror SFX](https://the2000demon.itch.io/lofi-horror-sfx) (The2000demon), [Magic Sound Effects](https://qvantor.itch.io/magic-sfx-spells-sparkles-teleports-portals) (Qvantor), [Action Game SFX Starter](https://sfxmint.itch.io/action-game-sfx-starter) (sfxmint)에서 골랐다. 엘리베이터 소리와 배경 드론은 아직 합성음
 
 임시로 정한 전투·게임 오버 규칙과 모듈 구조는 [ARCHITECTURE.md](ARCHITECTURE.md), 시나리오 설계는 [hospital-escape/README.md](hospital-escape/README.md).
@@ -71,4 +75,5 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 npm test             # 단위 테스트 + 봇이 엔진을 조작해 처음부터 엔딩까지 (Node 18+)
 npm run validate     # 시나리오 검증기와 검증기 자체 테스트 (Python 3)
 npm run e2e          # 브라우저 종단 테스트, 실제 키 입력 (Playwright와 Chromium 필요). --touch로 휴대폰 터치
+npm run e2e:artifact # 같은 테스트를 아티팩트에 올리는 폴더로 (빌드 포함)
 ```

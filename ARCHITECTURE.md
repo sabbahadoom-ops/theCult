@@ -28,12 +28,13 @@ src/
   scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
   automap.js    자동 지도
-  audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)
+  audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)·큰 타격 때 드론 누르기(duck)·맞을 때 먹먹함(muffle)·좌우 소리(pan)·낮은 HP 심장 박동
   ui.js         대사창·선택지·전투 명령·토스트·메뉴·타이틀/게임 오버/엔딩 카드
   input.js      키보드·터치 패드
-  main.js       부팅
+  main.js       부팅 (시나리오 폴더: ?scenario= → window.HE_SCENARIO → hospital-escape)
 tests/          node --test 단위·진행 테스트, e2e/ 브라우저 종단 테스트, fixtures/ 테스트용 시나리오
-tools/build.js  단일 HTML 빌드 (dist/)
+tools/build.js  빌드 (dist/): 단일 HTML <시나리오>.html + 아티팩트 폴더 <시나리오>.artifact/ (파일을 그대로 복사. 효과음은 빼고 sfx.json·없는 fx.json은 빈 {}) + 목록·sha256 <시나리오>.artifact.json
+tools/artifact-diff.js  아티팩트 게시 도우미: 새 빌드를 지난 게시 기록(tools/artifact-published.json)과 비교해 바뀐 파일만 고른다
 tools/arch/     건축 데이터 → 엔진 시나리오 변환기 (개발 도구, 게임에 들어가지 않음. 아래 "건축 데이터와 변환기")
 tools/archgen/  seed 기반 건축물 생성기 (개발 도구. building.original.json 초안을 만든다. 아래 "건축물 생성기"), 위상 침식 패스 corrupt.js
 hospital-escape/ 시나리오 (README, 맵, scenario.json, validate.py, render_preview.py)
@@ -124,7 +125,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
 | 물건 그림 | 고전 DRPG식: 서 있는 물건은 내가 선 칸의 중심을 향한 그림 판(빌보드 — 화면이 아니라 자리를 보므로 제자리에서 돌 때는 판이 그대로 있고 원근대로 기울어 보인다. 세로줄마다 광선과 판의 교점으로 그린다. 판은 상자의 내 쪽 앞면 자리로 당겨 세운다. 서 있는 쪽에 따라 옆면·끝면), 벽걸이는 칸을 비우고 뒤쪽 벽 면에 붙인 그림(`render: "wall"`). 그림이 없는 것만 색 상자 | `Renderer.drawFaceSprite`, `drawWalls`(decals), `Game.wallObjectAhead` |
-| 전투 연출 | 스프라이트 시트(`data/fx.json`, PVFX Foundry CC0 + PixelFX MIT)를 프레임 시간대로, 시트마다 정한 배율(`scale`)로 재생한다. 맞힐 때: 무기별 자국(베기·타격·사격) + 급소·약점 번쩍임·내성 방패 + 적 흔들림 + 피해 숫자. 맞을 때: 화면 가운데 할퀸 자국·붉은 테두리·흔들림 (방어·주술 강공격은 다르게). 쓰러뜨림 터짐, 물러남 정화, 의례·봉인 문양, 회복 빛. 적에게 붙는 연출은 그 적 그림의 자리(`slot.geo`)를 따라간다. 시트가 없으면 점으로 그린 연출로 대신한다. 빗나감·회피·흡수 글자 | `Renderer.playFx`·`drawSpriteFx`·`drawBattleFx`, `UI.battleFx`·`pop`, `Battle.fx` |
+| 전투 연출 | 스프라이트 시트(`data/fx.json`, PVFX Foundry CC0 + PixelFX MIT)를 프레임 시간대로, 시트마다 정한 배율(`scale`)로 재생한다. 맞힐 때: 무기별 자국(베기·타격·사격) + 급소·약점 번쩍임·내성 방패 + 적 흔들림·넉백 + 피해 숫자, 등급별 역경직 (아래 "타격감"). 맞을 때: 화면 가운데 할퀸 자국·가장자리 붉은 테두리·흔들림 (방어·주술 강공격은 다르게, 화면 전체를 칠하지 않음). 쓰러뜨림 터짐, 물러남 정화, 의례·봉인 문양, 회복 빛. 적에게 붙는 연출은 그 적 그림의 자리(`slot.geo`)를 따라간다. 시트가 없으면 점으로 그린 연출로 대신한다. 빗나감·회피·흡수 글자 | `Renderer.playFx`·`drawSpriteFx`·`drawBattleFx`·`drawScreenFx`, `UI.battleFx`·`pop`, `Battle.fx` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다. 한 번 밟은 워프 패드(`kind: "warp"` 이벤트) 자리에 보라 동심원 (어디로 가는지는 감춘다). 사람(대화하는 NPC)·물건(조사하면 아이템을 주는 것)은 화면에 보인 적이 있으면(`state.seen`, 렌더러가 안개에 묻히지 않게 그린 오브젝트) 멀리서도 띄우고, 조사한 것(`state.examined`)은 흐리게. 종류는 `HE.mapIconOf` (`object.mapIcon`으로 지정 가능) | `src/automap.js`, `Game.markSeen` |
 | 두꺼운 벽 (그림만) | 벽(`#`, 막힌 칸에 닿은 경계)의 면을 칸 안쪽으로 `CONFIG.WALL_HALF`(0.08칸)만큼 당겨 그리고, 벽이 닿는 꼭짓점마다 기둥을 세워 모서리·벽 끝·문틀을 채운다. 문·유리는 경계선 위 그대로라 벽 속에 들어간 문틀이 된다. 이동·충돌·지도는 경계선 그대로 (플레이 테스트: 미궁에서 벽이 종이판처럼 보임) | `Renderer.prepareThickWalls`·`thickHit` (`castAll`) |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
@@ -159,6 +160,24 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 메시지: 약점 "약점을 찔렀다!", 내성 "거의 먹히지 않는다…", 악마를 평범하게 처음 치면 "약점을 찾거나, 도망쳐야 한다". 관찰하면 `weakHint`를 덧붙인다.
 - 봇(`HE.autoBattleCommand`): 고유 규칙 명령(봉인·향·암호·인사) → 회복 → 예고에는 방어 → 근접·교체·사격 중 기대 피해(`HE.expectedHit`, 규칙의 `expect`가 상태를 반영)가 큰 것. 남은 적을 다 쓰러뜨리는 데 6턴 넘게 걸릴 것 같고 도망칠 수 있으면 도망친다.
 - 규칙 훅 `noFlee`는 값이나 함수 (로쿠로쿠비는 목이 늘어난 동안만).
+
+## 타격감 (`CONFIG.HITSTOP_MS`, `Renderer.hitstop`, `Audio.duck`·`muffle`)
+
+맞히고 맞는 순간의 손맛. 수치는 임시값이고 `core.js`의 `CONFIG`, `render.js`의 `KNOCK_MS`, `audio.js` 위쪽의 `DUCK`·`MUFFLE` 표에서 바꾼다.
+
+- 타격 등급 (`UI.battleFx`의 hit): 0 보통(내성 포함) · 1 급소·약점 · 2 마지막 일격 (`Battle.fx('hit')`의 `lethal` — 이 한 방에 HP 0).
+- 역경직: 등급마다 `CONFIG.HITSTOP_MS` = 0 / 60 / 120ms. 그동안 적 쪽 시계(`Renderer.btime`)가 멈춰 숨쉬기·흔들림·넉백·녹아 사라짐이 굳고, 적 그림은 하얗게 번쩍인 채로 있다 (멈춤이 없으면 60ms). 타격 자국 스프라이트·화면 흔들림·급소의 화면 전체 흰 번쩍임(60ms)은 실제 시간대로 돈다 — 격투 게임처럼 불꽃은 돌고 몸만 굳는다. 다음 전투 문구는 멈춤이 끝난 뒤에 뜬다 (`UI.holdText`). 화면 흔들림은 등급 1·2 (마지막 일격이 보스면 크게).
+- 1인칭 넉백: 맞으면 그림이 작아지고 발이 지평선 쪽으로 올라갔다가(뒤로 밀린 원근) `KNOCK_MS`(300ms)에 걸쳐 돌아온다. 크기 6% (보통) / 10% (급소·약점·마지막 일격) / 2% (내성). 이동 애니메이션을 끄면 넉백도 없다.
+- 마지막 일격을 맞은 적은 쓰러짐 연출(kill)이 올 때까지 서 있다가 그때부터 녹아 사라진다 (예전에는 피해 문구 동안 사라졌다가 다시 나타나 녹았다).
+- 맞을 때 화면 전체를 칠하지 않는다: 할퀸 자국 + 가장자리 붉은 테두리 (`Renderer.drawScreenFx`). 데미지 바닥도 같은 테두리 (`UI.flash('hurt')`).
+- 드론 누르기 (`Audio.duck`): 등급 1·2와 보스를 칠 때 배경 드론 버스(`bg`)를 순간 내렸다가 되돌리고, 타격음은 `Audio.DUCK_LEAD`(25ms) 늦게 내서 빈자리에 떨어지게 한다. short (급소·약점·보스) 0.15배·0.12초 유지·0.5초 복귀, long (마지막 일격) 0.05배·0.22초·0.8초.
+- 먹먹함 (`Audio.muffle`): 전체 출력 뒤의 로우패스(`lp`, 평소에는 나이퀴스트까지 열려 소리가 그대로 지나감)를 첫 타격음(30ms)이 지난 뒤 내렸다가 주파수 비율로 고르게 되돌린다. normal 420Hz·0.2초 유지·0.4초 복귀, big (주술 강공격) 260Hz·0.32초·0.6초, light (방어 중·데미지 바닥) 900Hz·0.12초·0.3초. 의례의 대가는 뒤따르는 의례 소리를 가리지 않게 뺀다.
+
+## 위험 신호 (`HE.lowHpLevel`, `HE.relDir`, `Game.threat`)
+
+- 낮은 HP: `HE.lowHpLevel(state)`는 HP 비율이 `HE.LOW_HP[0]`(35%) 아래로 내려가면 0에서 올라 `HE.LOW_HP[1]`(10%)에서 1 (쓰러짐·엔딩은 0). 렌더러는 이 값을 0.5초에 걸쳐 따라가며(`Renderer.drawLowHp`, 후처리 맨 앞) 채도를 최대 85% 빼되 붉은 점(빨강이 초록·파랑보다 70 넘게 큼)은 남기고, 가장자리를 검붉게 물들여 심장 박동에 맞춰 뛰게 한다. 소리는 `UI.update`가 `Audio.setLowHp`로 넘기고, 박동(`HE.heartBpm` 66→120회/분, 크기도 커짐)을 50ms 타이머로 0.2초 앞까지 잡아 둔다. 박동 시각은 `Audio.beats`(performance.now 기준)에 남겨 화면 맥박을 맞추고, 소리가 꺼져 있으면 화면은 같은 빠르기로 혼자 뛴다. 박동 소리는 `data/sfx.json`의 `heartbeat`가 있으면 그것, 없으면 합성(낮은 사인 쿵-쿵 + 둔탁한 노이즈). 심장 박동 버스는 드론 누르기를 받지 않고 먹먹함은 받는다.
+- 방향: `HE.relDir(state, x, y)` → 플레이어가 보는 쪽 기준 `fwd`·`right`·`pan`(-1~1)·`side`(front/back/left/right, 앞뒤와 좌우 중 큰 쪽). `Game.threat(kind, x, y)`는 떠도는 것의 신호를 그 방향으로 낸다: alert(알아챔)는 `alert` 효과음, noise(3걸음 안에 있는데 안 보임)는 `step:far`(발소리 샘플을 작게) 두 번. 좌우는 `StereoPannerNode`(0.85배), 등 뒤면 900Hz 로우패스로 먹먹하게 (`Audio.route`). 화면은 `UI.threatCue` → 렌더러 `edge` 연출이 그쪽 가장자리를 `EDGE_MS`(1.1초) 동안 물들인다 — 알아챔 붉게, 소리 푸르게, 등 뒤는 아래·앞은 위.
+- 기습(등 뒤에서 부딪힘): 전투 시작 때 화면 아래 가장자리를 진하게 붉힌다 (`UI.battleStart`).
 
 ## 시나리오 데이터에 추가한 선택 필드
 
@@ -331,6 +350,7 @@ npm test            # node --test: 맵·문·구역·플래그·세이브·전�
 npm run e2e         # Playwright: 실제 페이지를 keydown 이벤트로만 조작해 타이틀부터 엔딩 카드까지 (로컬 서버 자동)
 node tests/e2e/playthrough.e2e.js --touch  # 휴대폰 화면에서 조작 패드와 선택지 터치로만
 npm run e2e:build   # 같은 테스트를 dist/ 단일 파일 빌드로
+npm run e2e:artifact  # 같은 테스트를 아티팩트에 올리는 폴더(dist/hospital-escape.artifact/)로
 node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 채로 (약 2분)
 npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 + 검증기 자체 테스트
 npm run arch -- <시나리오 폴더>   # 건축 데이터 → maps/·data/scenario.json·previews/building.svg (--check로 최신 확인)
@@ -343,5 +363,5 @@ npm run world -- <정상 폴더> <침식 폴더>          # 정상/침식 비교
 ## 새 시나리오 추가
 
 1. `hospital-escape/`와 같은 구조의 폴더를 만든다 (`data/scenario.json`, `maps/*.txt`).
-2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름`.
+2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름` (아티팩트 폴더의 index.html에는 `window.HE_SCENARIO`로 폴더 이름이 들어간다).
 3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`(상태별은 `images`)에, 빌보드 그림은 `sprites`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.

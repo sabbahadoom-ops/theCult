@@ -13,6 +13,7 @@
     "build": "node tools/build.js",
     "serve": "python3 -m http.server 8000",
     "e2e": "node tests/e2e/playthrough.e2e.js",
-    "e2e:build": "node tools/build.js && node tests/e2e/playthrough.e2e.js --build"
+    "e2e:build": "node tools/build.js && node tests/e2e/playthrough.e2e.js --build",
+    "e2e:artifact": "node tools/build.js && node tests/e2e/playthrough.e2e.js --artifact"
   }
 }

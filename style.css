@@ -121,7 +121,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 }
 
 .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 320ms ease-out; }
-.flash.hurt { background: var(--alarm); opacity: 0.35; transition: none; }
 .flash.heal { background: var(--exit); opacity: 0.22; transition: none; }
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 230ms ease; }
 .fade.on { opacity: 1; }
