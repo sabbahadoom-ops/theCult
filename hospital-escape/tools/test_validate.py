@@ -167,6 +167,25 @@ class ValidatorTest(unittest.TestCase):
                 'T: 유도선 막힘은 (0, 0)에서 (2, 0)까지 이어지는 길이 없음',
                 'T: 유도선 밖의 from/to가 맵의 칸이 아님'])
 
+    def test_blockers_must_not_cut_the_floor(self):
+        # 장식 소품(at으로 놓은 막는 물건)이 길을 끊거나 다가갈 자리가 없으면 잡는다. 숨는 물건(setObjectState hidden)은 빼고 본다
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            box = {'render': 'stack', 'model': 'x', 'blocking': True}
+            sc['floors']['T']['events'].update({
+                'cut': {'at': [1, 1], 'trigger': 'examine', 'object': box, 'do': [{'text': '휠체어'}]},     # (0,1)과 엔딩 칸 사이
+                'boxed': {'at': [2, 0], 'trigger': 'examine', 'object': box, 'do': []},                 # 사방이 벽인 칸
+                'gone': {'at': [0, 1], 'trigger': 'examine', 'object': box, 'do': [{'setObjectState': 'hidden'}]},
+            })
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                'T: 막는 물건(cut)이 길을 끊어 이어져 있던 칸이 2조각으로 나뉨',
+                'T: 막는 물건 boxed (2,0)에 다가가 조사할 자리가 없음'])
+
     def test_wanderers_are_checked(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))

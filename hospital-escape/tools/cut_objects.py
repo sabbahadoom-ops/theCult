@@ -28,7 +28,14 @@ SHEETS = {
     'objects-c.png': ['television', 'monitor', 'mirror'],
     'objects-d.png': ['bed@top', 'bed', 'bed@end', 'operating_table@top', 'operating_table', 'operating_table@end'],
     'objects-e.png': ['lab_desk@top', 'lab_desk', 'reception_desk@top', 'reception_desk', 'instrument_cart@top', 'instrument_cart'],
+    # 병원 소품 (art/REQUESTS.md 시트 F·G·H·I). 파일이 없으면 건너뛴다
+    'objects-f.png': ['document_stack@top', 'document_stack', 'crash_cart@top', 'crash_cart', 'waiting_chairs@top', 'waiting_chairs'],
+    'objects-g.png': ['wheelchair', 'iv_pole', 'oxygen_tank', 'waste_bin', 'laundry_cart', 'specimen_jar'],   # 빌보드 (sprites)
+    'objects-h.png': ['gurney@top', 'gurney', 'gurney@end'],
+    'objects-i.png': ['xray_viewer', 'wall_clock', 'bulletin_board', 'fire_extinguisher', 'privacy_curtain', 'bedside_items'],
 }
+# 가까이 붙은 조각을 한 타일로 묶는 거리(점). 협탁 소품(라디오·컵·꽃병)처럼 여러 조각인 타일, 링거 줄처럼 끊겨 보일 수 있는 가는 부분
+MERGE = {'objects-g.png': 25, 'objects-i.png': 41}
 # None: 쓰지 않는 타일. 그림 입힌 상자 가운데 눈높이보다 낮은 것(침대·수술대·실험대·접수대·기구 카트)은 윗면 그림을 쓴다
 # 테두리와 이어지지 않은 바탕(침대 머리판 창살 사이, 카트 아래 칸)도 지우는 시트. 바탕색과 아주 가깝고 넓은 곳만
 HOLES = {'objects-d.png', 'objects-e.png'}
@@ -94,14 +101,25 @@ def cut(sheet, names):
         for k in range(1, n2):
             if st2[k, cv2.CC_STAT_AREA] > 120: fg[lab2 == k] = 0
     fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(fg)
+    if sheet in MERGE:   # 묶을 때는 부풀린 마스크로 이름표를 붙이고, 그림의 알파는 원래 마스크
+        k = MERGE[sheet]
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(fg, np.ones((k, k), np.uint8)))
+        lab = np.where(fg > 0, lab, 0)
+    else:
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(fg)
     tiles = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > h * w * 0.01]
     if len(tiles) != len(names):
         raise SystemExit(f'{sheet}: 타일 {len(tiles)}개를 찾았는데 이름은 {len(names)}개')
-    # 위 줄부터 (중심 y를 줄 높이로 묶어서), 그 안에서 왼쪽부터
-    rows = sorted(tiles, key=lambda i: stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT] / 2)
-    row_h = h / 4
-    rows.sort(key=lambda i: (round((stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT] / 2) / row_h), stats[i, cv2.CC_STAT_LEFT]))
+    # 위 줄부터, 그 안에서 왼쪽부터. 중심이 앞 줄의 세로 범위 안에 들면 같은 줄 (높이가 다른 윗면·정면 쌍도 한 줄로)
+    lines = []
+    for i in sorted(tiles, key=lambda i: stats[i, cv2.CC_STAT_TOP] + stats[i, cv2.CC_STAT_HEIGHT] / 2):
+        top, hh = stats[i, cv2.CC_STAT_TOP], stats[i, cv2.CC_STAT_HEIGHT]
+        cy = top + hh / 2
+        if lines and lines[-1][0] <= cy <= lines[-1][1]:
+            lines[-1][0], lines[-1][1] = min(lines[-1][0], top), max(lines[-1][1], top + hh); lines[-1][2].append(i)
+        else:
+            lines.append([top, top + hh, [i]])
+    rows = [i for _, _, line in lines for i in sorted(line, key=lambda i: stats[i, cv2.CC_STAT_LEFT])]
     for name, i in zip(names, rows):
         if name is None: continue
         x, y, bw, bh = (int(stats[i, k]) for k in (cv2.CC_STAT_LEFT, cv2.CC_STAT_TOP, cv2.CC_STAT_WIDTH, cv2.CC_STAT_HEIGHT))
@@ -129,4 +147,6 @@ def cut(sheet, names):
 
 if __name__ == '__main__':
     for sheet, names in SHEETS.items():
+        if not os.path.isfile(os.path.join(SRC, sheet)):
+            print(f'{sheet}: 없음 — 건너뜀'); continue
         cut(sheet, names)

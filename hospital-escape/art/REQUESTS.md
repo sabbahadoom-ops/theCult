@@ -64,11 +64,10 @@ wheels overflowing with stained bed sheets; a large glass specimen jar with a me
 with murky yellowish formalin, a pale hand-like thing with seven fingers floating inside.
 ```
 
-## 2순위 — 병원 소품 (장식 물건 목록이 엔진에 필요)
+## 2순위 — 병원 소품
 
-지금 물건은 조사 이벤트에 붙어야만 놓인다. 조사 없이 서 있기만 하는 소품(복도 벽가의 휠체어·들것, 로비 의자)을 놓으려면
-층마다 `props` 목록(자리·모델·방향)을 받는 작은 엔진 추가가 필요하다. 그림이 오면 같이 넣는다 — 복도를 막지 않게 벽에 붙이고,
-검증기가 길이 끊기지 않는지 본다.
+엔진 추가 없이 좌표 이벤트로 놓는다: `events.<이름>`에 `at: [x, y]`, 막는 `object`, 조사하면 한 줄 문구 (아래 시나리오 README "장식 소품").
+복도는 한 칸 폭이라 소품은 방 구석·막다른 곳·로비에 둔다. 검증기가 길을 끊는 소품, 다가갈 자리가 없는 소품을 잡는다.
 
 ### 시트 H — 긴 물건 (가로 1536×1024, 1줄 × 3칸, 침대와 같은 방식)
 

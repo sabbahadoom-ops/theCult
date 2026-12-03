@@ -546,6 +546,7 @@ class Game:
         self.check_fx()
         self.check_sfx()
         self.check_decor()
+        self.check_blockers()
 
     def check_decor(self):
         """방 종류별 벽(look)과 바닥 유도선(guides). 그림만 바꾸지만, 이름·좌표가 틀리면 조용히 기본 벽·빈 바닥이 된다.
@@ -579,6 +580,56 @@ class Game:
                     self.errors.append(f'{fid}: 유도선 {label}의 from/to가 맵의 칸이 아님'); continue
                 if not self.walkable(fl, *ends):
                     self.errors.append(f'{fid}: 유도선 {label}은 {ends[0]}에서 {ends[1]}까지 이어지는 길이 없음')
+
+    def check_blockers(self):
+        """막는 물건(장식 소품 포함)이 층을 끊지 않는지. 숨지 않는 막는 물건(setObjectState hidden이 없는 이벤트)을 칸에서 빼고 봐도,
+        원래 이어져 있던 칸끼리는 계속 이어져야 한다 (문은 열렸다고 본다 — 문 조건은 진행 검사가 따로 본다).
+        엔딩까지 가는 길만 보는 진행 검사는 곁방 하나가 막혀도 모른다. 물건마다 다가가 조사할 자리도 하나는 있어야 한다"""
+        for fid, fl in self.floors.items():
+            evs = fl.d.get('events') or {}
+            blocked = {}
+            for L, cells in fl.anchors.items():
+                ev = evs.get(L) or {}
+                o = ev.get('object') or {}
+                if not o.get('blocking') or o.get('render') in ('wall', 'floor'): continue
+                if re.search(r'"setObjectState":\s*"hidden"', json.dumps(ev.get('do', []), ensure_ascii=False)): continue
+                for c in cells: blocked[c] = L
+            if not blocked: continue
+            cells = [(x, y) for y in range(fl.h) for x in range(fl.w) if fl.cell(x, y) != 'X']
+
+            def comps(skip):
+                lab = {}
+                for s in cells:
+                    if s in skip or s in lab: continue
+                    lab[s] = s; q = deque([s])
+                    while q:
+                        x, y = q.popleft()
+                        for d, (dx, dy) in DIRS.items():
+                            n = (x + dx, y + dy)
+                            if fl.edge(x, y, d) in ('#', 'G') or not (0 <= n[0] < fl.w and 0 <= n[1] < fl.h) \
+                                    or fl.cell(*n) == 'X' or n in skip or n in lab: continue
+                            lab[n] = s; q.append(n)
+                return lab
+            before, after = comps(set()), comps(set(blocked))
+            split = {}
+            for c, a in after.items(): split.setdefault(before[c], set()).add(a)
+            def touches(b):   # 물건 칸 b에 맞닿은 (트인 경계 너머) 조각들
+                x, y = b
+                return {after[(x + dx, y + dy)] for d, (dx, dy) in DIRS.items()
+                        if (x + dx, y + dy) in after and fl.edge(x, y, d) not in ('#', 'G')}
+            for root, parts in split.items():
+                if len(parts) > 1:
+                    inside = [b for b in blocked if before.get(b) == root]
+                    near = sorted({blocked[b] for b in inside if len(touches(b)) > 1}) or sorted({blocked[b] for b in inside})
+                    self.errors.append(f'{fid}: 막는 물건({", ".join(near)})이 길을 끊어 이어져 있던 칸이 {len(parts)}조각으로 나뉨')
+            for (x, y), L in sorted(blocked.items()):
+                spot = False
+                for d, (dx, dy) in DIRS.items():
+                    n = (x - dx, y - dy)   # n에 서서 d쪽을 본다
+                    if 0 <= n[0] < fl.w and 0 <= n[1] < fl.h and fl.cell(*n) != 'X' and n not in blocked \
+                            and fl.edge(n[0], n[1], d) not in ('#', 'G'):
+                        spot = True
+                if not spot: self.errors.append(f'{fid}: 막는 물건 {L} ({x},{y})에 다가가 조사할 자리가 없음')
 
     @staticmethod
     def walkable(fl, a, b):
