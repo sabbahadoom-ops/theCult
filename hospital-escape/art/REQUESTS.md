@@ -87,6 +87,8 @@ left. Tile 3: strict orthographic end view of the head end. Same scale in all th
 
 ## 3순위 — 벽 그림 (`render: "wall"`, 벽 면에 붙는다)
 
+### 시트 I — 벽걸이·얇은 물건 (가로 1536×1024, 2줄 × 3칸)
+
 | 순서 | 물건 | 쓰는 곳 |
 |---|---|---|
 | 1 | X선 판독기 (필름 두 장이 걸린 라이트박스) | 2F 영상의학실 |
