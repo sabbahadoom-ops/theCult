@@ -35,6 +35,29 @@
     return emit ? { w: S, h: S, data, emit } : { w: S, h: S, data };
   }
 
+  // 64점 텍스처를 두 배(128점)로 키워 그 위에 잔그림을 더 그린다 (작게 그려야 하는 표시등이 뭉개지지 않게).
+  // 렌더러는 텍스처마다 w·h를 따른다. 좌표·rect는 128점 기준, 색은 [r, g, b]
+  function up2(t, fn) {
+    const N = S * 2, data = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const si = ((y >> 1) * S + (x >> 1)) * 4, di = (y * N + x) * 4;
+      data[di] = t.data[si]; data[di + 1] = t.data[si + 1]; data[di + 2] = t.data[si + 2]; data[di + 3] = 255;
+    }
+    const set = (x, y, c) => {
+      if (x < 0 || y < 0 || x >= N || y >= N) return;
+      const i = (y * N + x) * 4;
+      data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2];
+    };
+    const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(x, y, c); };
+    let emit = null;
+    const glow = (x0, y0, x1, y1) => {
+      emit = emit || new Uint8Array(N * N);
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) emit[y * N + x] = 1;
+    };
+    fn({ set, rect, glow, N });
+    return emit ? { w: N, h: N, data, emit } : { w: N, h: N, data };
+  }
+
   // 방 종류별 병원 벽 (scenario biomes.<b>.looks — 방의 look, 복도는 층의 look). 위에서 아래로 벽면 → 징두리 → 걸레받이.
   // 바닥이 y=63, 천장이 y=0. 문 높이가 벽 높이와 거의 같으므로 허리 높이(약 0.9m)는 y≈38
   const n8 = (p, k = 8) => (p.rng() - 0.5) * k;
@@ -224,13 +247,13 @@
     wallSet(T, 'wall_office', officeBase, 67);
     wallSet(T, 'wall_lobby', lobbyBase, 71);
     T.hospital_door = tex(p => doorPanel(p, [118, 136, 126]), 21);
-    // 비상계단 문: 문틀 위에 빛나는 초록 비상구 유도등 (달리는 사람이 문으로 들어가는 그림)
-    T.hospital_door_exit = tex(p => {
-      doorPanel(p, [118, 136, 126], { window: false });
-      p.rect(13, 5, 51, 21, [18, 34, 24]);                 // 등 테두리
-      p.rect(14, 6, 50, 20, [34, 176, 92]);
+    // 비상계단 문: 문 위쪽 가운데에 작은 초록 비상구 유도등 (달리는 사람 → 문). 문 폭의 3분의 1쯤 (플레이 테스트: 문 윗부분을 다 덮으면 너무 크다).
+    // 작아도 그림이 뭉개지지 않게 문 그림을 128점으로 키워 그 위에 그린다
+    T.hospital_door_exit = up2(tex(p => doorPanel(p, [118, 136, 126], { window: false }), 22), p => {
+      p.rect(44, 8, 84, 26, [18, 34, 24]);                 // 등 테두리 40×18 (64점 문에서 20×9)
+      p.rect(46, 10, 82, 24, [34, 176, 92]);
       const W = [230, 246, 232];
-      const man = [                                        // 11×12 달리는 사람
+      const man = [                                        // 11×10 달리는 사람
         '......##...',
         '......##...',
         '...#####...',
@@ -241,17 +264,14 @@
         '..##...##..',
         '.##.....#..',
         '##......##.',
-        '...........',
-        '...........',
       ];
-      man.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') p.set(17 + x, 7 + y, W[0], W[1], W[2]); });
-      for (let y = 7; y < 19; y++) { p.set(34, y, W[0], W[1], W[2]); p.set(46, y, W[0], W[1], W[2]); }   // 문
-      for (let x = 34; x <= 46; x++) p.set(x, 7, W[0], W[1], W[2]);
-      for (let y = 8; y < 19; y++) for (let x = 35; x < 46; x++) p.set(x, y, 24, 120, 64);
-      for (let x = 29; x < 33; x++) p.set(x, 13, W[0], W[1], W[2]);   // 화살표
-      p.set(31, 12, W[0], W[1], W[2]); p.set(31, 14, W[0], W[1], W[2]);
-      p.glow(14, 6, 50, 20);
-    }, 22);
+      man.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') p.set(48 + x, 12 + y, W); });
+      for (let x = 60; x <= 65; x++) p.set(x, 17, W);      // 화살표 →
+      p.set(64, 16, W); p.set(64, 18, W); p.set(63, 15, W); p.set(63, 19, W);
+      p.rect(68, 12, 80, 22, W);                           // 문 (테두리만 남기고 속은 짙은 초록)
+      p.rect(69, 13, 79, 22, [24, 120, 64]);
+      p.glow(46, 10, 82, 24);
+    });
     T.hospital_door_staff = tex(p => doorPanel(p, [126, 120, 104], { sign: [200, 190, 160] }), 23);
     T.hospital_door_security = tex(p => {
       doorPanel(p, [104, 110, 116], { window: false });
