@@ -15,6 +15,7 @@
   // 빌보드가 바라보는 자리: 내가 선 칸의 중심 (카메라는 그보다 조금 뒤에 있어서, 돌 때 카메라를 보면 판이 따라 돈다)
   const stand = cam => (cam.cx != null ? { x: cam.cx, y: cam.cy } : cam);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
+  const KNOCK_MS = 300;  // 맞고 뒤로 밀린 몬스터가 제자리로 돌아오는 시간 (1인칭 넉백)
   const GLIDE_MS = 420;  // 떠도는 실루엣이 한 칸 미끄러지는 시간 (플레이어 걸음보다 느릿하게)
   const VANISH_MS = 900; // 환영이 흩어지는 시간
   const EYE = [215, 50, 36];
@@ -70,9 +71,11 @@
       this.mode = 'raycast';
       this.dither = true;
       this.enemyFx = [];
-      this.screenFx = [];   // 전투 중 화면 전체 연출 (맞았을 때 할퀸 자국)
+      this.screenFx = [];   // 화면 전체 연출 (맞았을 때 할퀸 자국·붉은 테두리 — 전투 밖 데미지 바닥도)
       this.sprFx = [];      // 재생 중인 연출 스프라이트 (playFx)
       this.fxSeq = 0;
+      this.stop = null;     // 역경직 중이면 { from, to } (hitstop)
+      this.bOff = 0;        // 적 쪽 시계가 지금까지 멈춘 시간 (btime)
       // 세로줄별 광선 결과
       this.zbuf = new Float32Array(W);
       this.top = new Float32Array(W);
@@ -353,6 +356,7 @@
         this.drawObjects(fl, cam, t);
       }
       if (game.inBattle) { this.drawEnemies(game.inBattle, t); this.drawBattleFx(t); }
+      if (this.screenFx.length) this.drawScreenFx(t);
       this.postProcess();
       this.ctx.putImageData(this.img, 0, 0);
     }
@@ -1057,6 +1061,8 @@
     drawEnemies(battle, t) {
       const list = battle.enemies;
       const n = list.length;
+      const tb = this.btime(t);   // 적 쪽 시계: 역경직 동안 멈춘다 (숨쉬기·흔들림·번쩍임·넉백·녹아 사라짐)
+      const moving = this.game.animate !== false;
       list.forEach((e, idx) => {
         // 고유 규칙의 상태별 그림 (갓파 접시 마름, 바포메트 SOLVE/COAGULA/불균형)
         const state = e.beh && e.beh.artState ? e.beh.artState(e) : null;
@@ -1065,32 +1071,39 @@
         const fx = this.enemyFx[idx] = this.enemyFx[idx] || {};
         // 그림이 바뀌면 SWAP_MS 동안 디더로 녹아들듯 바꾼다
         if (fx.art !== art) {
-          if (fx.art) { fx.prevArt = fx.art; fx.swapAt = t; }
+          if (fx.art) { fx.prevArt = fx.art; fx.swapAt = tb; }
           fx.art = art;
         }
-        const swap = fx.prevArt ? (t - fx.swapAt) / SWAP_MS : 1;
+        const swap = fx.prevArt ? (tb - fx.swapAt) / SWAP_MS : 1;
         if (swap >= 1) fx.prevArt = null;
+        const hi = fx.hitInfo || {};
         let alpha = 1;
+        // 쓰러진 적은 kill 연출부터 녹아 사라진다. 마지막 일격을 맞고 kill 연출이 오기 전까지는 그대로 서 있다
         if (e.hp <= 0) {
-          const since = fx.killAt ? (t - fx.killAt) / 600 : 1;
+          const since = fx.killAt != null ? (tb - fx.killAt) / 600 : hi.lethal ? 0 : 1;
           alpha = Math.max(0, 1 - since);
           if (alpha <= 0) return;
         }
-        const hitAge = fx.hitAt ? (t - fx.hitAt) : 9999;
+        const hitAge = fx.hitAt != null ? Math.max(0, tb - fx.hitAt) : 1e9;
+        const hot = hi.crit || hi.tag === 'weak' || hi.lethal;
+        // 1인칭 넉백: 맞는 순간 뒤로 밀려나(작아지고 발이 지평선 쪽으로 올라간다) 튕기듯 제자리로. 역경직 동안은 밀린 채 굳는다
+        const push = moving && hitAge < KNOCK_MS ? (hi.tag === 'resist' ? 0.02 : hot ? 0.1 : 0.06) * (1 - hitAge / KNOCK_MS) ** 2 : 0;
+        const kb = 1 - push;
+        const floorY = H - 4 + Math.sin(tb / 700 + idx * 2) * 2;
         const slot = {
-          maxH: battle.boss ? 192 : n > 1 ? 146 : 166,
-          maxW: W / n - 10,
-          cx: W * (idx + 0.5) / n + (hitAge < 320 ? Math.sin(hitAge / 16) * (fx.hitInfo && (fx.hitInfo.crit || fx.hitInfo.tag === 'weak') ? 10 : 6) * (1 - hitAge / 320) : 0),
-          bottom: H - 4 + Math.sin(t / 700 + idx * 2) * 2,
+          maxH: (battle.boss ? 192 : n > 1 ? 146 : 166) * kb,
+          maxW: (W / n - 10) * kb,
+          cx: W * (idx + 0.5) / n + (hitAge < 320 ? Math.sin(hitAge / 16) * (hot ? 10 : 6) * (1 - hitAge / 320) : 0),
+          bottom: HZ + (floorY - HZ) * kb,
           alpha,
-          flash: hitAge < 90,
+          flash: hitAge < 60,   // 하얗게 번쩍임 (역경직이 걸리면 그동안 계속)
           geo: fx.geo = fx.geo || {},
         };
         if (art.flicker && !fx.prevArt) {
           // 형체가 정해지지 않는다: 두 그림이 점 단위로 섞이는 비율이 계속 출렁이고, 이따금 옆으로 튄다
           const [a, b2] = art.flicker;
-          const k = 0.5 + 0.36 * Math.sin(t / 150) + 0.12 * Math.sin(t / 47 + idx);
-          const jolt = (HE.hash3((t / 90) | 0, idx, 5) % 7 === 0) ? ((HE.hash3((t / 90) | 0, 3, 1) & 1) ? 3 : -3) : 0;
+          const k = 0.5 + 0.36 * Math.sin(tb / 150) + 0.12 * Math.sin(tb / 47 + idx);
+          const jolt = (HE.hash3((tb / 90) | 0, idx, 5) % 7 === 0) ? ((HE.hash3((tb / 90) | 0, 3, 1) & 1) ? 3 : -3) : 0;
           const s2 = Object.assign({}, slot, { cx: slot.cx + jolt });
           this.blitEnemy(a, s2, v => v >= k);
           this.blitEnemy(b2 || a, s2, v => v < k);
@@ -1136,27 +1149,47 @@
     //   absorb                       빨려 들어가는 소용돌이 (코아굴라)
     //   kill {pacified, quiet}       쓰러지면 터짐, 물러나면(향·암호·증서·숨기기) 정화되는 빛, quiet면 아무것도
     //   spell {fx}                   의례·봉인 같은 고유 명령의 연출 (fx 이름 그대로)
+    // 몸에 붙는 시각(hitAt·killAt·absorbAt)은 적 쪽 시계(btime)로, 스프라이트는 실제 시간으로 잰다
     enemyEffect(kind, idx, t, info) {
       const fx = this.enemyFx[idx] = this.enemyFx[idx] || {};
+      const tb = this.btime(t);
       info = info || {};
       if (kind === 'hit') {
-        fx.hitAt = t; fx.hitInfo = info;
+        fx.hitAt = tb; fx.hitReal = t; fx.hitInfo = info;
         const hot = info.crit || info.tag === 'weak';
         const name = info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt';
         fx.hitSprite = this.playFx(name, t, { at: idx, ay: 0.42, jitter: 8, scale: hot ? 1.2 : 1, flip: (this.fxSeq & 1) === 1 });
         if (hot) this.playFx('crit', t, { at: idx, ay: 0.42, delay: 60 });
         else if (info.tag === 'resist') this.playFx('resist', t, { at: idx, ay: 0.45, delay: 40 });
       }
-      if (kind === 'absorb') { fx.absorbAt = t; fx.absorbSprite = this.playFx('absorb', t, { at: idx, ay: 0.45 }); }
+      if (kind === 'absorb') { fx.absorbAt = tb; fx.absorbSprite = this.playFx('absorb', t, { at: idx, ay: 0.45 }); }
       if (kind === 'kill') {
-        fx.killAt = t;
+        fx.killAt = tb;
         if (info.pacified) this.playFx('purify', t, { at: idx, ay: 0.97 });
         else if (!info.quiet) this.playFx('burst', t, { at: idx, ay: 0.5, delay: 120 });
       }
       if (kind === 'spell' && info.fx) this.playFx(info.fx, t, { at: idx, ay: 0.5 });
     }
 
-    resetEnemyFx() { this.enemyFx = []; this.screenFx = []; this.sprFx = []; }
+    resetEnemyFx() { this.enemyFx = []; this.screenFx = []; this.sprFx = []; this.stop = null; this.bOff = 0; }
+
+    // 역경직(hitstop): 큰 타격 순간 적 쪽 시간을 ms만큼 멈춘다 — 몸은 밀려난 채 하얗게 굳고,
+    // 타격 자국 스프라이트·화면 연출·흔들림은 그대로 돈다 (격투 게임처럼 불꽃은 돌고 몸만 굳는다)
+    hitstop(ms, t) {
+      this.btime(t);   // 끝난 멈춤은 접어 둔다
+      const s = this.stop;
+      if (s && t < s.to) s.to = Math.max(s.to, t + ms);
+      else this.stop = { from: t, to: t + ms };
+    }
+    // 적 쪽 시계: 실제 시간에서 지금까지 멈춘 시간을 뺀 것. 멈춘 동안은 멈춘 순간에 머문다
+    btime(t) {
+      const s = this.stop;
+      if (s) {
+        if (t >= s.to) { this.bOff = (this.bOff || 0) + (s.to - s.from); this.stop = null; }
+        else if (t >= s.from) return s.from - (this.bOff || 0);
+      }
+      return t - (this.bOff || 0);
+    }
 
     // 화면 전체 연출
     //   claw {special, defend}  내가 맞았을 때: 화면 가운데를 할퀴는 자국 + 붉은 테두리 (주술 강공격이면 터짐까지, 방어 중이면 방패)
@@ -1236,14 +1269,16 @@
     // 스프라이트가 없으면 점 단위로 그린 연출(베인 섬광·충격선·불꽃·고리·할퀸 자국)로 대신한다
     drawBattleFx(t) {
       const ease = k => 1 - (1 - k) * (1 - k);
+      const tb = this.btime(t);   // 적에게 붙은 자국은 적 쪽 시계로 (역경직 동안 첫 순간에 머문다)
       // 적에게 맞힌 자국: 베기 — 대각선 섬광 두 줄, 타격 — 방사형 충격선과 퍼지는 고리, 사격 — 작은 폭발과 튀는 불꽃
       this.enemyFx.forEach(fx => {
         if (!fx || !fx.geo || fx.geo.w == null) return;
         const g = fx.geo, cx = g.cx, cy = g.top + g.h * 0.42, R = Math.max(18, Math.min(g.w, g.h) * 0.42);
         if (fx.hitAt != null) {
-          const age = t - fx.hitAt, info = fx.hitInfo || {};
-          // 급소·약점: 한순간 화면 전체가 하얗게 (스프라이트가 있어도)
-          if (fx.hitSprite && (info.tag === 'weak' || info.crit) && age < 60) this.tintAll([255, 255, 240], 0.35 * (1 - age / 60));
+          const age = Math.max(0, tb - fx.hitAt), info = fx.hitInfo || {};
+          // 급소·약점: 한순간 화면 전체가 하얗게 (스프라이트가 있어도). 역경직과 상관없이 실제 시간으로 짧게
+          const flashAge = Math.max(0, t - (fx.hitReal != null ? fx.hitReal : t));
+          if (fx.hitSprite && (info.tag === 'weak' || info.crit) && flashAge < 60) this.tintAll([255, 255, 240], 0.35 * (1 - flashAge / 60));
           if (age < 420 && !fx.hitSprite) {
             const draw = Math.min(1, age / 110), fade = age < 140 ? 1 : 1 - (age - 140) / 280;
             const hot = info.tag === 'weak' || info.crit;
@@ -1273,16 +1308,21 @@
               this.ring(cx, cy, 6 + ease(Math.min(1, age / 260)) * R * 0.9 * big, 2, glow, 0.7 * fade);
             }
             // 급소·약점: 한순간 화면 전체가 하얗게
-            if (hot && age < 60) this.tintAll([255, 255, 240], 0.35 * (1 - age / 60));
+            if (hot && flashAge < 60) this.tintAll([255, 255, 240], 0.35 * (1 - flashAge / 60));
           }
         }
         if (fx.absorbAt != null && !fx.absorbSprite) {
-          const age = t - fx.absorbAt;
+          const age = Math.max(0, tb - fx.absorbAt);
           if (age < 500) this.ring(cx, cy, R * 1.2 * (1 - age / 500) + 4, 3, [190, 130, 255], 0.8 * (1 - age / 500));
         }
       });
       this.drawSpriteFx(t);
-      // 내가 맞았을 때: 할퀸 자국(스프라이트가 없을 때) + 붉은 테두리
+    }
+
+    // 내가 맞았을 때: 할퀸 자국(스프라이트가 없을 때) + 붉은 테두리. 화면 전체를 칠하지 않고 가장자리만 물들인다.
+    // 전투 밖(데미지 바닥)에서도 같은 테두리를 쓴다
+    drawScreenFx(t) {
+      const ease = k => 1 - (1 - k) * (1 - k);
       this.screenFx = this.screenFx.filter(f => t - f.t0 < 520);
       for (const f of this.screenFx) {
         if (f.kind !== 'claw' && f.kind !== 'bleed') continue;

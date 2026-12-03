@@ -162,7 +162,7 @@
       }
       dmg = Math.max(1, Math.round(hit.dmg));
       e.hp = Math.max(0, e.hp - dmg);
-      this.fx('hit', idx, { dmg, type: w.type, tag: tm.tag, crit, mode });
+      this.fx('hit', idx, { dmg, type: w.type, tag: tm.tag, crit, mode, lethal: e.hp <= 0 });
       const tag = tm.tag === 'weak' ? ' 약점을 찔렀다!' : tm.tag === 'resist' ? ' 거의 먹히지 않는다…' : '';
       await this.log(`${crit ? '급소를 노렸다! ' : ''}${hit.text ? hit.text + ' ' : ''}${e.name}에게 ${dmg}의 피해.${tag}`, tm.tag === 'weak' ? 'good' : null);
       if (tm.tag === 'armor' && !this.armorNoted && e.hp > 0) {
@@ -189,7 +189,7 @@
       this.lastTip = text;
       this.game.ui.cluePop && this.game.ui.cluePop(text);
     }
-    // 화면 연출: hit(공격이 맞음 {dmg, type, tag, crit}) · miss · absorb · kill({pacified: 물러남, quiet: 연출 없음})
+    // 화면 연출: hit(공격이 맞음 {dmg, type, tag, crit, lethal: 이 한 방에 쓰러짐}) · miss · absorb · kill({pacified: 물러남, quiet: 연출 없음})
     //   · spell({fx: 'ritual' | 'seal'}) · hurt(내가 맞음 {dmg, special, defend, self: 스스로 치른 대가}) · dodge · heal
     fx(kind, target, info) { this.game.ui.battleFx && this.game.ui.battleFx(kind, target, info); }
 

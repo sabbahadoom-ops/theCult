@@ -359,6 +359,7 @@
       const st = this.state;
       st.hp = Math.max(1, st.hp - (z.amount || 0));
       this.sfx('hurt');
+      this.audio && this.audio.muffle && this.audio.muffle('light');
       this.ui.flash && this.ui.flash('hurt');
       this.notify();
       const v = z.firstTimeVar;
