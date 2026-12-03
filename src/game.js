@@ -39,7 +39,7 @@
       this.audio = opts.audio || null;
       this.animate = opts.animate !== false;
       // 랜덤 인카운트 배율 (0 = 끔, 0.5, 1 = 시나리오 그대로, 2). 설정·주소(?enc=)로 바꾼다.
-      this.encounterRate = opts.encounterRate != null ? opts.encounterRate : (opts.encounters === false ? 0 : 1);
+      this.encounterRate = opts.encounterRate ?? (opts.encounters === false ? 0 : 1);
       // 인카운트 방식: 'random' = 걸을 때마다 확률로, 'symbol' = 돌아다니는 실루엣에 닿으면 (src/wander.js, 시험 중)
       this.encMode = opts.encMode === 'symbol' ? 'symbol' : 'random';
       // 전투 중 공략 팝업 (정답을 알려 주므로 기본은 끔, 막힌 테스터용)

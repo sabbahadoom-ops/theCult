@@ -18,7 +18,7 @@
   4. `npm run e2e`, `node tests/e2e/playthrough.e2e.js --build`, `node tests/e2e/playthrough.e2e.js --artifact` (브라우저로 처음부터 엔딩까지 — 개발 폴더, 단일 파일, 아티팩트 폴더)
   5. 화면이 바뀌면 Playwright로 캔버스를 `toDataURL`로 찍어 확인 (요소 스크린샷은 흔들림 CSS를 기다려서 연출이 안 찍힌다)
 - 끝나면 커밋·푸시하고 아티팩트를 **같은 주소로** 다시 올린다: https://claude.ai/artifact/9TrMpJ9SpoyVArhAJGXvDW (slug `4488dda4-b9ca-4d29-a31d-1146f7d306c9`)
-  - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 70개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
+  - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 — 파일 75개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
   - 게시할 파일은 통째로 읽어야 한다. 바뀐 파일만 올려서 읽을 양을 줄인다:
     1. `get_artifact`의 version이 `tools/artifact-published.json`의 version과 같은지 본다 (다르면 `list_files` 결과를 파일로 저장해 `--live`로 비교)
     2. `node tools/artifact-diff.js` → 바뀐·새·지울 파일과 `publish_files`에 넘길 목록이 나온다
@@ -35,7 +35,7 @@
   - 효과음: Lo-Fi Horror SFX (The2000demon), Magic Sound Effects (Qvantor), Action Game SFX Starter (sfxmint) — 모두 CC0
 - 받은 팩·압축은 스크래치 폴더에 풀고, 가공 스크립트(`hospital-escape/tools/prep_*.py`)는 `python3 -I`로 경로를 넘겨 돌린다. 팩 원본은 저장소에 넣지 않는다.
 - 외부 저장소 코드를 실행하는 일(예: PixelFX 도구)은 사용자에게 먼저 묻는다. (`prep_pixelfx.py`를 다시 돌릴 때도)
-- 렌더러: 320×220 레이캐스터. 빌보드는 화면이 아니라 내가 선 칸 중심을 향한 판이고, 물건은 앞면 자리로 당겨 세운다 (`Renderer.drawBillboard`, `drawFaceSprite`).
+- 렌더러: 320×220 레이캐스터. 빌보드는 화면이 아니라 내가 선 칸 중심을 향한 판이고, 물건은 앞면 자리로 당겨 세운다 (`Renderer.drawBillboard`, `drawFaceSprite`). 서 있는 물건은 모두 칸에 고정된 그림 입힌 상자 (`faces.<model>.box`, `Renderer.drawArtBox`·`artColumn`, `HE.Art.box`) — 긴 물건(침대·수술대)은 옆면·끝면·윗면 그림, 정면 물건은 정면 그림 하나로 옆·뒷면을 만든다. 그리는 방향만 바꾸려면 `object.orient` (`facing`은 조사 방향도 막는다).
 - 벽은 그림에서만 두껍다: 벽 면을 `CONFIG.WALL_HALF`(0.08칸)만큼 칸 안쪽에 그리고 꼭짓점에 기둥을 세운다 (`Renderer.thickHit`). 이동·충돌·지도는 경계선 그대로.
 
 ## 남은 일 (최근 대화에서)
@@ -46,5 +46,6 @@
 - 건축물 생성기·침식(Phase D)을 합쳤다 (charming-wright 계열 → `main`). 생성기 `tools/archgen/generate.js`(archgen-2.2: 계단실 뒤 막힘, 닫힌 방), 침식 `tools/archgen/corrupt.js`(`--profile strong`, 형식 `docs/corruption_overlay_v1.md`), 검사·지표 `tools/arch/world.js`, 정상/침식 비교 픽스처 `tests/fixtures/arch-corrupt/`. 시험 플레이 파일은 픽스처를 저장소 최상위 폴더로 복사해 `node tools/build.js <폴더 이름>`
 - 침식 플레이 테스트 피드백 반영 중: 강도·미궁 크기·워프 수·닫힌 방 비율은 사용자가 플레이해 보고 조정 (지금 값은 `corrupt.js`의 `PROFILES`, `types.js`)
 - 아티팩트는 2026-12-03에 여러 파일로 다시 올렸다 (두꺼운 벽·지도 표시·타격감·위험 신호까지 들어간 상태). 효과음 샘플은 아티팩트에서 빠져 합성음 — 샘플을 넣으려면 소리 파일을 게시할 방법이 필요하다
+- 물건 상자 (2026-12-03): 서 있는 물건을 모두 그림 입힌 상자로 바꿨다. 깊이(`faces.<model>.depth`)·놓인 방향(`object.orient`, 없으면 벽을 등지고 방 안쪽으로 저절로)·윗면 그림은 사용자가 보고 조정. 문서 더미(`document_stack`)는 그림이 없어 색 상자, 표본 병·간호사는 빌보드 그대로
 - SMT if 탐색 구조 연구: `research/smtif_nav/` (원작 ROM·셀·전이 데이터는 저장소에 넣지 않는다)
 - 타격감 점검 (AI 게임 개발 치트 시트 4장과 대조): 1~5를 넣었다 — 피격 때 화면 전체 빨강 대신 테두리, 피격 먹먹함(로우패스), 큰 타격 때 드론 누르기, 1인칭 넉백, 등급별 역경직 (ARCHITECTURE.md "타격감"). 이어서 6 낮은 HP(채도 빼기·심장 박동 합성)와 7 방향 있는 위협(떠도는 것 소리 좌우·가장자리, 기습은 화면 아래)도 넣었다 ("위험 신호"). PR #2. 막타 보호·동적 난이도는 설계(약점 못 찌르면 도망)와 부딪힐 수 있어 사용자 판단 대기. 역경직 길이·덕킹·먹먹함 세기는 사용자가 해 보고 조정

@@ -37,7 +37,7 @@
       const jobs = [];
       for (const [name, d] of Object.entries((world && world.sfx) || {})) {
         if (!d || !Array.isArray(d.files)) continue;
-        const e = this.samples[name] = { gain: d.gain != null ? d.gain : 0.5, vary: d.vary || 0, raw: [], buffers: [] };
+        const e = this.samples[name] = { gain: d.gain ?? 0.5, vary: d.vary || 0, raw: [], buffers: [] };
         for (const path of d.files) {
           const got = bundled[path] ? Promise.resolve(fromDataUri(bundled[path]))
             : root.fetch(`${base}/${path}`).then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); });

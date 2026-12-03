@@ -3,18 +3,13 @@
 // 한 층에 엘리베이터 2대, 예전 글자 방식(a, E, 문 1)을 섞었다.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadWorld, readScenario, MockUI } = require('./helpers');
+const { loadWorld, readScenario, makeGame } = require('./helpers');
 
 const DIR = 'tests/fixtures/coord-building';
 const world = loadWorld(DIR);
 const HE = globalThis.HE;
 
-function newGame(seed = 1) {
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('coord-' + Math.random()) });
-  game.newGame(seed);
-  return { game, ui };
-}
+const newGame = seed => makeGame(world, seed);
 
 function place(game, floor, x, y, dir) {
   const st = game.state;

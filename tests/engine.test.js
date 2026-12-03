@@ -1,17 +1,12 @@
 // node --test tests/
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadWorld, MockUI } = require('./helpers');
+const { loadWorld, makeGame } = require('./helpers');
 
 const world = loadWorld();
 const HE = globalThis.HE;
 
-function newGame(seed = 1) {
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('test-' + Math.random()) });
-  game.newGame(seed);
-  return { game, ui };
-}
+const newGame = seed => makeGame(world, seed);
 
 test('맵 크기와 이벤트 위치를 읽는다', () => {
   for (const fl of Object.values(world.floors)) {
@@ -313,9 +308,7 @@ test('세이브 지점은 회복한 뒤에 저장한다 (불러와도 HP가 가�
 
 test('메모리 세이브: 불러온 뒤 상태를 바꿔도 저장본은 그대로', async () => {
   const store = HE.makeSaveStore('mem-only-' + Math.random());
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: store });
-  game.newGame(1);
+  const { game } = makeGame(world, 1, { saveStore: store });
   await game.save();
   assert.ok(game.loadSaved());
   game.state.hp = 1;
@@ -330,9 +323,7 @@ test('오브젝트 정의가 없는 조사 이벤트도 오류 없이 실행된�
   sc.floors['4F'].events.c = { trigger: 'examine', do: [{ text: '책상 위에 무언가 적혀 있다.' }] };
   const { readScenario } = require('./helpers');
   const w2 = HE.buildWorld(sc, readScenario().maps);
-  const ui = new MockUI();
-  const game = new HE.Game(w2, ui, { animate: false, saveStore: HE.makeSaveStore('x' + Math.random()) });
-  game.newGame(1);
+  const { game, ui } = makeGame(w2);
   const st = game.state;
   st.x = 4; st.y = 7; st.dir = 'E';
   await game.perform('examine');
@@ -573,11 +564,9 @@ test('갓파: 인사하면 같은 전투의 갓파 전부가 물을 쏟고, 그 
 
 test('플레이 기록: 봇이 끝까지 가면 층별 시간·걸음·전투·명령·단서·엔딩이 남는다', async () => {
   const { Bot } = require('./helpers');
-  const ui = new MockUI();
   const pt = new HE.Playtest('pt-test');
   pt.start({ scenario: 'hospital-escape' });
-  const game = new HE.Game(world, ui, { animate: false, playtest: pt, saveStore: HE.makeSaveStore('pt' + Math.random()) });
-  game.newGame(20261128);
+  const { game, ui } = makeGame(world, 20261128, { playtest: pt });
   const bot = new Bot(game, ui);
   await bot.examineAt(11, 7); await bot.examineAt(9, 11); await bot.examineAt(5, 7); await bot.goto(0, 5, '3층으로');
   const s = pt.snapshot();
@@ -913,12 +902,7 @@ test('문패: 문 너머가 다른 방이면 호수·이름, 엘리베이터·�
 });
 
 // ---------------------------------------------------------------- 떠도는 실루엣 (심볼 인카운트, src/wander.js)
-function symbolGame(seed = 1, mode = 'symbol') {
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, encMode: mode, saveStore: HE.makeSaveStore('test-' + Math.random()) });
-  game.newGame(seed);
-  return { game, ui };
-}
+const symbolGame = (seed, encMode = 'symbol') => makeGame(world, seed, { encMode });
 const W = () => HE.Wander;
 function place(game, id, x, y, dir = 'S', mode = 'idle') {
   const w = W().live(game).find(v => v.id === id);

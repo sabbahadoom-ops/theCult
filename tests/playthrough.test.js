@@ -1,15 +1,13 @@
 // 실제 엔진(Game + Rules + 전투)을 봇으로 조작해서 README "진행 순서"대로 엔딩까지 간다.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadWorld, MockUI, Bot } = require('./helpers');
+const { loadWorld, makeGame, Bot } = require('./helpers');
 
 const world = loadWorld();
 const HE = globalThis.HE;
 
 async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', encMode = 'random' } = {}) {
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, encMode, saveStore: HE.makeSaveStore('pt-' + seed) });
-  game.newGame(seed);
+  const { game, ui } = makeGame(world, seed, { encMode });
   const bot = new Bot(game, ui);
   const st = game.state;
 

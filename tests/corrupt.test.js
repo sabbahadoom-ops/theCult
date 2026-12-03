@@ -13,7 +13,7 @@ const { buildFolder } = require('../tools/arch/export');
 const W = require('../tools/arch/world');
 const { corruptBuilding, closets } = require('../tools/archgen/corrupt');
 const { generateBuilding } = require('../tools/archgen/generate');
-const { loadWorld, MockUI } = require('./helpers');
+const { loadWorld, makeGame } = require('./helpers');
 
 const FX = path.join(__dirname, 'fixtures', 'arch-corrupt');
 const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -60,9 +60,7 @@ test('내보내기: 맵 기하는 그대로, 문 규칙과 step 이벤트만 더
 test('엔진: 막힌 문·일방통행·워프 패드가 엔진 규칙대로 동작한다 (엔진 코드 수정 없음)', async () => {
   const world = loadWorld(path.relative(path.join(__dirname, '..'), path.join(FX, 'corrupt')));
   const HE = globalThis.HE;
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('cx' + Math.random()) });
-  game.newGame(1);
+  const { game, ui } = makeGame(world);
   const st = game.state;
   const put = (f, x, y, d) => { st.floor = f; st.x = x; st.y = y; st.dir = d; game.rules.floor = world.floors[f]; };
   const overlay = readJson(path.join(FX, 'corrupt', 'building', 'corruption.overlay.json'));

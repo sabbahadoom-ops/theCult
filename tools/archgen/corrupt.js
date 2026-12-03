@@ -461,13 +461,10 @@ function main(argv) {
     fs.writeFileSync(path.join(out, 'building', 'building.original.json'), original);
     fs.writeFileSync(path.join(out, 'building', 'corruption.overlay.json'), JSON.stringify(r.overlay, null, 2) + '\n');
     if (base) { fs.mkdirSync(path.join(out, 'data'), { recursive: true }); fs.copyFileSync(basePath, path.join(out, 'data', 'scenario.base.json')); }
-    const { buildFolder } = require('../arch/export');
+    const { buildFolder, writeFiles } = require('../arch/export');
     const res = buildFolder(out);
     if (res.errors.length) throw new Error('침식 결과를 내보내지 못했다: ' + res.errors.join(' / '));
-    for (const [p, text] of Object.entries(res.files)) {
-      fs.mkdirSync(path.dirname(path.join(out, p)), { recursive: true });
-      fs.writeFileSync(path.join(out, p), text);
-    }
+    writeFiles(out, res.files);
     const mn = W.topologyMetrics(r.normal), mc = W.topologyMetrics(r.corrupt, r.normal);
     for (const l of W.summaryLines(mc, mn)) console.log(l);
     console.log(`  → ${path.relative(process.cwd(), out)}/`);
