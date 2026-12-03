@@ -46,6 +46,10 @@
     television: M(0.56, 0.46, 0.56, [46, 46, 48], null, 'screen'),
     mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
     fire_cabinet: M(0.62, 0.24, 0.82, [168, 40, 34], null, 'firebox'),
+    // 병원 소품 (좌표 이벤트로 놓는 장식 — hospital-escape/art/REQUESTS.md)
+    crash_cart: M(0.46, 0.36, 0.62, [150, 52, 44], null, 'drawers'),
+    waiting_chairs: M(0.7, 0.32, 0.4, [80, 96, 120]),
+    gurney: M(0.42, 0.9, 0.4, [150, 150, 140], [200, 194, 172], 'frame'),
   };
   // 벽에 그린 그림 (object.render "wall"): 칸은 비워 두고 뒤쪽 벽 면에 붙인다 (고전 DRPG의 벽 장식처럼).
   //   z0 — 바닥에서 띄운 높이, h — 윗변 높이 (벽 높이 비율). 폭은 그림 비율대로
@@ -53,6 +57,8 @@
     fire_cabinet: { z0: 0.1, h: 0.9 }, payphone: { z0: 0.1, h: 0.94 }, first_aid_box: { z0: 0.36, h: 0.84 },
     mirror: { z0: 0.22, h: 0.9 }, generator_panel: { z0: 0.04, h: 0.94 }, television: { z0: 0.38, h: 0.8 },
     monitor: { z0: 0.34, h: 0.78 }, control_panel: { z0: 0, h: 0.62 }, terminal: { z0: 0.26, h: 0.8 },
+    xray_viewer: { z0: 0.4, h: 0.78 }, wall_clock: { z0: 0.62, h: 0.84 }, bulletin_board: { z0: 0.36, h: 0.72 },
+    fire_extinguisher: { z0: 0.1, h: 0.44 }, privacy_curtain: { z0: 0, h: 0.96 },
   };
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
   const STEP_MODEL = { side: [122, 122, 116], top: [158, 158, 150], face: 'step' };

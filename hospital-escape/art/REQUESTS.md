@@ -1,5 +1,8 @@
 # ChatGPT에 부탁할 그림 (병원 소품)
 
+> **받음 (2026-12-03)**: 시트 F·G·H·I 모두 받아 잘라 넣었다 (놓은 자리는 시나리오 README "장식 소품"). 협탁 소품(시트 I 6번)만 올려놓을 협탁이 없어 보류.
+> 들것 윗면·옆면·끝면은 링거 고리 기둥을, 응급 카트 윗면은 좌우 손잡이를 `TRIM`으로 잘랐다.
+
 지금 그림(`source/objects-*.png`)과 같은 방식으로 만든다: **시트 한 장에 물건 여러 개, 단색 회색 바탕, 물건끼리 넉넉히 떨어뜨림**.
 받은 시트는 이름대로 `art/source/objects-f.png`·`objects-g.png`·`objects-h.png`·`objects-i.png`(3순위)로 두면 `tools/cut_objects.py`가 잘라 `art/obj-<모델>.png`(배경 투명)로 만든다.
 

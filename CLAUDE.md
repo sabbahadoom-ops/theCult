@@ -18,7 +18,7 @@
   4. `npm run e2e`, `node tests/e2e/playthrough.e2e.js --build`, `node tests/e2e/playthrough.e2e.js --artifact` (브라우저로 처음부터 엔딩까지 — 개발 폴더, 단일 파일, 아티팩트 폴더)
   5. 화면이 바뀌면 Playwright로 캔버스를 `toDataURL`로 찍어 확인 (요소 스크린샷은 흔들림 CSS를 기다려서 연출이 안 찍힌다)
 - 끝나면 커밋·푸시하고 아티팩트를 **같은 주소로** 다시 올린다: https://claude.ai/artifact/9TrMpJ9SpoyVArhAJGXvDW (slug `4488dda4-b9ca-4d29-a31d-1146f7d306c9`)
-  - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 — 파일 76개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
+  - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 — 파일 96개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
   - 게시할 파일은 통째로 읽어야 한다. 바뀐 파일만 올려서 읽을 양을 줄인다:
     1. `get_artifact`의 version이 `tools/artifact-published.json`의 version과 같은지 본다 (다르면 `list_files` 결과를 파일로 저장해 `--live`로 비교)
     2. `node tools/artifact-diff.js` → 바뀐·새·지울 파일과 `publish_files`에 넘길 목록이 나온다
@@ -46,7 +46,7 @@
 - 건축물 생성기·침식(Phase D)을 합쳤다 (charming-wright 계열 → `main`). 생성기 `tools/archgen/generate.js`(archgen-2.2: 계단실 뒤 막힘, 닫힌 방), 침식 `tools/archgen/corrupt.js`(`--profile strong`, 형식 `docs/corruption_overlay_v1.md`), 검사·지표 `tools/arch/world.js`, 정상/침식 비교 픽스처 `tests/fixtures/arch-corrupt/`. 시험 플레이 파일은 픽스처를 저장소 최상위 폴더로 복사해 `node tools/build.js <폴더 이름>`
 - 침식 플레이 테스트 피드백 반영 중: 강도·미궁 크기·워프 수·닫힌 방 비율은 사용자가 플레이해 보고 조정 (지금 값은 `corrupt.js`의 `PROFILES`, `types.js`)
 - 아티팩트는 2026-12-03에 여러 파일로 다시 올렸다 (두꺼운 벽·지도 표시·타격감·위험 신호까지 들어간 상태). 효과음 샘플은 아티팩트에서 빠져 합성음 — 샘플을 넣으려면 소리 파일을 게시할 방법이 필요하다
-- 물건 상자 (2026-12-03): 서 있는 물건을 모두 그림 입힌 상자로 바꿨다. 깊이(`faces.<model>.depth`)·놓인 방향(`object.orient`, 없으면 벽을 등지고 방 안쪽으로 저절로)·윗면 그림은 사용자가 보고 조정. 문서 더미(`document_stack`)는 그림이 없어 색 상자, 표본 병·간호사는 빌보드 그대로
+- 물건 상자 (2026-12-03): 서 있는 물건을 모두 그림 입힌 상자로 바꿨다. 깊이(`faces.<model>.depth`)·놓인 방향(`object.orient`, 없으면 벽을 등지고 방 안쪽으로 저절로)·윗면 그림은 사용자가 보고 조정. 문서 더미(`document_stack`)도 시트 F 그림 상자로 바꿨다, 표본 병(시트 G 그림)·간호사는 빌보드
 - SMT if 탐색 구조 연구: `research/smtif_nav/` (원작 ROM·셀·전이 데이터는 저장소에 넣지 않는다)
 - 타격감 점검 (AI 게임 개발 치트 시트 4장과 대조): 1~5를 넣었다 — 피격 때 화면 전체 빨강 대신 테두리, 피격 먹먹함(로우패스), 큰 타격 때 드론 누르기, 1인칭 넉백, 등급별 역경직 (ARCHITECTURE.md "타격감"). 이어서 6 낮은 HP(채도 빼기·심장 박동 합성)와 7 방향 있는 위협(떠도는 것 소리 좌우·가장자리, 기습은 화면 아래)도 넣었다 ("위험 신호"). PR #2. 막타 보호·동적 난이도는 설계(약점 못 찌르면 도망)와 부딪힐 수 있어 사용자 판단 대기. 역경직 길이·덕킹·먹먹함 세기는 사용자가 해 보고 조정
-- 병원 분위기 (2026-12-03): 방 종류별 벽(`biomes.hospital.looks`, 방·층의 `look`), 문 옆 번호판·침대 머리맡 장치·손 소독기·포스터·비상구 유도등(`src/decor.js`, 빛나는 점 `tex.emit`), 바닥 유도선(`floors.<id>.guides`). 유도선 색·목적지, 소독기·포스터 빈도(`decor.js`의 `h<9`·`h<17`), 방마다 고른 look은 사용자가 보고 조정. 소품(휠체어·링거대·들것·대기 의자·커튼·산소통·폐기물통·응급 카트·X선 판독기)은 ChatGPT 그림을 받으면 넣는다 (요청 목록·프롬프트: `hospital-escape/art/REQUESTS.md` — 1순위는 문서 더미·표본 병) — 소품은 좌표 이벤트(`at`)로 놓는다 (검증기 `check_blockers`가 길 끊김을 본다). 시트 F·G·H·I는 사용자가 2026-12-03에 채팅에 붙였지만 파일이 컨테이너에 안 들어와 첨부를 기다리는 중 (`cut_objects.py` `SHEETS`에 이름은 준비됨)
+- 병원 분위기 (2026-12-03): 방 종류별 벽(`biomes.hospital.looks`, 방·층의 `look`), 문 옆 번호판·침대 머리맡 장치·손 소독기·포스터·비상구 유도등(`src/decor.js`, 빛나는 점 `tex.emit`), 바닥 유도선(`floors.<id>.guides`). 유도선 색·목적지, 소독기·포스터 빈도(`decor.js`의 `h<9`·`h<17`), 방마다 고른 look은 사용자가 보고 조정. 소품 (2026-12-03): ChatGPT 시트 F·G·H·I(`art/source/objects-f`~`i.png`, 요청 목록 `hospital-escape/art/REQUESTS.md`)를 잘라 24개를 좌표 이벤트(`at`)로 놓았다 — 1F 대기 의자 4·휠체어·게시판·시계, 2F 들것·폐기물통·응급 카트·링거대·X선 판독기·소화기, 3F 306호 커튼+침대(로쿠로쿠비 해결 전후 문구)·링거대·세탁물 카트·대기 의자·휠체어·간호사실 게시판·시계, 4F 폐기물통·산소통·링거대 (목록은 시나리오 README "장식 소품"). 크기(`sprites.<model>.worldH`, `HE.MODELS`, render.js `WALL`)와 자리·문구는 사용자가 보고 조정. 협탁 소품(`obj-bedside_items.png`)은 올려놓을 협탁 그림이 없어 보류. 검증기 `check_blockers`가 길 끊김을 본다

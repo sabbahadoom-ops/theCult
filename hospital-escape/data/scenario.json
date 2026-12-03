@@ -557,6 +557,36 @@
     "nurse": {
       "image": "art/nurse.png",
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음"
+    },
+    "wheelchair": {
+      "image": "art/obj-wheelchair.png",
+      "worldH": 0.46,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "iv_pole": {
+      "image": "art/obj-iv_pole.png",
+      "worldH": 0.92,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "oxygen_tank": {
+      "image": "art/obj-oxygen_tank.png",
+      "worldH": 0.6,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "waste_bin": {
+      "image": "art/obj-waste_bin.png",
+      "worldH": 0.36,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "laundry_cart": {
+      "image": "art/obj-laundry_cart.png",
+      "worldH": 0.46,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "specimen_jar": {
+      "image": "art/obj-specimen_jar.png",
+      "worldH": 0.48,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
   "faces": {
@@ -667,6 +697,54 @@
       "top": "art/obj-instrument_cart-top.png",
       "box": true,
       "depth": 0.55,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "document_stack": {
+      "image": "art/obj-document_stack.png",
+      "top": "art/obj-document_stack-top.png",
+      "box": true,
+      "depth": 0.7,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "crash_cart": {
+      "image": "art/obj-crash_cart.png",
+      "top": "art/obj-crash_cart-top.png",
+      "box": true,
+      "depth": 0.75,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "waiting_chairs": {
+      "image": "art/obj-waiting_chairs.png",
+      "top": "art/obj-waiting_chairs-top.png",
+      "box": true,
+      "depth": 0.45,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "gurney": {
+      "image": "art/obj-gurney.png",
+      "end": "art/obj-gurney-end.png",
+      "top": "art/obj-gurney-top.png",
+      "box": true,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "xray_viewer": {
+      "image": "art/obj-xray_viewer.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "wall_clock": {
+      "image": "art/obj-wall_clock.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "bulletin_board": {
+      "image": "art/obj-bulletin_board.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "fire_extinguisher": {
+      "image": "art/obj-fire_extinguisher.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "privacy_curtain": {
+      "image": "art/obj-privacy_curtain.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
@@ -1609,6 +1687,57 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        "waste_sterile": {
+          "at": [
+            7,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "waste_bin",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "의료 폐기물통. 뚜껑이 안쪽에서 밀어 올린 듯 불룩하다."
+            }
+          ]
+        },
+        "oxygen_prep": {
+          "at": [
+            6,
+            0
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "oxygen_tank",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "산소통 손수레. 밸브가 열려 있는데 아무 소리도 나지 않는다."
+            }
+          ]
+        },
+        "iv_403": {
+          "at": [
+            10,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "iv_pole",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "링거대. 수액 백 안에 가라앉은 것이 천천히 돈다."
             }
           ]
         }
@@ -2608,6 +2737,158 @@
               ]
             }
           ]
+        },
+        "bed_306": {
+          "at": [
+            11,
+            9
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true,
+            "orient": "N"
+          },
+          "do": [
+            {
+              "if": {
+                "resolved": "rokurokubi"
+              },
+              "then": [
+                {
+                  "text": "커튼 뒤 빈 침대. 베개에 긴 머리카락이 몇 올 남아 있다."
+                }
+              ],
+              "else": [
+                {
+                  "text": "커튼 뒤 침대. 이불이 사람 모양으로 불룩한데, 베개 쪽만 이상하게 납작하다."
+                }
+              ]
+            }
+          ]
+        },
+        "curtain_306": {
+          "at": [
+            10,
+            9
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "privacy_curtain",
+            "blocking": false,
+            "facing": "N"
+          },
+          "do": [
+            {
+              "text": "반쯤 걷힌 칸막이 커튼. 자락 아래로 바닥까지 얼룩이 번져 있다."
+            }
+          ]
+        },
+        "iv_301": {
+          "at": [
+            1,
+            2
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "iv_pole",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "링거대. 바닥에 떨어진 수액이 아직 마르지 않았다."
+            }
+          ]
+        },
+        "laundry_linen": {
+          "at": [
+            0,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "laundry_cart",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "세탁물 카트에 시트가 넘치도록 쌓여 있다. 얼룩진 쪽이 모두 안으로 개켜져 있다."
+            }
+          ]
+        },
+        "chairs_family": {
+          "at": [
+            7,
+            1
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "보호자 대기 의자. 한 자리에만 담요가 반듯하게 개켜져 있다."
+            }
+          ]
+        },
+        "wheelchair_lounge": {
+          "at": [
+            2,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "wheelchair",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "휠체어 팔걸이에 환자 팔찌가 걸려 있다. 이름 칸은 비어 있다."
+            }
+          ]
+        },
+        "clock_nurse": {
+          "at": [
+            5,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "wall_clock",
+            "blocking": false,
+            "facing": "W"
+          },
+          "do": [
+            {
+              "text": "간호사실 시계. 투약 시간 즈음에서 멈춰 있다."
+            }
+          ]
+        },
+        "board_nurse": {
+          "at": [
+            4,
+            5
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "bulletin_board",
+            "blocking": false,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "text": "근무표가 붙어 있던 자리만 네모나게 하얗다. 나머지 종이는 글자가 번져 읽을 수 없다."
+            }
+          ]
         }
       }
     },
@@ -3604,6 +3885,110 @@
               ]
             }
           ]
+        },
+        "gurney_or": {
+          "at": [
+            8,
+            5
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "gurney",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "바퀴 달린 들것. 시트에 사람 모양으로 눌린 자국이 남아 있다."
+            }
+          ]
+        },
+        "waste_or": {
+          "at": [
+            3,
+            5
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "waste_bin",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "노란 의료 폐기물통. 뚜껑 틈으로 비린내가 샌다. 열지 않는 편이 낫겠다."
+            }
+          ]
+        },
+        "crash_cart_recovery": {
+          "at": [
+            11,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "crash_cart",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "응급 카트. 서랍은 모두 비어 있고 제세동기 화면에 금이 가 있다."
+            }
+          ]
+        },
+        "iv_recovery": {
+          "at": [
+            10,
+            9
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "iv_pole",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "링거대. 수액은 반쯤 남았는데 줄 끝이 잘려 있다."
+            }
+          ]
+        },
+        "xray_radiology": {
+          "at": [
+            0,
+            8
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "xray_viewer",
+            "blocking": false,
+            "facing": "E"
+          },
+          "do": [
+            {
+              "text": "판독기에 흉부 사진 두 장이 걸려 있다. 갈비뼈 수가 맞지 않는다."
+            }
+          ]
+        },
+        "extinguisher_2f": {
+          "at": [
+            2,
+            6
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "fire_extinguisher",
+            "blocking": false,
+            "facing": "W"
+          },
+          "do": [
+            {
+              "text": "벽걸이 소화기. 압력계 바늘이 0에 붙어 있다."
+            }
+          ]
         }
       }
     },
@@ -4334,6 +4719,131 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        "chairs_wait_w": {
+          "at": [
+            7,
+            10
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          },
+          "do": [
+            {
+              "text": "대기실 의자. 찢어진 비닐 틈으로 누런 스펀지가 비어져 나와 있다."
+            }
+          ]
+        },
+        "chairs_wait_e": {
+          "at": [
+            9,
+            10
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          },
+          "do": [
+            {
+              "text": "의자 줄 끝자리에 누군가 슬리퍼 한 짝을 두고 갔다."
+            }
+          ]
+        },
+        "chairs_lobby_w": {
+          "at": [
+            5,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          },
+          "do": [
+            {
+              "text": "번호표를 기다리던 의자. 앉은 자국이 아직 움푹하다."
+            }
+          ]
+        },
+        "chairs_lobby_e": {
+          "at": [
+            6,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          },
+          "do": [
+            {
+              "text": "의자 밑에 접수 번호표가 수북하다. 모두 같은 번호다."
+            }
+          ]
+        },
+        "wheelchair_lobby": {
+          "at": [
+            9,
+            9
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "wheelchair",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "바퀴가 반쯤 빠진 휠체어. 시트에 마른 얼룩이 번져 있다."
+            }
+          ]
+        },
+        "board_office": {
+          "at": [
+            2,
+            0
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "bulletin_board",
+            "blocking": false,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "text": "게시판의 종이는 누렇게 바래 글자가 남아 있지 않다. 사진 속 병원 건물만 또렷하다."
+            }
+          ]
+        },
+        "clock_lobby": {
+          "at": [
+            6,
+            2
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "wall_clock",
+            "blocking": false,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "text": "멈춘 벽시계. 초침이 같은 눈금에서 가늘게 떨고 있다."
             }
           ]
         }
