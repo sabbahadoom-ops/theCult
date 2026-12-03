@@ -392,6 +392,7 @@ class Game:
 
     def _event_spots(self, fl, L, ev, st):
         spots = []
+        if not ev.get('trigger'): return spots   # 조사 문구 없는 소품 (일으킬 이벤트가 없다)
         facing = (ev.get('object') or {}).get('facing')   # 앞면이 정해진 오브젝트는 그쪽 이웃 칸에서만 조사
         for (x, y) in fl.anchors.get(L, []):
             if ev.get('trigger') == 'step' or not ev.get('object') or not ev['object'].get('blocking'):
@@ -419,7 +420,7 @@ class Game:
             for fid, fl in self.floors.items():
                 for L, ev in fl.d['events'].items():
                     if not any(c in mutual for c in self.event_spots(fl, L, ev, st)): continue
-                    outs = self.outcomes(ev['do'], st, fid, L)
+                    outs = self.outcomes(ev.get('do', []), st, fid, L)
                     if len(outs) != 1: continue
                     s2, tp, ended = outs[0]
                     if tp or ended or s2.key() == st.key(): continue
@@ -447,7 +448,7 @@ class Game:
                 for L, ev in fl.d['events'].items():
                     spots = [c for c in self.event_spots(fl, L, ev, s) if c in reach]
                     if not spots: continue
-                    for s2, tp, ended in self.outcomes(ev['do'], s, fid, L):
+                    for s2, tp, ended in self.outcomes(ev.get('do', []), s, fid, L):
                         step = path + [(fid, L, s, s2)]
                         if ended: return True, step, nodes
                         if tp:
@@ -477,7 +478,7 @@ class Game:
                     for opt in c['choice']['options']: walk(opt.get('do'), where)
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
-                walk(ev.get('do'), f'{fid} {L}')
+                walk(ev.get('do', []), f'{fid} {L}')
 
     def static_checks(self):
         for fl in self.floors.values():
@@ -585,8 +586,18 @@ class Game:
         """막는 물건(장식 소품 포함)이 층을 끊지 않는지. 숨지 않는 막는 물건(setObjectState hidden이 없는 이벤트)을 칸에서 빼고 봐도,
         원래 이어져 있던 칸끼리는 계속 이어져야 한다 (문은 열렸다고 본다 — 문 조건은 진행 검사가 따로 본다).
         엔딩까지 가는 길만 보는 진행 검사는 곁방 하나가 막혀도 모른다. 물건마다 다가가 조사할 자리도 하나는 있어야 한다"""
+        back = {'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}
         for fid, fl in self.floors.items():
             evs = fl.d.get('events') or {}
+            # 벽 그림은 그 칸에 들어가 붙은 벽(facing의 반대쪽)을 마주 보고 조사한다 — 그 쪽이 벽이어야 한다
+            for L, wcells in fl.anchors.items():
+                o = (evs.get(L) or {}).get('object') or {}
+                if o.get('render') != 'wall': continue
+                if o.get('facing') not in back:
+                    self.errors.append(f'{fid}: 벽 그림 {L}에 facing(N/E/S/W)이 없음 — 어느 벽에 붙는지 모름'); continue
+                for (x, y) in wcells:
+                    if fl.edge(x, y, back[o['facing']]) != '#':
+                        self.errors.append(f'{fid}: 벽 그림 {L} ({x},{y})의 {back[o["facing"]]}쪽이 벽이 아님 (facing {o["facing"]})')
             blocked = {}
             for L, cells in fl.anchors.items():
                 ev = evs.get(L) or {}
@@ -624,12 +635,15 @@ class Game:
                     self.errors.append(f'{fid}: 막는 물건({", ".join(near)})이 길을 끊어 이어져 있던 칸이 {len(parts)}조각으로 나뉨')
             for (x, y), L in sorted(blocked.items()):
                 spot = False
+                facing = (evs[L].get('object') or {}).get('facing')   # 앞면이 정해진 물건은 앞쪽 이웃 칸에서만
                 for d, (dx, dy) in DIRS.items():
                     n = (x - dx, y - dy)   # n에 서서 d쪽을 본다
+                    if facing and facing != back[d]: continue
                     if 0 <= n[0] < fl.w and 0 <= n[1] < fl.h and fl.cell(*n) != 'X' and n not in blocked \
                             and fl.edge(n[0], n[1], d) not in ('#', 'G'):
                         spot = True
-                if not spot: self.errors.append(f'{fid}: 막는 물건 {L} ({x},{y})에 다가가 조사할 자리가 없음')
+                if not spot and evs[L].get('trigger'):   # 조사 문구 없는 소품은 다가갈 일이 없다
+                    self.errors.append(f'{fid}: 막는 물건 {L} ({x},{y})에 다가가 조사할 자리가 없음')
 
     @staticmethod
     def walkable(fl, a, b):
@@ -666,7 +680,7 @@ class Game:
                 if 'choice' in c:
                     for o in c['choice']['options']: walk(o['do'], where)
         for fid, fl in self.floors.items():
-            for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
+            for L, ev in fl.d['events'].items(): walk(ev.get('do', []), f'{fid} {L}')
 
     def check_fx(self):
         # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, scale은 양수, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다
@@ -732,7 +746,7 @@ class Game:
                     for o in c['choice']['options']: yield from resolves(o['do'])
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
-                for m in resolves(ev['do']):
+                for m in resolves(ev.get('do', [])):
                     if m not in mons: self.errors.append(f'{fid} {L}: resolve의 몬스터 {m} 정의가 없음')
         topics = {t.get('id') for t in self.sc.get('journalTopics', [])}
         for t in self.sc.get('journalTopics', []):
@@ -747,7 +761,7 @@ class Game:
                 if 'choice' in c:
                     for o in c['choice']['options']: walk(o['do'], where)
         for fid, fl in self.floors.items():
-            for L, ev in fl.d['events'].items(): walk(ev['do'], f'{fid} {L}')
+            for L, ev in fl.d['events'].items(): walk(ev.get('do', []), f'{fid} {L}')
 
     def check_wanderers(self):
         """떠도는 악마(floors.<id>.wanderers): 몬스터·표, 나타나는 칸, 범위, 순찰 지점 (src/wander.js)"""
@@ -830,7 +844,7 @@ class Game:
             walk_any(comp.get('lines', {}), f'동료 {cid} 대사')
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
-                walk(ev['do'], f'{fid} {L}')
+                walk(ev.get('do', []), f'{fid} {L}')
                 if 'scene' in ev: walk_any(ev['scene'], f'{fid} {L} 장면')
             for k, door in fl.d['doors'].items():
                 if 'requires' in door: walk_cond(door['requires'], f'{fid} 문{k}')

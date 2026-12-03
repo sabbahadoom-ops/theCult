@@ -201,10 +201,12 @@
       return !!(o && o.obj.blocking);
     }
 
-    // 오브젝트를 d 방향으로 바라보며 조사할 수 있는가 (facing이 있으면 앞면 쪽에서만)
+    // 이웃 칸에서 (x,y)의 오브젝트를 d 방향으로 바라보며 조사할 수 있는가 (facing이 있으면 앞면 쪽에서만).
+    // 벽 그림(render "wall")은 이웃 칸에서는 안 되고, 그 칸에 들어가 붙은 벽을 마주 봐야 한다 (game.wallObjectAhead)
     examineAllowed(floorId, x, y, d) {
       const o = this.objectAt(floorId, x, y);
       if (!o) return true; // 오브젝트 없는 조사 이벤트는 어느 쪽에서나
+      if (o.obj.render === 'wall') return false;
       return !o.obj.facing || o.obj.facing === HE.opposite(d);
     }
 
@@ -212,6 +214,7 @@
     examineSpots(floorId, x, y) {
       const fl = this.world.floors[floorId];
       const o = this.objectAt(floorId, x, y);
+      if (o && o.obj.render === 'wall') return o.obj.facing ? [[x, y, HE.opposite(o.obj.facing)]] : [];   // 같은 칸에서 벽을 보고
       const spots = [];
       for (const d of HE.DIRS) {
         const [dx, dy] = HE.DV[d];

@@ -205,7 +205,8 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 앞면이 없는 오브젝트를 열면 연 사람 쪽 면을 `state.objectFaces`에 남기고, 렌더러는 그 면에만 열린 구멍을 그린다 (나머지 면은 닫힌 모습).
 - `floors.<id>.rooms`: 방 이름·호수 (`rect` 또는 `rects`, `no`, `name`, `note`, 벽 모양 `look`). `Rules.roomAt`(겹치면 작은 방), `Game.doorSign`(바로 앞 경계가 문이고 너머가 다른 방이면 문패, 엘리베이터·비상계단은 저절로), UI `refreshPlate`(1인칭 화면 위쪽 가운데 `#doorplate`, 전투·장면·지도 중에는 숨김). 검증기가 맵 밖·어긋난 겹침을 잡는다.
 - `object.facing`: 앞면 방향. 옆·뒤에서 조사하면 아무 반응이 없다 (힌트·문구 없음 — 플레이 테스트 피드백으로 `wrongSideText`는 없앴다).
-- 장식 소품: 따로 목록을 두지 않고 좌표 이벤트(`events.<이름>.at`)에 막는 `object`와 한 줄 문구로 놓는다 (지금 24개 — 시나리오 README "장식 소품"). 크기는 빌보드 `sprites.<model>.worldH`, 상자 `HE.MODELS`, 벽 그림 render.js `WALL`. 검증기 `check_blockers`가 숨지 않는 막는 물건이 층을 끊지 않는지(빼고 봐도 이어져 있던 칸끼리 이어지는지)와 다가갈 자리를 본다.
+- 장식 소품: 따로 목록을 두지 않고 좌표 이벤트(`events.<이름>.at`)에 막는 `object`로 놓는다 (지금 63개 — 시나리오 README "장식 소품"). `trigger`·`do`가 없으면 조사 문구 없는 소품: 조사하면 "특별한 것은 없다.", 조사 힌트(`Game.frontInfo`)와 지도 표시(`HE.mapIconOf` → null)가 없다. 크기는 빌보드 `sprites.<model>.worldH`, 상자 `HE.MODELS`, 벽 그림 render.js `WALL`. 검증기 `check_blockers`가 숨지 않는 막는 물건이 층을 끊지 않는지(빼고 봐도 이어져 있던 칸끼리 이어지는지), 조사 문구가 있는 물건의 다가갈 자리(`facing` 포함), 벽 그림의 `facing`과 뒤 벽을 본다.
+- 좌표 이벤트 NPC (409 환자·할머니·의사·점원·외래 환자): `approach: true` 빌보드. 그림은 `src/art.js` SPRITES의 임시 절차 그림 (64×128) — `sprites.<model>.image`가 생기면 그것을 쓴다.
 - `object.orient`: 그림 입힌 상자가 놓인 방향만 정한다 (긴 물건은 발치, 정면 물건은 앞면 쪽). 조사는 어느 쪽에서나 된다. 둘 다 있으면 `orient`로 그린다. 검증기가 N/E/S/W인지 본다.
 - `object.approach`: 대화에 응하는 NPC 빌보드. 조사 이벤트가 도는 동안 `Game.approach`가 켜지고, 렌더러는 빌보드를 칸 가운데서 보는 쪽으로 0.6칸 당겨 그린다 (앞쪽 경계를 살짝 넘어, 발끝이 화면 높이의 86%·키 66% — 메가텐 대화 장면 비율). 플레이어와의 사이가 문이면 문 앞(0.47칸)까지만. 다가오고 물러나는 데 260ms (애니메이션을 끄면 바로). 화면 연출이라 저장하지 않는다.
 
@@ -265,7 +266,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - 경계 `G`(유리). `validate.py`는 벽처럼 통과 불가로 보고, `render_preview.py`는 파란 선으로 그린다. 앞면이 정해진 오브젝트는 미리보기에 빨간 삼각형으로 표시된다.
 - 좌표 배치(`at`, `edge`, `kind`, 좌표 `teleport`, 객체 `elevatorMenu`): 위의 "좌표 배치". `render_preview.py`는 `validate.py`의 `Floor`로 맵을 읽어서 같은 규칙으로 그린다 (좌표 이벤트는 `mark` 또는 이름 앞 두 글자). 층마다 크기가 달라도 두 열로 놓는다.
-- `validate.py`는 `facing`이 있는 오브젝트를 앞쪽 이웃 칸에서만 조사할 수 있는 것으로 검사한다.
+- `validate.py`는 `facing`이 있는 오브젝트를 앞쪽 이웃 칸에서만 조사할 수 있는 것으로 검사한다. 벽 그림(`render: "wall"`)은 그 칸 안에서 붙은 벽을 마주 볼 때만 조사된다 (`Rules.examineAllowed`·`examineSpots`, `Game.wallObjectAhead`).
 
 ## 검증기 (`validate.py`)
 

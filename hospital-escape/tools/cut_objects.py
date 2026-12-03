@@ -34,6 +34,12 @@ SHEETS = {
     'objects-g.png': ['wheelchair', 'iv_pole', 'oxygen_tank', 'waste_bin', 'laundry_cart', 'specimen_jar'],   # 빌보드 (sprites)
     'objects-h.png': ['gurney@top', 'gurney', 'gurney@end'],
     'objects-i.png': ['xray_viewer', 'wall_clock', 'bulletin_board', 'fire_extinguisher', 'privacy_curtain', 'bedside_items'],
+    # 방 종류별 소품·NPC (art/REQUESTS.md 시트 J·K·L·M, 아직 받지 않음). 받으면 INNER_BG·MERGE는 그림을 보고 정한다
+    #   (세면대·유리 냉장고·유리 칸막이·회색 옷은 바탕색과 가까워 INNER_BG가 지울 수 있다)
+    'objects-j.png': ['toilet_stall', 'wall_sink', 'urinal', 'hand_dryer', 'mop_bucket', 'shower_head'],
+    'objects-k.png': ['pos_counter@top', 'pos_counter', 'pharmacy_counter@top', 'pharmacy_counter', 'office_desk@top', 'office_desk'],
+    'objects-l.png': ['snack_rack', 'drink_cooler', 'medicine_shelf', 'ticket_machine', 'wet_floor_sign', 'basket_stack'],
+    'objects-m.png': ['patient409', 'old_woman', 'doctor', 'clerk', 'outpatient'],   # NPC (sprites.<모델>.image)
 }
 # 가까이 붙은 조각을 한 타일로 묶는 거리(점). 협탁 소품(라디오·컵·꽃병)처럼 여러 조각인 타일, 링거 줄처럼 끊겨 보일 수 있는 가는 부분
 MERGE = {'objects-g.png': 25, 'objects-i.png': 41}

@@ -41,9 +41,9 @@ test('번호판: 복도·로비에서 본 방 문 옆 벽에만, 호실이 있�
   assert.ok(!keys.includes((s[1] * fl.w + s[0]) * 4 + HE.dirIndex('N')));
 });
 
-test('침대 머리맡 장치: 놓인 방향의 반대쪽 벽 (orient N인 2층 회복실 침대는 남쪽 벽)', () => {
+test('침대 머리맡 장치: 놓인 방향의 반대쪽 벽 (orient N인 2층 회복실 침대는 남쪽 벽, 방향 없는 검사실 침대는 북쪽 벽)', () => {
   const head = fid => plan(fid).faces.filter(f => f.kind === 'headwall').map(f => `${f.x},${f.y}${f.d}`);
-  assert.deepEqual(head('2F'), ['11,9S']);
+  assert.deepEqual(head('2F').sort(), ['11,2N', '11,9S']);
   assert.ok(head('3F').includes('0,2N'));
 });
 

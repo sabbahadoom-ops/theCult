@@ -914,7 +914,15 @@
           "\"새 소리가 그쳤어요.\"",
           "\"수간호사님이 하시던 걸… 우리가 했네요.\""
         ],
-        "resolve:guard": "\"무전기에서 '아군'이래요. 이제 저 사람들이 길을 막진 않을 거예요.\""
+        "resolve:guard": "\"무전기에서 '아군'이래요. 이제 저 사람들이 길을 막진 않을 거예요.\"",
+        "event:3F:old_woman": [
+          "\"…김 할머니. 할아버지가 수술 들어가신 뒤로 저 자리에서 안 움직이세요.\"",
+          "\"할아버지는… 2층 회복실에서 끝내 못 깨어나셨어요. 아무도 말씀을 못 드렸어요.\""
+        ],
+        "event:2F:doctor": "\"한 선생님! 살아 계셨네요. …그 메모, 선생님 글씨였어요?\"",
+        "event:1F:clerk": "\"매점 언니… 석 달 전에 그만뒀다고 들었는데.\"",
+        "event:1F:outpatient": "\"…방금 거기 누가 있었어요? 저는 아무도 못 봤는데.\"",
+        "event:4F:patient409": "\"409번… 4층 명단에서 본 번호예요. 다들 퇴원했다고 적혀 있었는데.\""
       }
     }
   },
@@ -1695,49 +1703,170 @@
             7,
             11
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "waste_bin",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "의료 폐기물통. 뚜껑이 안쪽에서 밀어 올린 듯 불룩하다."
-            }
-          ]
+          }
         },
         "oxygen_prep": {
           "at": [
             6,
             0
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "oxygen_tank",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "산소통 손수레. 밸브가 열려 있는데 아무 소리도 나지 않는다."
-            }
-          ]
+          }
         },
         "iv_403": {
           "at": [
             10,
             7
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "iv_pole",
             "blocking": true
+          }
+        },
+        "desk_director": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "lab_desk",
+            "blocking": true
+          }
+        },
+        "files_director": {
+          "at": [
+            5,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "cart_prep": {
+          "at": [
+            7,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "instrument_cart",
+            "blocking": true
+          }
+        },
+        "files_observe": {
+          "at": [
+            11,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "files_records_a": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "files_records_b": {
+          "at": [
+            1,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "jar_specimen_a": {
+          "at": [
+            4,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "specimen_jar",
+            "blocking": true
+          }
+        },
+        "jar_specimen_b": {
+          "at": [
+            6,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "specimen_jar",
+            "blocking": true
+          }
+        },
+        "patient409": {
+          "at": [
+            0,
+            4
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "patient409",
+            "blocking": true,
+            "approach": true
           },
           "do": [
             {
-              "text": "링거대. 수액 백 안에 가라앉은 것이 천천히 돈다."
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "환자복을 입은 남자가 벽에 기대어 서 있다. 손목 붕대에 번호가 적혀 있다: 409."
+                },
+                {
+                  "text": "\"…412구나. 네 손목에도 적혀 있네.\""
+                },
+                {
+                  "text": "\"410이랑 411은 저 실험실에 들어갔어. 나올 때는… 이름표만 남았지.\""
+                },
+                {
+                  "text": "\"번호를 잊지 마. 그게 남은 전부야.\""
+                },
+                {
+                  "text": "\"이거 가져가. 난 이제 아픈 것도 잘 모르겠어.\""
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"…409. 409. 잊어버리면 안 돼.\""
+                }
+              ]
             }
           ]
         }
@@ -2773,69 +2902,34 @@
             10,
             9
           ],
-          "trigger": "examine",
           "object": {
             "render": "wall",
             "model": "privacy_curtain",
             "blocking": false,
             "facing": "N"
-          },
-          "do": [
-            {
-              "text": "반쯤 걷힌 칸막이 커튼. 자락 아래로 바닥까지 얼룩이 번져 있다."
-            }
-          ]
+          }
         },
         "iv_301": {
           "at": [
             1,
             2
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "iv_pole",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "링거대. 바닥에 떨어진 수액이 아직 마르지 않았다."
-            }
-          ]
+          }
         },
         "laundry_linen": {
           "at": [
             0,
             7
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "laundry_cart",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "세탁물 카트에 시트가 넘치도록 쌓여 있다. 얼룩진 쪽이 모두 안으로 개켜져 있다."
-            }
-          ]
-        },
-        "chairs_family": {
-          "at": [
-            7,
-            1
-          ],
-          "trigger": "examine",
-          "object": {
-            "render": "stack",
-            "model": "waiting_chairs",
-            "blocking": true
-          },
-          "do": [
-            {
-              "text": "보호자 대기 의자. 한 자리에만 담요가 반듯하게 개켜져 있다."
-            }
-          ]
+          }
         },
         "wheelchair_lounge": {
           "at": [
@@ -2859,18 +2953,12 @@
             5,
             7
           ],
-          "trigger": "examine",
           "object": {
             "render": "wall",
             "model": "wall_clock",
             "blocking": false,
             "facing": "W"
-          },
-          "do": [
-            {
-              "text": "간호사실 시계. 투약 시간 즈음에서 멈춰 있다."
-            }
-          ]
+          }
         },
         "board_nurse": {
           "at": [
@@ -2887,6 +2975,204 @@
           "do": [
             {
               "text": "근무표가 붙어 있던 자리만 네모나게 하얗다. 나머지 종이는 글자가 번져 읽을 수 없다."
+            }
+          ]
+        },
+        "bed_302a": {
+          "at": [
+            3,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "bed_302b": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "bed_301b": {
+          "at": [
+            0,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "bed_305": {
+          "at": [
+            11,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "desk_nurse": {
+          "at": [
+            4,
+            8
+          ],
+          "object": {
+            "render": "stack",
+            "model": "lab_desk",
+            "blocking": true
+          }
+        },
+        "files_nurse": {
+          "at": [
+            5,
+            8
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "shelf_pharm_a": {
+          "at": [
+            6,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "shelf_pharm_b": {
+          "at": [
+            7,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "cab_pharm": {
+          "at": [
+            8,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          }
+        },
+        "shelf_linen": {
+          "at": [
+            0,
+            9
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "chairs_lounge": {
+          "at": [
+            3,
+            11
+          ],
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "tv_lounge": {
+          "at": [
+            3,
+            10
+          ],
+          "object": {
+            "render": "wall",
+            "model": "television",
+            "blocking": false,
+            "facing": "S"
+          }
+        },
+        "old_woman": {
+          "at": [
+            6,
+            0
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "old_woman",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "카디건을 걸친 할머니가 보온병을 안고 서 있다."
+                },
+                {
+                  "text": "\"학생, 우리 영감 못 봤수? 수술 들어간 지가 한참인데.\""
+                },
+                {
+                  "text": "\"간호사들이 2층에서 오래 걸린다고만 하더라고. 그래서 여기 자리 맡아 놓고 기다리는 중이야.\""
+                },
+                {
+                  "text": "\"밤마다 아래층에서 새가 울어. 영감이 새소리를 참 좋아했는데….\""
+                },
+                {
+                  "text": "\"이거 먹고 가. 아플 땐 참는 거 아니야.\""
+                },
+                {
+                  "give": "painkiller",
+                  "count": 1
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "resolved": "onmoraki"
+                  },
+                  "then": [
+                    {
+                      "text": "\"새소리가 그쳤네. …영감이 이제야 쉬나 봐.\""
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "\"영감 보면, 나 여기서 기다린다고 전해 줘.\""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -3891,68 +4177,44 @@
             8,
             5
           ],
-          "trigger": "examine",
           "object": {
             "render": "stack",
             "model": "gurney",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "바퀴 달린 들것. 시트에 사람 모양으로 눌린 자국이 남아 있다."
-            }
-          ]
+          }
         },
         "waste_or": {
           "at": [
             3,
             5
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "waste_bin",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "노란 의료 폐기물통. 뚜껑 틈으로 비린내가 샌다. 열지 않는 편이 낫겠다."
-            }
-          ]
+          }
         },
         "crash_cart_recovery": {
           "at": [
             11,
             7
           ],
-          "trigger": "examine",
           "object": {
             "render": "stack",
             "model": "crash_cart",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "응급 카트. 서랍은 모두 비어 있고 제세동기 화면에 금이 가 있다."
-            }
-          ]
+          }
         },
         "iv_recovery": {
           "at": [
             10,
             9
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "iv_pole",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "링거대. 수액은 반쯤 남았는데 줄 끝이 잘려 있다."
-            }
-          ]
+          }
         },
         "xray_radiology": {
           "at": [
@@ -3977,16 +4239,167 @@
             2,
             6
           ],
-          "trigger": "examine",
           "object": {
             "render": "wall",
             "model": "fire_extinguisher",
             "blocking": false,
             "facing": "W"
+          }
+        },
+        "locker_change_a": {
+          "at": [
+            3,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "locker_change_b": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "desk_doctors": {
+          "at": [
+            6,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "lab_desk",
+            "blocking": true
+          }
+        },
+        "files_doctors": {
+          "at": [
+            7,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "bed_exam": {
+          "at": [
+            11,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "cart_exam": {
+          "at": [
+            10,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "instrument_cart",
+            "blocking": true
+          }
+        },
+        "files_radiology": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "shelf_supply_a": {
+          "at": [
+            2,
+            11
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "shelf_supply_b": {
+          "at": [
+            4,
+            11
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "laundry_supply": {
+          "at": [
+            2,
+            10
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "laundry_cart",
+            "blocking": true
+          }
+        },
+        "doctor": {
+          "at": [
+            6,
+            1
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "doctor",
+            "blocking": true,
+            "approach": true
           },
           "do": [
             {
-              "text": "벽걸이 소화기. 압력계 바늘이 0에 붙어 있다."
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "흰 가운의 남자가 책상 옆에 웅크리고 있다가 벌떡 일어선다."
+                },
+                {
+                  "text": "\"쉿! …경비원은 아니군. 412? 4층에서 걸어 내려왔다고?\""
+                },
+                {
+                  "text": "\"내 책상 메모 봤나? 발전기 복구 금지. 원장 지시야. 불이 들어오면 엘리베이터가 돌고, 그것들이 층을 오르내리게 되거든.\""
+                },
+                {
+                  "text": "\"…그래도 나가려면 불을 켜야겠지. 전원실은 서쪽 끝이야. 불 꺼진 쪽엔 새가 있어. 높이 나는 놈한텐 팔이 안 닿아.\""
+                },
+                {
+                  "text": "\"수술실 바닥의 원? 난 그 수술엔 들어간 적 없어. 정말이야.\""
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"경비원들은 교대 암호만 대면 순한 양이야. 그 메모 뒷장을 봐.\""
+                }
+              ]
             }
           ]
         }
@@ -4727,54 +5140,36 @@
             7,
             10
           ],
-          "trigger": "examine",
           "object": {
             "render": "stack",
             "model": "waiting_chairs",
             "blocking": true,
             "orient": "S"
-          },
-          "do": [
-            {
-              "text": "대기실 의자. 찢어진 비닐 틈으로 누런 스펀지가 비어져 나와 있다."
-            }
-          ]
+          }
         },
         "chairs_wait_e": {
           "at": [
             9,
             10
           ],
-          "trigger": "examine",
           "object": {
             "render": "stack",
             "model": "waiting_chairs",
             "blocking": true,
             "orient": "S"
-          },
-          "do": [
-            {
-              "text": "의자 줄 끝자리에 누군가 슬리퍼 한 짝을 두고 갔다."
-            }
-          ]
+          }
         },
         "chairs_lobby_w": {
           "at": [
             5,
             7
           ],
-          "trigger": "examine",
           "object": {
             "render": "stack",
             "model": "waiting_chairs",
             "blocking": true,
             "orient": "S"
-          },
-          "do": [
-            {
-              "text": "번호표를 기다리던 의자. 앉은 자국이 아직 움푹하다."
-            }
-          ]
+          }
         },
         "chairs_lobby_e": {
           "at": [
@@ -4799,51 +5194,240 @@
             9,
             9
           ],
-          "trigger": "examine",
           "object": {
             "render": "billboard",
             "model": "wheelchair",
             "blocking": true
-          },
-          "do": [
-            {
-              "text": "바퀴가 반쯤 빠진 휠체어. 시트에 마른 얼룩이 번져 있다."
-            }
-          ]
+          }
         },
         "board_office": {
           "at": [
             2,
             0
           ],
-          "trigger": "examine",
           "object": {
             "render": "wall",
             "model": "bulletin_board",
             "blocking": false,
             "facing": "S"
-          },
-          "do": [
-            {
-              "text": "게시판의 종이는 누렇게 바래 글자가 남아 있지 않다. 사진 속 병원 건물만 또렷하다."
-            }
-          ]
+          }
         },
         "clock_lobby": {
           "at": [
             6,
             2
           ],
-          "trigger": "examine",
           "object": {
             "render": "wall",
             "model": "wall_clock",
             "blocking": false,
             "facing": "S"
+          }
+        },
+        "desk_office": {
+          "at": [
+            3,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "lab_desk",
+            "blocking": true
+          }
+        },
+        "files_office": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "medcab_pharmacy": {
+          "at": [
+            1,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          }
+        },
+        "drinks_store": {
+          "at": [
+            2,
+            10
+          ],
+          "object": {
+            "render": "stack",
+            "model": "vending_machine",
+            "blocking": true
+          }
+        },
+        "bed_duty": {
+          "at": [
+            11,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "locker_duty": {
+          "at": [
+            10,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "locker_security": {
+          "at": [
+            11,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "files_security": {
+          "at": [
+            11,
+            9
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "cctv_security": {
+          "at": [
+            10,
+            9
+          ],
+          "object": {
+            "render": "wall",
+            "model": "monitor",
+            "blocking": false,
+            "facing": "N"
+          }
+        },
+        "clerk": {
+          "at": [
+            4,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "clerk",
+            "blocking": true,
+            "approach": true
           },
           "do": [
             {
-              "text": "멈춘 벽시계. 초침이 같은 눈금에서 가늘게 떨고 있다."
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "조끼를 입은 점원이 계산대 쪽을 보고 서 있다. 이쪽은 보지 않는다."
+                },
+                {
+                  "text": "\"어서 오세요.\""
+                },
+                {
+                  "text": "\"봉투 필요하세요? …계산은 412번 창구에서 도와드릴게요.\""
+                },
+                {
+                  "text": "\"이건 포장이 찢어져서 못 팔아요. 그냥 가져가세요. 어차피 손님이 안 와요.\""
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"어서 오세요.\""
+                }
+              ]
+            }
+          ]
+        },
+        "outpatient": {
+          "at": [
+            7,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "outpatient",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "text": "점퍼 차림의 남자가 번호표를 쥐고 서 있다."
+            },
+            {
+              "text": "\"번호 부르면 들어가래서 기다리는 중이에요. 벌써 석 달째예요.\""
+            },
+            {
+              "text": "\"앞사람도 뒷사람도 다 같은 번호더라고요. 이상하죠.\""
+            },
+            {
+              "choice": {
+                "prompt": "\"…당신은 몇 번이에요?\"",
+                "options": [
+                  {
+                    "label": "412번",
+                    "do": [
+                      {
+                        "text": "\"아, 412번. 그럼 당신은 부르겠네요. 위에서 다들 당신만 찾던데.\""
+                      },
+                      {
+                        "text": "눈을 깜빡인 사이 남자는 없다. 바닥에 번호표 한 장이 떨어져 있다. 412."
+                      },
+                      {
+                        "setObjectState": "hidden"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "번호표가 없어요",
+                    "do": [
+                      {
+                        "text": "\"그럼 영영 안 불러요. 저처럼.\""
+                      },
+                      {
+                        "text": "눈을 깜빡인 사이 남자는 없다. 의자 위에 번호표 한 장만 놓여 있다."
+                      },
+                      {
+                        "setObjectState": "hidden"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           ]
         }

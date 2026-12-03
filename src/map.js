@@ -20,12 +20,14 @@
   HE.edgeList = v => (Array.isArray(v) && typeof v[0] === 'number' ? [v] : v || []);
 
   // 오브젝트의 지도 표시 종류 (src/automap.js): object.mapIcon이 있으면 그것, 대화하는 NPC(object.approach)는 'npc',
-  // 조사하면 아이템을 주는 것(do 안에 give)은 'item', 나머지(가구 등)는 'object', 오브젝트가 아니면 null
+  // 조사하면 아이템을 주는 것(do 안에 give)은 'item', 나머지(가구 등)는 'object', 오브젝트가 아니면 null.
+  // trigger도 do도 없는 이벤트는 조사 문구 없는 소품(장식)이라 지도에 표시하지 않는다
   HE.mapIconOf = function (ev) {
     const o = ev && ev.object;
     if (!o) return null;
     if (o.mapIcon) return o.mapIcon;
     if (o.approach) return 'npc';
+    if (!ev.trigger && !(ev.do && ev.do.length)) return null;
     return JSON.stringify(ev.do || []).includes('"give"') ? 'item' : 'object';
   };
 

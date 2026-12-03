@@ -186,6 +186,29 @@ class ValidatorTest(unittest.TestCase):
                 'T: 막는 물건(cut)이 길을 끊어 이어져 있던 칸이 2조각으로 나뉨',
                 'T: 막는 물건 boxed (2,0)에 다가가 조사할 자리가 없음'])
 
+    def test_quiet_props_facing_spots_and_wall_pictures(self):
+        # 조사 문구 없는 소품(trigger 없음)은 다가갈 자리를 보지 않는다. 앞면이 정해진 물건은 앞쪽 칸만 조사 자리로 친다.
+        # 벽 그림은 facing이 있어야 하고, 붙는 쪽(facing의 반대)이 벽이어야 한다
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            evs = sc['floors']['T']['events']
+            evs['a']['object'] = dict(evs['a']['object'], facing='N')    # (1,0): 북쪽은 맵 밖, 조사할 수 있는 건 서쪽 (0,0)뿐
+            evs.update({
+                'quiet': {'at': [2, 0], 'object': {'render': 'stack', 'model': 'x', 'blocking': True}},   # 사방이 벽 — 소품이라 괜찮다
+                'pic': {'at': [0, 1], 'object': {'render': 'wall', 'model': 'x', 'blocking': False, 'facing': 'N'}},   # 남쪽이 벽
+                'pic2': {'at': [1, 1], 'object': {'render': 'wall', 'model': 'x', 'blocking': False, 'facing': 'E'}},  # 서쪽이 트였다
+                'nofacing': {'at': [0, 0], 'object': {'render': 'wall', 'model': 'x', 'blocking': False}},
+            })
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                'T: 벽 그림 pic2 (1,1)의 W쪽이 벽이 아님 (facing E)',
+                'T: 벽 그림 nofacing에 facing(N/E/S/W)이 없음 — 어느 벽에 붙는지 모름',
+                'T: 막는 물건 a (1,0)에 다가가 조사할 자리가 없음'])
+
     def test_wanderers_are_checked(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
