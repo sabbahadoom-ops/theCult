@@ -1,7 +1,7 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796284704-6b0d",
+    "version": "1796289005-f072",
     "publishedAt": "2026-12-03",
     "files": {
       "index.html": {
@@ -45,8 +45,8 @@
         "sha256": "aae8760ab23fae9cb747844a51b8d0eaf95c4c6562e2e77b3b9c513ae0ab342c"
       },
       "src/textures.js": {
-        "bytes": 17641,
-        "sha256": "944da2c02e7f30db3986b98213429cca4a585048d1de8af198dfb7fa7947e7a8"
+        "bytes": 18875,
+        "sha256": "7aa7d0aae92c4688cc2a222df9ffff62435f630f76d7ded1ffc12c1d111fb3fd"
       },
       "src/decor.js": {
         "bytes": 13533,
