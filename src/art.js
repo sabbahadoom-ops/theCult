@@ -278,19 +278,31 @@
       }
       return f;
     },
-    // 그림 입힌 상자 (faces.<model>.box): 칸에 고정된 상자의 긴 옆면에 image, 끝면에 end, 매트리스 윗면에 top.
-    // 높이는 옆면 그림에서 잰다 (모두 상자 높이 비율, 0 바닥 → 1 꼭대기):
-    //   mat — 매트리스 윗면 (가운데 줄들의 맨 위 불투명 점의 중앙값). 윗면 그림은 상자 꼭대기가 아니라 여기에 붙는다
-    //   head·foot — 머리·발치 쪽 틀 꼭대기 (그림 양 끝 8%의 맨 위 점). 더 높은 쪽이 머리 (headLeft: 그림 왼쪽이 머리)
-    //   endMat — 끝면 그림 안의 매트리스 윗면 (위쪽 틀 아래에서 처음으로 한 줄 대부분이 불투명해지는 곳)
-    // 끝면 그림은 머리판이다. 발치 끝면은 매트리스 위쪽만 foot 높이로 줄여 쓴다 (낮은 발치 틀)
+    // 그림 입힌 상자 (faces.<model>.box): 칸에 고정된 상자의 면에 그림을 붙인다. 두 가지:
+    //   긴 물건 (end 그림이 있다 — 침대·수술대, kind 'long'): 긴 옆면에 image, 끝면에 end, 매트리스 윗면에 top
+    //   정면 물건 (end가 없다 — 찬장·사물함·책상…, kind 'front'): 앞면에 image, 옆·뒷면·윗면은 정면 그림에서 만든다 (frontBox)
+    // 아직 못 읽은 그림이 있으면 null (렌더러는 빌보드로 그리고 다음 프레임에 다시 묻는다)
     box(model) {
-      if (!boxes[model]) return null;
+      const cfg = boxes[model];
+      if (!cfg) return null;
       const key = 'b:' + model;
       if (key in cache) return cache[key];
       const side = this.face(model), end = this.face(model + '@end'), top = this.face(model + '@top');
-      if (!side || (boxes[model].end && !end) || (boxes[model].top && !top)) return null;   // 아직 못 읽은 그림이 있으면 빌보드로, 다음에 다시
+      if (!side || (cfg.end && !end) || (cfg.top && !top)) return null;
+      return (cache[key] = end ? this.longBox(side, end, top, cfg) : this.frontBox(side, top, cfg, this.face(model + '@open')));
+    },
+    // 긴 물건. 높이는 옆면 그림에서 잰다 (모두 상자 높이 비율, 0 바닥 → 1 꼭대기):
+    //   mat — 매트리스 윗면 (가운데 줄들의 맨 위 불투명 점의 중앙값). 윗면 그림은 상자 꼭대기가 아니라 여기에 붙는다
+    //   head·foot — 머리·발치 쪽 틀 꼭대기 (그림 양 끝 8%의 맨 위 점). 더 높은 쪽이 머리 (headLeft: 그림 왼쪽이 머리)
+    //   endMat — 끝면 그림 안의 매트리스 윗면 (위쪽 틀 아래, 성긴 창살 줄을 지나 처음으로 한 줄 대부분이 불투명해지는 곳.
+    //            틀 없이 위가 바로 매트리스·쿠션이면 mat 그대로)
+    //   endX0·endXW — 끝면 그림에서 상자 폭에 맞출 가로 범위 (매트리스 높이 아래 가장 꽉 찬 줄의 양 끝 — 밖으로 늘어진 사슬은 뺀다)
+    //   core — faces.core일 때 받침 기둥이 시작하는 높이 (매트리스 덩어리 바로 아래 성긴 줄). 그 아래는 면이 아니라
+    //          상자 가운데를 지나는 두 판(긴 쪽은 옆면 그림, 짧은 쪽은 끝면 그림)에 그린다 — 가운데 기둥 하나로 보이게 (수술대)
+    // 끝면 그림은 머리판이다. 발치 끝면은 매트리스 위쪽만 foot 높이로 줄여 쓴다 (낮은 발치 틀)
+    longBox(side, end, top, cfg) {
       const opaque = (img, x, y) => img.data[(y * img.w + x) * 4 + 3] >= 128;
+      const fill = (img, y) => { let n = 0; for (let x = 0; x < img.w; x++) if (opaque(img, x, y)) n++; return n / img.w; };
       const firstRow = x => { for (let y = 0; y < side.h; y++) if (opaque(side, x, y)) return y; return side.h; };
       const rows = (a, b) => { const r = []; for (let x = Math.floor(side.w * a); x < Math.ceil(side.w * b); x++) r.push(firstRow(x)); return r; };
       const mid = rows(0.35, 0.85).sort((p, q) => p - q);
@@ -298,17 +310,103 @@
       const mat = Math.max(0.05, Math.min(0.95, 1 - matRow / side.h));
       const L = Math.min(...rows(0, 0.08)), R = Math.min(...rows(0.92, 1));
       const head = 1 - Math.min(L, R) / side.h, foot = Math.max(mat + 0.02, 1 - Math.max(L, R) / side.h);
-      let endMat = mat;
-      if (end) {
-        let sparse = false;
-        for (let y = 0; y < end.h; y++) {
-          let n = 0;
-          for (let x = 0; x < end.w; x++) if (opaque(end, x, y)) n++;
-          if (n < end.w * 0.5) sparse = true;
-          else if (sparse && n > end.w * 0.85) { endMat = Math.max(0.05, Math.min(0.95, 1 - y / end.h)); break; }
-        }
+      let endMat = mat, dense = false, sparse = false;
+      for (let y = 0; y < end.h; y++) {
+        const n = fill(end, y);
+        if (n > 0.6) dense = true;
+        if (dense && n < 0.5) sparse = true;
+        else if (sparse && n > 0.85) { endMat = Math.max(0.05, Math.min(0.95, 1 - y / end.h)); break; }
       }
-      return (cache[key] = { side, end, top, mat, head, foot: Math.min(head, foot), headLeft: L <= R, endMat });
+      // 끝면 가로 범위: 매트리스 높이부터 그림 높이 12% 안에서 가장 꽉 찬 줄
+      let best = -1, by = 0;
+      const ey0 = Math.round((1 - endMat) * end.h);
+      for (let y = ey0; y < Math.min(end.h, ey0 + Math.ceil(end.h * 0.12)); y++) { const n = fill(end, y); if (n > best) { best = n; by = y; } }
+      let ex0 = 0, ex1 = end.w - 1;
+      while (ex0 < ex1 && !opaque(end, ex0, by)) ex0++;
+      while (ex1 > ex0 && !opaque(end, ex1, by)) ex1--;
+      let core = 0;
+      if (cfg.core) {
+        let y = matRow;
+        while (y < side.h && fill(side, y) >= 0.5) y++;
+        core = Math.max(0, 1 - y / side.h);
+      }
+      return { kind: 'long', side, end, top, mat, head, foot: Math.min(head, foot), headLeft: L <= R, endMat, endX0: ex0, endXW: ex1 - ex0 + 1, core };
+    },
+    // 정면 물건: 앞면 그림 하나로 상자를 감싼다. 옆면·뒷면은 그림을 새로 만든다 —
+    //   모서리: 정면 그림 좌우 가장자리 띠(폭의 6%)를 그대로 (같은 모서리를 옆에서 본 것. 다리·바퀴·틀 기둥도 따라온다)
+    //   그 사이: 그 줄이 정면에서 대부분 불투명(60% 이상)하면 가장자리 띠의 평균 색으로 칠한 판, 아니면 비운다
+    //            (카트 다리 사이·난간 아래처럼 정면에서 뚫린 높이는 옆에서도 뚫린다)
+    //   mat — 윗면 높이: 위에서부터 처음으로 꽉 찬 줄(80% 이상)이 그림 높이의 5% 넘게 이어지는 곳 (카트는 난간 아래 판)
+    //   top — 윗면 그림: 정면 그림의 윗면 줄 색을 깊이 방향으로 늘인 띠 (책상·카트 윗면. 눈높이보다 높은 물건은 안 보인다)
+    //   depth — 앞면 폭에 대한 깊이 비율 (faces.depth, 없으면 0.5). 옆면 그림 폭도 이 비율로 만든다
+    frontBox(img, top, cfg, open) {
+      const { w, h, data } = img;
+      const op = (x, y) => data[(y * w + x) * 4 + 3] >= 128;
+      let x0 = w, x1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (op(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+      if (x1 < 0) return null;
+      const span = x1 - x0 + 1, k = Math.max(2, Math.round(span * 0.06));
+      const fills = [], cols = [];
+      for (let y = 0; y < h; y++) {
+        let n = 0;
+        for (let x = x0; x <= x1; x++) if (op(x, y)) n++;
+        fills.push(n / span);
+        // 판 색: 양쪽 가장자리에서 처음 만나는 불투명한 덩어리의 k점 (테두리 선 안쪽). 그 덩어리가 가늘고 떨어져 있으면 (카트의 기둥) 그 안쪽 몸체에서
+        let r = 0, g = 0, b = 0, m = 0;
+        for (const s of [1, -1]) {
+          let x = s > 0 ? x0 : x1;
+          const inside = () => x >= x0 && x <= x1;
+          while (inside() && !op(x, y)) x += s;
+          let e = x;
+          while (e >= x0 && e <= x1 && op(e, y)) e += s;
+          let g2 = e;
+          while (g2 >= x0 && g2 <= x1 && !op(g2, y)) g2 += s;
+          if (Math.abs(e - x) < span * 0.08 && g2 !== e && g2 >= x0 && g2 <= x1 && Math.abs(g2 - (s > 0 ? x0 : x1)) < span * 0.3) x = g2;
+          x += s * Math.max(1, Math.round(k * 0.3));   // 맨 바깥 테두리 선은 빼고
+          for (let j = 0; j < k && inside(); j++, x += s) {
+            const i = (y * w + x) * 4;
+            if (data[i + 3] < 128) continue;
+            r += data[i]; g += data[i + 1]; b += data[i + 2]; m++;
+          }
+        }
+        cols.push(m ? [r / m, g / m, b / m] : null);
+      }
+      for (let y = 0; y < h; y++) if (!cols[y]) cols[y] = cols.slice(0, y).reverse().find(c => c) || cols.slice(y).find(c => c) || [128, 128, 128];
+      const run = Math.max(2, Math.round(h * 0.05));
+      let sRow = 0;
+      for (let y = 0; y + run <= h; y++) {
+        let ok = true;
+        for (let j = 0; j < run && ok; j++) ok = fills[y + j] >= 0.8;
+        if (ok) { sRow = y; break; }
+      }
+      const depth = cfg.depth > 0 ? cfg.depth : 0.5;
+      const panel = pw => {
+        const out = new Uint8ClampedArray(pw * h * 4), kk = Math.min(k, pw >> 1);
+        for (let y = 0; y < h; y++) {
+          const solid = fills[y] >= 0.6, c = cols[y];
+          for (let p = 0; p < pw; p++) {
+            const o = (y * pw + p) * 4;
+            const sx = p < kk ? x0 + p : p >= pw - kk ? x1 - (pw - 1 - p) : -1;
+            const si = sx >= 0 ? (y * w + sx) * 4 : -1;
+            if (si >= 0 && data[si + 3] >= 128) { out[o] = data[si]; out[o + 1] = data[si + 1]; out[o + 2] = data[si + 2]; out[o + 3] = 255; }
+            else if (solid) { out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255; }
+          }
+        }
+        return { w: pw, h, data: out };
+      };
+      let topImg = top;
+      if (!topImg) {
+        const ty = Math.min(h - 1, sRow + Math.max(1, Math.round(h * 0.015))), d = new Uint8ClampedArray(span * 4);
+        for (let p = 0; p < span; p++) {
+          const si = (ty * w + x0 + p) * 4, c = data[si + 3] >= 128 ? [data[si], data[si + 1], data[si + 2]] : cols[ty];
+          d[p * 4] = c[0]; d[p * 4 + 1] = c[1]; d[p * 4 + 2] = c[2]; d[p * 4 + 3] = 255;
+        }
+        topImg = { w: span, h: 1, data: d };
+      }
+      return {
+        kind: 'front', side: img, open, flank: panel(Math.max(2 * k + 2, Math.round(span * depth))), back: panel(span),
+        top: topImg, mat: Math.max(0.05, 1 - sRow / h), depth,
+      };
     },
     // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
     //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
@@ -382,7 +480,7 @@
       for (const [model, fc] of Object.entries(sc.faces || {})) {
         if (fc.image) add('f:' + model, fc.image, FACE_H);
         for (const k of ['open', 'end', 'top']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면, 윗면
-        if (fc.box) boxes[model] = { end: !!fc.end, top: !!fc.top };
+        if (fc.box) boxes[model] = { end: !!fc.end, top: !!fc.top, depth: fc.depth, core: !!fc.core };   // 그림 입힌 상자 (box)
       }
       // 전투 연출 스프라이트 시트 (data/fx.json) — 줄이지 않고 그대로 (렌더러가 프레임을 잘라 키운다)
       for (const [name, d] of Object.entries(world.fx || {})) if (d && d.image) add('fx:' + name, d.image, Infinity, { def: d });

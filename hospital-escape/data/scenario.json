@@ -511,26 +511,38 @@
   "faces": {
     "cabinet": {
       "image": "art/obj-cabinet.png",
+      "box": true,
+      "depth": 0.35,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "locker": {
       "image": "art/obj-locker.png",
+      "box": true,
+      "depth": 0.6,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "vending_machine": {
       "image": "art/obj-vending_machine.png",
+      "box": true,
+      "depth": 0.55,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "file_cabinet": {
       "image": "art/obj-file_cabinet.png",
+      "box": true,
+      "depth": 0.8,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "safe": {
       "image": "art/obj-safe.png",
+      "box": true,
+      "depth": 0.8,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "shelf": {
       "image": "art/obj-shelf.png",
+      "box": true,
+      "depth": 0.3,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "generator_panel": {
@@ -580,18 +592,30 @@
     "operating_table": {
       "image": "art/obj-operating_table.png",
       "end": "art/obj-operating_table-end.png",
+      "top": "art/obj-operating_table-top.png",
+      "box": true,
+      "core": true,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "lab_desk": {
       "image": "art/obj-lab_desk.png",
+      "top": "art/obj-lab_desk-top.png",
+      "box": true,
+      "depth": 0.5,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "reception_desk": {
       "image": "art/obj-reception_desk.png",
+      "top": "art/obj-reception_desk-top.png",
+      "box": true,
+      "depth": 0.36,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "instrument_cart": {
       "image": "art/obj-instrument_cart.png",
+      "top": "art/obj-instrument_cart-top.png",
+      "box": true,
+      "depth": 0.55,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
@@ -2967,6 +2991,7 @@
           "object": {
             "render": "stack",
             "model": "operating_table",
+            "orient": "E",
             "blocking": true
           },
           "do": [
@@ -3169,7 +3194,7 @@
           "object": {
             "render": "stack",
             "model": "bed",
-            "facing": "N",
+            "orient": "N",
             "blocking": true
           },
           "do": [
@@ -3624,6 +3649,7 @@
           "object": {
             "render": "stack",
             "model": "reception_desk",
+            "orient": "S",
             "blocking": true
           },
           "do": [

@@ -530,6 +530,16 @@ class Game:
                 if isinstance(fc, dict) and fc.get(k): arts.append((f'앞면 그림 {model}{"" if k == "image" else f"({k})"}', fc[k]))
             if isinstance(fc, dict) and fc.get('box') and not fc.get('image'):
                 self.errors.append(f'그림 입힌 상자 {model}에 옆면 그림(image)이 없음')
+            dep = fc.get('depth') if isinstance(fc, dict) else None
+            if dep is not None and (isinstance(dep, bool) or not isinstance(dep, (int, float)) or dep <= 0):
+                self.errors.append(f'그림 입힌 상자 {model}의 depth는 0보다 큰 수여야 함 ({dep!r})')
+        # 오브젝트 방향: facing(앞면 — 그쪽에서만 조사)과 orient(그리는 방향만)는 N/E/S/W
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items():
+                o = ev.get('object') or {}
+                for k in ('facing', 'orient'):
+                    if k in o and o[k] not in ('N', 'E', 'S', 'W'):
+                        self.errors.append(f'{fid} 이벤트 {L}: object.{k}는 N/E/S/W 중 하나여야 함 ({o[k]!r})')
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')

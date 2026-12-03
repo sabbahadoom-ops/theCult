@@ -91,13 +91,16 @@ class ValidatorTest(unittest.TestCase):
                               'b': {'name': 'B', 'image': 'art/b.png'}}
             sc['sprites'] = {'nurse': {'image': 'art/a.png'}}
             # 그림 입힌 상자: 윗면 그림도 있어야 하고, 옆면 그림(image) 없이 box만 있으면 안 된다
-            sc['faces'] = {'bed': {'image': 'art/a.png', 'top': 'art/bed-top.png', 'box': True}, 'cart': {'box': True}}
+            sc['faces'] = {'bed': {'image': 'art/a.png', 'top': 'art/bed-top.png', 'box': True}, 'cart': {'box': True},
+                           'desk': {'image': 'art/a.png', 'box': True, 'depth': 0}}
+            sc['floors']['T']['events']['a']['object']['orient'] = 'up'   # 그리는 방향도 N/E/S/W
             with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
             with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
             with open(os.path.join(root, 'art', 'a.png'), 'wb') as f: f.write(b'png')
             g = V.Game(root)
             g.static_checks()
-            self.assertEqual(g.errors, ['그림 입힌 상자 cart에 옆면 그림(image)이 없음',
+            self.assertEqual(g.errors, ['그림 입힌 상자 cart에 옆면 그림(image)이 없음', '그림 입힌 상자 desk의 depth는 0보다 큰 수여야 함 (0)',
+                                        "T 이벤트 a: object.orient는 N/E/S/W 중 하나여야 함 ('up')",
                                         '몬스터 a(dry)의 그림 art/a-dry.png이 없음', '몬스터 b의 그림 art/b.png이 없음',
                                         '앞면 그림 bed(top)의 그림 art/bed-top.png이 없음'])
 

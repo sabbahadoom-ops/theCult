@@ -7,8 +7,8 @@
 
 - 바탕은 테두리에서 이어진 회색만 지운다 (물건 안쪽의 회색 — 유리·종이 — 은 남는다). 다리 사이 틈은 투명해진다
 - 타일은 위 줄부터 왼쪽→오른쪽 순서로 SHEETS의 모델 이름에 붙인다. '모델@end'는 끝면 그림 (침대·수술대를 긴 쪽으로 볼 때),
-  '모델@top'은 윗면 그림 (그림 입힌 상자 faces.<모델>.box — 침대), None은 건너뛴다
-- 게임은 그림의 가로세로 비율대로 상자 폭을 정한다 (render.js drawBox). 그래서 비율을 맞춰 자르지 않아도 된다
+  '모델@top'은 윗면 그림 (그림 입힌 상자 faces.<모델>.top — 침대·수술대·책상·카트), None은 건너뛴다
+- 게임은 그림의 가로세로 비율대로 상자 폭을 정한다 (render.js artGeometry — 정면 물건). 그래서 비율을 맞춰 자르지 않아도 된다
 - OPEN에 적은 모델은 연 뒤의 모습도 만든다 (지울 자리를 빈 곳의 무늬로 메운다)
 """
 import os
@@ -26,16 +26,19 @@ SHEETS = {
     'objects-a.png': ['cabinet', 'locker', 'vending_machine', 'file_cabinet', 'safe', 'shelf'],
     'objects-b.png': ['generator_panel', 'control_panel', 'first_aid_box', 'payphone', 'terminal', 'fire_cabinet'],
     'objects-c.png': ['television', 'monitor', 'mirror'],
-    'objects-d.png': ['bed@top', 'bed', 'bed@end', None, 'operating_table', 'operating_table@end'],
-    'objects-e.png': [None, 'lab_desk', None, 'reception_desk', None, 'instrument_cart'],
+    'objects-d.png': ['bed@top', 'bed', 'bed@end', 'operating_table@top', 'operating_table', 'operating_table@end'],
+    'objects-e.png': ['lab_desk@top', 'lab_desk', 'reception_desk@top', 'reception_desk', 'instrument_cart@top', 'instrument_cart'],
 }
-# None: 쓰지 않는 타일 (빌보드로 그리는 물건의 윗면 그림). 그림 입힌 상자(침대)는 윗면을 쓴다
+# None: 쓰지 않는 타일. 그림 입힌 상자 가운데 눈높이보다 낮은 것(침대·수술대·실험대·접수대·기구 카트)은 윗면 그림을 쓴다
 # 테두리와 이어지지 않은 바탕(침대 머리판 창살 사이, 카트 아래 칸)도 지우는 시트. 바탕색과 아주 가깝고 넓은 곳만
 HOLES = {'objects-d.png', 'objects-e.png'}
 
 # 잘라 낸 상자 안에서 다시 남길 부분 [왼, 위, 오른, 아래] (0~1). 윗면 그림에서 틀 밖으로 늘어진 끈·사슬을 빼고 바닥 면만 남긴다
 TRIM = {
     'bed@top': (0, 0.03, 1, 0.87),
+    'operating_table@top': (0, 0.06, 1, 0.71),   # 위아래로 늘어진 사슬·수갑
+    'lab_desk@top': (0, 0.03, 1, 1),             # 위로 삐져나온 스탠드 갓
+    'instrument_cart@top': (0.055, 0, 0.945, 1),  # 좌우 손잡이 (옆면 난간이 따로 있다)
 }
 
 # 연 뒤의 모습 (art/obj-<모델>-open.png): holes의 사각형 [x0, y0, x1, y1] (잘라 낸 그림의 점 좌표, 높이 FACE_H 기준)을
