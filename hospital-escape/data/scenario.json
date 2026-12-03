@@ -43,6 +43,57 @@
         10,
         5
       ],
+      "looks": {
+        "corridor": {
+          "wallTextures": [
+            "wall_corridor",
+            "wall_corridor_stained",
+            "wall_corridor_cracked",
+            "wall_corridor_bloodstain"
+          ]
+        },
+        "ward": {
+          "wallTextures": [
+            "wall_ward",
+            "wall_ward_stained",
+            "wall_ward_cracked",
+            "wall_ward_bloodstain"
+          ]
+        },
+        "surgery": {
+          "wallTextures": [
+            "wall_surgery",
+            "wall_surgery_stained",
+            "wall_surgery_cracked",
+            "wall_surgery_bloodstain"
+          ]
+        },
+        "wet": {
+          "wallTextures": [
+            "wall_wet",
+            "wall_wet_stained",
+            "wall_wet_cracked",
+            "wall_wet_bloodstain"
+          ]
+        },
+        "office": {
+          "wallTextures": [
+            "wall_office",
+            "wall_office_stained",
+            "wall_office_cracked",
+            "wall_office_bloodstain"
+          ]
+        },
+        "lobby": {
+          "wallTextures": [
+            "wall_lobby",
+            "wall_lobby_stained",
+            "wall_lobby_cracked",
+            "wall_lobby_bloodstain"
+          ]
+        },
+        "_note": "방 종류별 벽 (rooms[].look, 복도는 floors.<id>.look). 그림은 src/textures.js가 그린다. 없으면 위 wallTextures"
+      },
       "floorTexture": "hospital_linoleum",
       "ceilingTexture": "hospital_ceiling_panel",
       "doorTextures": {
@@ -1567,6 +1618,7 @@
       "title": "3층 입원 병동",
       "map": "maps/3F.txt",
       "biome": "hospital",
+      "look": "corridor",
       "lighting": {
         "inkColor": "#14211c",
         "paperColor": "#dfe2d2",
@@ -1607,7 +1659,8 @@
             1
           ],
           "no": "302",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1616,7 +1669,8 @@
             7,
             1
           ],
-          "name": "보호자 대기실"
+          "name": "보호자 대기실",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -1626,7 +1680,8 @@
             1
           ],
           "no": "303",
-          "name": "격리병실"
+          "name": "격리병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1636,7 +1691,8 @@
             4
           ],
           "no": "301",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rects": [
@@ -1660,6 +1716,7 @@
             ]
           ],
           "name": "동쪽 병동",
+          "look": "corridor",
           "note": "감염 구역 · 관계자 외 출입 금지"
         },
         {
@@ -1670,7 +1727,8 @@
             4
           ],
           "no": "305",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1679,7 +1737,8 @@
             5,
             8
           ],
-          "name": "간호사실"
+          "name": "간호사실",
+          "look": "office"
         },
         {
           "rect": [
@@ -1688,7 +1747,8 @@
             8,
             8
           ],
-          "name": "약제실"
+          "name": "약제실",
+          "look": "office"
         },
         {
           "rect": [
@@ -1697,7 +1757,8 @@
             1,
             9
           ],
-          "name": "린넨실"
+          "name": "린넨실",
+          "look": "office"
         },
         {
           "rect": [
@@ -1707,7 +1768,8 @@
             9
           ],
           "no": "306",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1716,7 +1778,8 @@
             6,
             11
           ],
-          "name": "휴게실"
+          "name": "휴게실",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -1725,7 +1788,8 @@
             9,
             11
           ],
-          "name": "샤워실"
+          "name": "샤워실",
+          "look": "wet"
         }
       ],
       "zones": [
@@ -1739,6 +1803,35 @@
           ],
           "table": "ward_east",
           "rate": 0.08
+        }
+      ],
+      "guides": [
+        {
+          "color": "#3f9a5c",
+          "label": "간호사실",
+          "from": "E",
+          "to": [
+            3,
+            6
+          ]
+        },
+        {
+          "color": "#c9a33a",
+          "label": "동쪽 병동",
+          "from": "E",
+          "to": [
+            8,
+            2
+          ]
+        },
+        {
+          "color": "#4a78b8",
+          "label": "휴게실",
+          "from": "E",
+          "to": [
+            4,
+            10
+          ]
         }
       ],
       "wanderers": [
@@ -2522,6 +2615,7 @@
       "title": "2층 수술·검사 구역",
       "map": "maps/2F.txt",
       "biome": "hospital",
+      "look": "corridor",
       "lighting": {
         "inkColor": "#16191e",
         "paperColor": "#d8dad2",
@@ -2563,7 +2657,8 @@
             5,
             1
           ],
-          "name": "간호사 탈의실"
+          "name": "간호사 탈의실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2572,7 +2667,8 @@
             9,
             1
           ],
-          "name": "의국"
+          "name": "의국",
+          "look": "office"
         },
         {
           "rect": [
@@ -2581,7 +2677,8 @@
             1,
             4
           ],
-          "name": "전원실"
+          "name": "전원실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2590,7 +2687,8 @@
             11,
             4
           ],
-          "name": "검사실"
+          "name": "검사실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2599,7 +2697,8 @@
             8,
             8
           ],
-          "name": "수술실"
+          "name": "수술실",
+          "look": "surgery"
         },
         {
           "rect": [
@@ -2608,7 +2707,8 @@
             1,
             9
           ],
-          "name": "영상의학실"
+          "name": "영상의학실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2617,7 +2717,8 @@
             11,
             9
           ],
-          "name": "회복실"
+          "name": "회복실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -2626,7 +2727,8 @@
             6,
             11
           ],
-          "name": "중앙공급실"
+          "name": "중앙공급실",
+          "look": "office"
         }
       ],
       "zones": [
@@ -2682,6 +2784,35 @@
           ],
           "table": "surgery",
           "rate": 0.05
+        }
+      ],
+      "guides": [
+        {
+          "color": "#3f9a5c",
+          "label": "수술실",
+          "from": "E",
+          "to": [
+            3,
+            7
+          ]
+        },
+        {
+          "color": "#c9a33a",
+          "label": "회복실",
+          "from": "E",
+          "to": [
+            10,
+            8
+          ]
+        },
+        {
+          "color": "#4a78b8",
+          "label": "영상의학실",
+          "from": "E",
+          "to": [
+            1,
+            8
+          ]
         }
       ],
       "wanderers": [
@@ -3480,6 +3611,7 @@
       "title": "1층 로비",
       "map": "maps/1F.txt",
       "biome": "hospital",
+      "look": "corridor",
       "lighting": {
         "tint": "#c8d4e6",
         "inkColor": "#111a2c",
@@ -3503,7 +3635,8 @@
             5,
             1
           ],
-          "name": "원무과"
+          "name": "원무과",
+          "look": "office"
         },
         {
           "rect": [
@@ -3512,7 +3645,8 @@
             1,
             4
           ],
-          "name": "약국"
+          "name": "약국",
+          "look": "office"
         },
         {
           "rect": [
@@ -3521,7 +3655,8 @@
             9,
             9
           ],
-          "name": "로비"
+          "name": "로비",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -3530,7 +3665,8 @@
             11,
             4
           ],
-          "name": "당직실"
+          "name": "당직실",
+          "look": "office"
         },
         {
           "rect": [
@@ -3539,7 +3675,8 @@
             8,
             5
           ],
-          "name": "접수처"
+          "name": "접수처",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -3548,7 +3685,8 @@
             1,
             9
           ],
-          "name": "화장실"
+          "name": "화장실",
+          "look": "wet"
         },
         {
           "rect": [
@@ -3557,7 +3695,8 @@
             11,
             9
           ],
-          "name": "경비실"
+          "name": "경비실",
+          "look": "office"
         },
         {
           "rect": [
@@ -3566,7 +3705,8 @@
             4,
             11
           ],
-          "name": "편의점"
+          "name": "편의점",
+          "look": "office"
         },
         {
           "rect": [
@@ -3575,7 +3715,8 @@
             6,
             11
           ],
-          "name": "정문 현관"
+          "name": "정문 현관",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -3584,10 +3725,40 @@
             9,
             11
           ],
-          "name": "대기실"
+          "name": "대기실",
+          "look": "lobby"
         }
       ],
       "zones": [],
+      "guides": [
+        {
+          "color": "#3f9a5c",
+          "label": "정문 현관",
+          "from": "E",
+          "to": [
+            5,
+            10
+          ]
+        },
+        {
+          "color": "#c9a33a",
+          "label": "원무과",
+          "from": "E",
+          "to": [
+            3,
+            1
+          ]
+        },
+        {
+          "color": "#4a78b8",
+          "label": "약국",
+          "from": "E",
+          "to": [
+            1,
+            3
+          ]
+        }
+      ],
       "events": {
         "a": {
           "trigger": "examine",

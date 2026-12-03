@@ -16,7 +16,7 @@
   3. 갇힘 검사: 진행 도중 어느 칸에 있더라도 거기서부터 엔딩까지 갈 수 있는지.
      (일방통행 문 때문에 되돌아갈 수 없는 상황을 잡아낸다)
 """
-import json, os, sys
+import json, os, re, sys
 from collections import deque
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -545,6 +545,53 @@ class Game:
                 self.errors.append(f'{who}의 그림 {img}이 없음')
         self.check_fx()
         self.check_sfx()
+        self.check_decor()
+
+    def check_decor(self):
+        """방 종류별 벽(look)과 바닥 유도선(guides). 그림만 바꾸지만, 이름·좌표가 틀리면 조용히 기본 벽·빈 바닥이 된다.
+        텍스처 이름 자체는 엔진(src/textures.js)이 그리므로 여기서는 모양만 본다."""
+        biomes = self.sc.get('biomes') or {}
+        for bid, b in biomes.items():
+            for name, lk in ((b or {}).get('looks') or {}).items():
+                if name.startswith('_'): continue
+                tex = lk.get('wallTextures') if isinstance(lk, dict) else None
+                if not (isinstance(tex, list) and tex and all(isinstance(t, str) for t in tex)):
+                    self.errors.append(f'바이옴 {bid}의 벽 모양 {name}: wallTextures는 텍스처 이름 목록이어야 함'); continue
+                w = lk.get('variantWeights')
+                if w is not None and not (isinstance(w, list) and len(w) == len(tex) and sum(w) > 0 and
+                                          all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in w)):
+                    self.errors.append(f'바이옴 {bid}의 벽 모양 {name}: variantWeights는 wallTextures와 같은 길이의 0 이상 수여야 함')
+        for fid, fl in self.floors.items():
+            looks = ((biomes.get(fl.d.get('biome')) or {}).get('looks')) or {}
+            def known(name, where):
+                if name is not None and (not isinstance(name, str) or name.startswith('_') or name not in looks):
+                    self.errors.append(f'{fid}: {where}의 look {name!r}이 바이옴 looks에 없음')
+            known(fl.d.get('look'), '층')
+            for r in fl.d.get('rooms', []):
+                known(r.get('look'), '방 ' + (r.get('no', '') + ' ' + r['name']).strip())
+            for i, g in enumerate(fl.d.get('guides') or []):
+                label = g.get('label') or str(i)
+                col = g.get('color')
+                if not (isinstance(col, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', col)):
+                    self.errors.append(f'{fid}: 유도선 {label}의 color {col!r}는 #rrggbb여야 함')
+                ends = [fl.resolve_at(g.get(k)) if isinstance(g.get(k), (str, list)) else None for k in ('from', 'to')]
+                if not all(ends):
+                    self.errors.append(f'{fid}: 유도선 {label}의 from/to가 맵의 칸이 아님'); continue
+                if not self.walkable(fl, *ends):
+                    self.errors.append(f'{fid}: 유도선 {label}은 {ends[0]}에서 {ends[1]}까지 이어지는 길이 없음')
+
+    @staticmethod
+    def walkable(fl, a, b):
+        """벽·유리가 아닌 경계로 a에서 b까지 갈 수 있는지 (문은 열렸다고 본다 — 유도선은 그림일 뿐)"""
+        seen, q = {a}, deque([a])
+        while q:
+            x, y = q.popleft()
+            if (x, y) == b: return True
+            for d, (dx, dy) in DIRS.items():
+                n = (x + dx, y + dy)
+                if fl.edge(x, y, d) in ('#', 'G') or not (0 <= n[0] < fl.w and 0 <= n[1] < fl.h) or fl.cell(*n) == 'X' or n in seen: continue
+                seen.add(n); q.append(n)
+        return False
 
     def check_sfx(self):
         # 효과음 (data/sfx.json, 없어도 된다): 파일이 있어야 하고, 스크립트의 sfx 명령은 정의된 이름이어야 한다

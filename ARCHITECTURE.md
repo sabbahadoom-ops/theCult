@@ -23,7 +23,8 @@ src/
   wander.js     떠도는 실루엣 (심볼 인카운트, HE.Wander): 나타남·배회·순찰·추적·충돌·따돌림
   playtest.js   플레이 테스트 기록 (세이브와 별도로 누적, JSON 내보내기)
   ── 여기까지 논리 계층 (Node 테스트에서 그대로 사용) ──
-  textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키)
+  textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키, 방 종류별 벽 세트, 빛나는 점 emit)
+  decor.js      병원 분위기 장식 (HE.Decor): 방 종류별 벽 고르기, 문 옆 번호판·침대 머리맡 장치·소독기·포스터 면 그림(128×128), 바닥 유도선 길 찾기·바닥 그림
   art.js        몬스터 정면 그림(시나리오 PNG를 읽고, 없으면 임시 그림), 빌보드(간호사·표본 병)
   scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
@@ -129,6 +130,10 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 전투 연출 | 스프라이트 시트(`data/fx.json`, PVFX Foundry CC0 + PixelFX MIT)를 프레임 시간대로, 시트마다 정한 배율(`scale`)로 재생한다. 맞힐 때: 무기별 자국(베기·타격·사격) + 급소·약점 번쩍임·내성 방패 + 적 흔들림·넉백 + 피해 숫자, 등급별 역경직 (아래 "타격감"). 맞을 때: 화면 가운데 할퀸 자국·가장자리 붉은 테두리·흔들림 (방어·주술 강공격은 다르게, 화면 전체를 칠하지 않음). 쓰러뜨림 터짐, 물러남 정화, 의례·봉인 문양, 회복 빛. 적에게 붙는 연출은 그 적 그림의 자리(`slot.geo`)를 따라간다. 시트가 없으면 점으로 그린 연출로 대신한다. 빗나감·회피·흡수 글자 | `Renderer.playFx`·`drawSpriteFx`·`drawBattleFx`·`drawScreenFx`, `UI.battleFx`·`pop`, `Battle.fx` |
 | 오토맵 | 지나간 칸만 그리는 지도를 M 키로 켜고 끔. 들어갈 수 없는 오브젝트 칸은 바로 옆을 지나가면 밝힌다. 한 번 밟은 워프 패드(`kind: "warp"` 이벤트) 자리에 보라 동심원 (어디로 가는지는 감춘다). 사람(대화하는 NPC)·물건(조사하면 아이템을 주는 것)은 화면에 보인 적이 있으면(`state.seen`, 렌더러가 안개에 묻히지 않게 그린 오브젝트) 멀리서도 띄우고, 조사한 것(`state.examined`)은 흐리게. 종류는 `HE.mapIconOf` (`object.mapIcon`으로 지정 가능) | `src/automap.js`, `Game.markSeen` |
 | 두꺼운 벽 (그림만) | 벽(`#`, 막힌 칸에 닿은 경계)의 면을 칸 안쪽으로 `CONFIG.WALL_HALF`(0.08칸)만큼 당겨 그리고, 벽이 닿는 꼭짓점마다 기둥을 세워 모서리·벽 끝·문틀을 채운다. 문·유리는 경계선 위 그대로라 벽 속에 들어간 문틀이 된다. 이동·충돌·지도는 경계선 그대로 (플레이 테스트: 미궁에서 벽이 종이판처럼 보임) | `Renderer.prepareThickWalls`·`thickHit` (`castAll`) |
+| 방 종류별 벽 (`look`) | 칸마다 벽 세트를 고른다: 그 칸의 방 `look` → 층 `look`(복도) → 없으면 바이옴 기본 `wallTextures` (4F는 낡은 타일 그대로). 세트는 `biomes.<b>.looks.<이름>.wallTextures` 4종(기본·얼룩·금·핏자국)과 선택 `variantWeights`. 벽 면은 보는 쪽 칸의 세트를 쓴다 (방 안에서는 방 벽, 복도에서는 복도 벽). 복도는 나무 손잡이·청록 징두리판·걸레받이, 병실은 크림색 벽지, 수술실 청록 타일, 샤워실 흰 타일과 파란 띠, 사무실 회청색, 로비 베이지 돌판·나무 징두리 | `Renderer.prepareDecor`·`wallTex`(`cellSet`), `HE.Decor.lookAt`, `textures.js` `wallSet` |
+| 장식 면 (`HE.Decor.plan`) | 벽 면 하나에 그림 하나를 덧그린 128×128 텍스처 (`faceTex`, 그 면의 벽 그림을 늘려 바탕으로). 번호판: 복도·로비에서 본 방 문의 옆 벽(오른쪽 먼저, 문 쪽 끝)에 호실("302")+이름, 호실이 없으면 이름 — 로비 모양 방과 방 안에서 나가는 문에는 안 붙인다. 침대 머리맡: 침대가 놓인 방향의 반대쪽 벽에 조명·산소(초록)·흡인(노랑)·공기(흰)·콘센트·호출 버튼. 소독기·포스터: 복도 모양 칸의 빈 벽에 해시로 9%·8% (포스터 문구 손 위생·정숙·감염 예방·낙상 주의). 벽 그림 이벤트(소화전함 등)가 붙은 면과 물건이 있는 칸은 비운다. 글자는 캔버스 `fillText` (브라우저에서만, Node 테스트는 배치만) | `HE.Decor.plan`·`faceTexture`, `Renderer.prepareDecor`·`wallTex` |
+| 비상구 유도등 (빛나는 점) | 비상계단 칸에서 2걸음 이어진 계단실(`stairRoom`)로 들어가는 문은 초록 비상구 표시 문(`hospital_door_exit`, 막혔으면 용접 문). 텍스처의 `emit` 칸(`p.glow`)은 조명·깜빡임을 무시하고 안개도 덜 받아 어두운 구역에서도 빛난다 (전투 중 0.4) | `textures.js` `tex().glow`, `Renderer.drawWalls`(emit), `buildStairs`(`stairRoom`), `edgeTex` |
+| 바닥 유도선 (`floors.<id>.guides`) | `{ label, color, from, to }` — 출발(앵커 글자)에서 목적지 칸까지 꺾임에 0.7을 더 무는 다익스트라로 길을 찾아 칸마다 바닥 그림에 색 띠를 굽는다 (`floorKind`). 같은 칸을 지나는 줄은 0.1칸 간격으로 나란히, 6% 칸은 닳아 빠진다. 목적지 방 안과 계단·엘리베이터 칸(`Floor.kind`)은 칠하지 않는다. 막는 물건은 피한다 | `HE.Decor.guidePath`·`guideFloor`, `Renderer.prepareDecor` |
 | 계단 다시 이용 | 계단·엘리베이터 칸에 선 채로 조사하면 메뉴가 다시 뜬다 | `Game.examine` |
 | 세이브 | 브라우저 localStorage 한 칸. 막혀 있으면 메모리에만 | `HE.makeSaveStore` |
 
@@ -198,7 +203,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - `monsters.<id>.behavior.<상태>.tip`: 규칙을 알 때(단서·관찰) 전투 시작과 상태가 바뀔 때 띄우는 공략 문구. 문자열이나 `{if, then, else}`. `Battle.tip(e)` → `ui.cluePop` (1인칭 화면 아래쪽 자막 자리, 4초, 같은 문구는 한 번만).
 - 관찰로 알게 된 몬스터 종류는 `state.known`에 남아 다음 전투에서도 규칙을 안다 (`Rules.knowsMonster`). 세이브에 들어간다.
 - 앞면이 없는 오브젝트를 열면 연 사람 쪽 면을 `state.objectFaces`에 남기고, 렌더러는 그 면에만 열린 구멍을 그린다 (나머지 면은 닫힌 모습).
-- `floors.<id>.rooms`: 방 이름·호수 (`rect` 또는 `rects`, `no`, `name`, `note`). `Rules.roomAt`(겹치면 작은 방), `Game.doorSign`(바로 앞 경계가 문이고 너머가 다른 방이면 문패, 엘리베이터·비상계단은 저절로), UI `refreshPlate`(1인칭 화면 위쪽 가운데 `#doorplate`, 전투·장면·지도 중에는 숨김). 검증기가 맵 밖·어긋난 겹침을 잡는다.
+- `floors.<id>.rooms`: 방 이름·호수 (`rect` 또는 `rects`, `no`, `name`, `note`, 벽 모양 `look`). `Rules.roomAt`(겹치면 작은 방), `Game.doorSign`(바로 앞 경계가 문이고 너머가 다른 방이면 문패, 엘리베이터·비상계단은 저절로), UI `refreshPlate`(1인칭 화면 위쪽 가운데 `#doorplate`, 전투·장면·지도 중에는 숨김). 검증기가 맵 밖·어긋난 겹침을 잡는다.
 - `object.facing`: 앞면 방향. 옆·뒤에서 조사하면 아무 반응이 없다 (힌트·문구 없음 — 플레이 테스트 피드백으로 `wrongSideText`는 없앴다).
 - `object.orient`: 그림 입힌 상자가 놓인 방향만 정한다 (긴 물건은 발치, 정면 물건은 앞면 쪽). 조사는 어느 쪽에서나 된다. 둘 다 있으면 `orient`로 그린다. 검증기가 N/E/S/W인지 본다.
 - `object.approach`: 대화에 응하는 NPC 빌보드. 조사 이벤트가 도는 동안 `Game.approach`가 켜지고, 렌더러는 빌보드를 칸 가운데서 보는 쪽으로 0.6칸 당겨 그린다 (앞쪽 경계를 살짝 넘어, 발끝이 화면 높이의 86%·키 66% — 메가텐 대화 장면 비율). 플레이어와의 사이가 문이면 문 앞(0.47칸)까지만. 다가오고 물러나는 데 260ms (애니메이션을 끄면 바로). 화면 연출이라 저장하지 않는다.
@@ -367,4 +372,4 @@ npm run world -- <정상 폴더> <침식 폴더>          # 정상/침식 비교
 
 1. `hospital-escape/`와 같은 구조의 폴더를 만든다 (`data/scenario.json`, `maps/*.txt`).
 2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름` (아티팩트 폴더의 index.html에는 `window.HE_SCENARIO`로 폴더 이름이 들어간다).
-3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`(상태별은 `images`)에, 빌보드 그림은 `sprites`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.
+3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로 (방 종류별 벽 세트는 `wallSet(T, 이름, 바탕 함수, 시드)`가 `이름`·`_stained`·`_cracked`·`_bloodstain` 4종을 만든다), 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`(상태별은 `images`)에, 빌보드 그림은 `sprites`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.

@@ -142,6 +142,31 @@ class ValidatorTest(unittest.TestCase):
             self.assertTrue(any('어긋나게 겹침' in e and '로비' in e and '밖' in e for e in g.errors))
             self.assertFalse(any('접수처' in e or '창고' in e for e in g.errors), g.errors)
 
+    def test_wall_looks_and_floor_guides(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['biomes'] = {'b': {'looks': {'_note': '설명', 'ok': {'wallTextures': ['t1', 't2'], 'variantWeights': [3, 1]},
+                                            'empty': {'wallTextures': []}, 'w': {'wallTextures': ['t1'], 'variantWeights': [1, 2]}}}}
+            fl = sc['floors']['T']
+            fl.update({'biome': 'b', 'look': 'ok', 'rooms': [{'rect': [0, 0, 0, 0], 'name': '방', 'look': 'nope'},
+                                                            {'rect': [2, 1, 2, 1], 'no': '9', 'name': '끝', 'look': '_note'}]})
+            fl['guides'] = [{'color': '#3f9a5c', 'label': '이어짐', 'from': 'a', 'to': 'e'},     # (1,0) → (0,0) → 아래로 → 문 1 → (2,1)
+                            {'color': 'green', 'label': '색', 'from': [0, 0], 'to': [0, 1]},
+                            {'color': '#3f9a5c', 'label': '막힘', 'from': [0, 0], 'to': [2, 0]},   # (2,0)은 벽으로 둘러싸였다
+                            {'color': '#3f9a5c', 'label': '밖', 'from': [0, 0], 'to': [9, 9]}]
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                '바이옴 b의 벽 모양 empty: wallTextures는 텍스처 이름 목록이어야 함',
+                '바이옴 b의 벽 모양 w: variantWeights는 wallTextures와 같은 길이의 0 이상 수여야 함',
+                "T: 방 방의 look 'nope'이 바이옴 looks에 없음", "T: 방 9 끝의 look '_note'이 바이옴 looks에 없음",
+                "T: 유도선 색의 color 'green'는 #rrggbb여야 함",
+                'T: 유도선 막힘은 (0, 0)에서 (2, 0)까지 이어지는 길이 없음',
+                'T: 유도선 밖의 from/to가 맵의 칸이 아님'])
+
     def test_wanderers_are_checked(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))

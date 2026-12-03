@@ -18,7 +18,7 @@
   4. `npm run e2e`, `node tests/e2e/playthrough.e2e.js --build`, `node tests/e2e/playthrough.e2e.js --artifact` (브라우저로 처음부터 엔딩까지 — 개발 폴더, 단일 파일, 아티팩트 폴더)
   5. 화면이 바뀌면 Playwright로 캔버스를 `toDataURL`로 찍어 확인 (요소 스크린샷은 흔들림 CSS를 기다려서 연출이 안 찍힌다)
 - 끝나면 커밋·푸시하고 아티팩트를 **같은 주소로** 다시 올린다: https://claude.ai/artifact/9TrMpJ9SpoyVArhAJGXvDW (slug `4488dda4-b9ca-4d29-a31d-1146f7d306c9`)
-  - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 — 파일 75개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
+  - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 — 파일 76개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
   - 게시할 파일은 통째로 읽어야 한다. 바뀐 파일만 올려서 읽을 양을 줄인다:
     1. `get_artifact`의 version이 `tools/artifact-published.json`의 version과 같은지 본다 (다르면 `list_files` 결과를 파일로 저장해 `--live`로 비교)
     2. `node tools/artifact-diff.js` → 바뀐·새·지울 파일과 `publish_files`에 넘길 목록이 나온다
@@ -49,3 +49,4 @@
 - 물건 상자 (2026-12-03): 서 있는 물건을 모두 그림 입힌 상자로 바꿨다. 깊이(`faces.<model>.depth`)·놓인 방향(`object.orient`, 없으면 벽을 등지고 방 안쪽으로 저절로)·윗면 그림은 사용자가 보고 조정. 문서 더미(`document_stack`)는 그림이 없어 색 상자, 표본 병·간호사는 빌보드 그대로
 - SMT if 탐색 구조 연구: `research/smtif_nav/` (원작 ROM·셀·전이 데이터는 저장소에 넣지 않는다)
 - 타격감 점검 (AI 게임 개발 치트 시트 4장과 대조): 1~5를 넣었다 — 피격 때 화면 전체 빨강 대신 테두리, 피격 먹먹함(로우패스), 큰 타격 때 드론 누르기, 1인칭 넉백, 등급별 역경직 (ARCHITECTURE.md "타격감"). 이어서 6 낮은 HP(채도 빼기·심장 박동 합성)와 7 방향 있는 위협(떠도는 것 소리 좌우·가장자리, 기습은 화면 아래)도 넣었다 ("위험 신호"). PR #2. 막타 보호·동적 난이도는 설계(약점 못 찌르면 도망)와 부딪힐 수 있어 사용자 판단 대기. 역경직 길이·덕킹·먹먹함 세기는 사용자가 해 보고 조정
+- 병원 분위기 (2026-12-03): 방 종류별 벽(`biomes.hospital.looks`, 방·층의 `look`), 문 옆 번호판·침대 머리맡 장치·손 소독기·포스터·비상구 유도등(`src/decor.js`, 빛나는 점 `tex.emit`), 바닥 유도선(`floors.<id>.guides`). 유도선 색·목적지, 소독기·포스터 빈도(`decor.js`의 `h<9`·`h<17`), 방마다 고른 look은 사용자가 보고 조정. 소품(휠체어·수액 걸이·들것·대기 의자·커튼·산소통·폐기물통·응급 카트·X선 판독기)은 ChatGPT 그림을 받으면 넣는다 — 조사 이벤트 없는 장식 물건 목록이 엔진에 필요
