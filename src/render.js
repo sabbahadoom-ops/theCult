@@ -1158,8 +1158,7 @@
       if (kind === 'hit') {
         fx.hitAt = tb; fx.hitReal = t; fx.hitInfo = info;
         const hot = info.crit || info.tag === 'weak';
-        const name = info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt';
-        fx.hitSprite = this.playFx(name, t, { at: idx, ay: 0.42, jitter: 8, scale: hot ? 1.2 : 1, flip: (this.fxSeq & 1) === 1 });
+        fx.hitSprite = this.playFx(HE.hitKind(info), t, { at: idx, ay: 0.42, jitter: 8, scale: hot ? 1.2 : 1, flip: (this.fxSeq & 1) === 1 });
         if (hot) this.playFx('crit', t, { at: idx, ay: 0.42, delay: 60 });
         else if (info.tag === 'resist') this.playFx('resist', t, { at: idx, ay: 0.45, delay: 40 });
       }
@@ -1278,21 +1277,22 @@
         if (fx.hitAt != null) {
           const age = Math.max(0, tb - fx.hitAt), info = fx.hitInfo || {};
           // 급소·약점: 한순간 화면 전체가 하얗게 (스프라이트가 있어도). 역경직과 상관없이 실제 시간으로 짧게
-          const flashAge = Math.max(0, t - (fx.hitReal != null ? fx.hitReal : t));
+          const flashAge = Math.max(0, t - (fx.hitReal ?? t));
           if (fx.hitSprite && (info.tag === 'weak' || info.crit) && flashAge < 60) this.tintAll([255, 255, 240], 0.35 * (1 - flashAge / 60));
           if (age < 420 && !fx.hitSprite) {
             const draw = Math.min(1, age / 110), fade = age < 140 ? 1 : 1 - (age - 140) / 280;
             const hot = info.tag === 'weak' || info.crit;
             const core = [255, 252, 240], glow = hot ? [255, 160, 50] : [200, 220, 255];
             const big = hot ? 1.35 : 1;
-            if (info.type === 'slash') {
+            const kind = HE.hitKind(info);
+            if (kind === 'slash') {
               for (const [ox, oy] of [[0, 0], [8, -10]]) {
                 const x0 = cx - R * 0.9 * big + ox, y0 = cy - R * 0.8 * big + oy, x1 = cx + R * 0.9 * big + ox, y1 = cy + R * 0.8 * big + oy;
                 const xe = x0 + (x1 - x0) * ease(draw), ye = y0 + (y1 - y0) * ease(draw);
                 this.stroke(x0, y0, xe, ye, 7 * big, glow, 0.35 * fade);
                 this.stroke(x0, y0, xe, ye, 2.6 * big, core, 0.95 * fade);
               }
-            } else if (info.type === 'shot' || info.mode === 'gun') {
+            } else if (kind === 'shot') {
               const r = 4 + ease(draw) * 7 * big;
               this.disc(cx, cy, r, glow, 0.55 * fade);
               this.disc(cx, cy, r * 0.5, core, 0.95 * fade);

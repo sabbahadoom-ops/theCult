@@ -186,19 +186,20 @@
         if (w.calm > 0) w.calm--;
         if (w.stun > 0) { w.stun--; continue; }
         const dist = d.senseWalls ? Math.abs(w.x - st.x) + Math.abs(w.y - st.y) : this.pathDist(fl, d, w.x, w.y, st.x, st.y);
+        const sense = d.sense ?? 2, pace = d.pace ?? 0.5;
         // 따돌린 직후(calm)에는 다시 알아채지 않는다 — 도망친 보람이 있게
-        const noticed = !(w.calm > 0) && (dist <= (d.sense != null ? d.sense : 2) || (d.sight && this.inSight(fl, d, w, st.x, st.y, d.sight)));
+        const noticed = !(w.calm > 0) && (dist <= sense || (d.sight && this.inSight(fl, d, w, st.x, st.y, d.sight)));
         if (noticed && w.mode !== 'chase') {
           w.mode = 'chase'; w.lose = 0;
-          if (game.threat) game.threat('alert', w.x, w.y); else game.sfx('alert');   // 어느 쪽에서 알아챘는지 소리·화면 가장자리로
+          game.threat('alert', w.x, w.y);   // 어느 쪽에서 알아챘는지 소리·화면 가장자리로
           game.toast(d.alert || '무언가가 이쪽을 알아챘다.', 'bad');
           game.pt('wander', 'alert', st.floor, w.party);
         } else if (w.mode === 'chase') {
-          const lose = d.lose != null ? d.lose : (d.sense != null ? d.sense : 2) + 3;
+          const lose = d.lose ?? sense + 3;
           if (!noticed && dist > lose) { if (++w.lose >= 3) { w.mode = 'idle'; w.lose = 0; game.pt('wander', 'lost', st.floor, w.party); } }
           else w.lose = 0;
         }
-        w.t += w.mode === 'chase' ? (d.chasePace != null ? d.chasePace : (d.pace != null ? d.pace : 0.5)) : (d.pace != null ? d.pace : 0.5);
+        w.t += w.mode === 'chase' ? d.chasePace ?? pace : pace;
         while (w.t >= 1) {
           w.t -= 1;
           const hit = this.step(game, fl, d, w, list);
@@ -272,7 +273,7 @@
         const dist = this.pathDist(fl, d, w.x, w.y, st.x, st.y, 6);
         if (dist <= 3 && !w.heard && !this.lineOfSight(fl, st.x, st.y, w.x, w.y)) {
           w.heard = true;
-          if (game.threat) game.threat('noise', w.x, w.y);   // 그쪽에서 발소리 (좌우·등 뒤) + 화면 가장자리
+          game.threat('noise', w.x, w.y);   // 그쪽에서 발소리 (좌우·등 뒤) + 화면 가장자리
           if (d.noise) game.toast(d.noise, 'note');
         } else if (dist > 5) w.heard = false;
       }

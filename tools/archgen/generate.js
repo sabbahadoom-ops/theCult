@@ -592,15 +592,11 @@ function parseArgs(argv) {
 }
 
 function writeDraft(dir, building) {
-  const { buildFolder } = require('../arch/export');
-  fs.mkdirSync(path.join(dir, 'building'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'building', 'building.original.json'), JSON.stringify(building, null, 2) + '\n');
+  const { buildFolder, writeFiles } = require('../arch/export');
+  writeFiles(dir, { 'building/building.original.json': JSON.stringify(building, null, 2) + '\n' });
   const res = buildFolder(dir);
   if (res.errors.length) throw new Error('초안을 엔진 형식으로 내보내지 못했다: ' + res.errors.join(' / '));
-  for (const [p, text] of Object.entries(res.files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
-    fs.writeFileSync(path.join(dir, p), text);
-  }
+  writeFiles(dir, res.files);
   return res;
 }
 

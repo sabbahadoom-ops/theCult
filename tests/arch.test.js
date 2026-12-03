@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { loadEngine, MockUI } = require('./helpers');
+const { loadEngine, makeGame } = require('./helpers');
 const { loadBuilding } = require('../tools/arch/building');
 const { exportEngine } = require('../tools/arch/export-engine');
 const { buildFolder } = require('../tools/arch/export');
@@ -31,13 +31,7 @@ const mapOf = fid => out.maps[`maps/${fid}.txt`].trimEnd().split('\n');
 const cellCh = (fid, x, y) => mapOf(fid)[2 * y + 1][2 * x + 1];
 const edgeCh = (fid, x, y, d) => { const [dx, dy] = HE.DV[d]; return mapOf(fid)[2 * y + 1 + dy][2 * x + 1 + dx]; };
 
-function newGame() {
-  const world = HE.buildWorld(sc, out.maps);
-  const ui = new MockUI();
-  const game = new HE.Game(world, ui, { animate: false, saveStore: HE.makeSaveStore('arch-' + Math.random()) });
-  game.newGame(1);
-  return { game, ui, st: game.state };
-}
+const newGame = () => makeGame(HE.buildWorld(sc, out.maps));
 const place = (st, floor, x, y, dir) => Object.assign(st, { floor, x, y, dir });
 
 test('테스트 건물: 오류 없이 읽히고 경고는 아트리움(void)뿐', () => {
@@ -172,8 +166,7 @@ test('시나리오 층이 없으면 골격만 내보내고 엔진에서 열린�
   assert.deepEqual(Object.keys(sk.scenario.floors['1F'].events), ['stairs_w', 'elev', 'lift']);
   assert.ok(!sk.scenario.floors['1F'].events.elev.do[0].if, '조건 없는 엘리베이터');
   const world = HE.buildWorld(sk.scenario, sk.maps);
-  const game = new HE.Game(world, new MockUI(), { animate: false, saveStore: HE.makeSaveStore('arch-sk') });
-  game.newGame(1);
+  const { game } = makeGame(world);
   assert.deepEqual([game.state.floor, game.state.x, game.state.y], ['1F', 4, 5]);
 });
 

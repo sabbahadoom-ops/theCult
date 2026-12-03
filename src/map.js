@@ -32,7 +32,7 @@
   // 엘리베이터 메뉴 항목: "3F"(예전 방식: 그 층의 E 칸, 북쪽을 보고 도착) 또는 { floor, at, dir }
   HE.elevatorStop = e => (typeof e === 'string'
     ? { floor: e, at: 'E', dir: 'N' }
-    : { floor: e.floor, at: e.at != null ? e.at : 'E', dir: e.dir || 'N' });
+    : { floor: e.floor, at: e.at ?? 'E', dir: e.dir || 'N' });
 
   HE.parseMapText = function (text) {
     const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim().length > 0);

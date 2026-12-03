@@ -53,7 +53,7 @@
   // 능력치가 전투·탐색에 주는 효과. 임시값 (플레이 테스트로 조정).
   HE.statFx = function (st) {
     const P = HE.PLAYER, s = st.stats || {};
-    const k = id => Math.max(0, (s[id] != null ? s[id] : P.statStart) - P.statStart);
+    const k = id => Math.max(0, (s[id] ?? P.statStart) - P.statStart);
     return {
       atk: P.baseAtk + (st.lv - 1) * P.atkPerLv + k('str'),        // 힘: 공격 피해 +1
       dmgTaken: 1 - Math.min(0.48, k('def') * 0.04),                // 방어: 받는 피해 −4%
@@ -116,6 +116,8 @@
   };
 
   HE.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // 맞힌 공격의 연출·소리 종류 (전투 fx 'hit'의 info)
+  HE.hitKind = info => (info.type === 'slash' ? 'slash' : info.type === 'shot' || info.mode === 'gun' ? 'shot' : 'blunt');
 
   // 위험 신호 ---------------------------------------------------------------
   // 낮은 HP 정도 0~1: HP가 LOW_HP[0] 비율 아래로 내려가면 0에서 오르기 시작해 LOW_HP[1]에서 1 (화면 채도 빼기·심장 박동)

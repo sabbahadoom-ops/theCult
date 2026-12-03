@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadEngine, MockUI } = require('./helpers');
+const { loadEngine, makeGame } = require('./helpers');
 const { Rng } = require('../tools/archgen/rng');
 const { generateBuilding, splitRun, runsOf, cutRuns, chooseBounds, adopt, writeDraft } = require('../tools/archgen/generate');
 const { loadBuilding, DIRS, DV, edgeKey } = require('../tools/arch/building');
@@ -48,8 +48,7 @@ for (const type of ['hospital', 'school']) {
       const world = HE.buildWorld(out.scenario, out.maps);
       for (const f of r.building.floors) assert.ok(r.building.cores.some(c => c.type === 'stairs' && c.stops.some(st => st.floor === f.id)), `${type} ${s} ${f.id}: 계단이 없다`);
       if (s === 0) {
-        const game = new HE.Game(world, new MockUI(), { animate: false, saveStore: HE.makeSaveStore('gen-' + type) });
-        game.newGame(1);
+        const { game } = makeGame(world);
         assert.equal(game.state.floor, '1F');
       }
     }
