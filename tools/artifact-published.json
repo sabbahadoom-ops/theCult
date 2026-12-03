@@ -1,12 +1,12 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796279585-0013",
+    "version": "1796303521-4ad4",
     "publishedAt": "2026-12-03",
     "files": {
       "index.html": {
-        "bytes": 5202,
-        "sha256": "8839b34d7847a0f52d41a7bbc26d7863da71caed2e26ad7f432203fce2cfc7f2"
+        "bytes": 5239,
+        "sha256": "f7412b308ad0291c66c60fa9b3a2ce44028a8bc6a3b216b8fdee83ad97b54453"
       },
       "style.css": {
         "bytes": 24546,
@@ -17,12 +17,12 @@
         "sha256": "5689b4a64eeff6e2e347b50404586be5ebda7b642481a8828f259404553cb415"
       },
       "src/map.js": {
-        "bytes": 10609,
-        "sha256": "466b4c78ea6bdb123cee9860542c81baca4afdc0323b134d216ae01ec3754896"
+        "bytes": 10789,
+        "sha256": "655225aa0e57d9ac5d1fa1d77d35376f314cdd1774e5f25cfb8912df5c938842"
       },
       "src/rules.js": {
-        "bytes": 15811,
-        "sha256": "a991fa9e3e9707c98d04463a7f4624fa82b4b8b4cbbc41fc3dad8cc848de6ca0"
+        "bytes": 16174,
+        "sha256": "85bf25b0c335628c0e6374e906e2b9aa52de5a04d8a866b00c09de46b04b4241"
       },
       "src/script.js": {
         "bytes": 4244,
@@ -33,8 +33,8 @@
         "sha256": "118f95f1744c52e8f109df1a86cf3a2f77d4f5f7c1595a5319c84e4caab5c091"
       },
       "src/game.js": {
-        "bytes": 33009,
-        "sha256": "7f49ffe7fd2dc5a6307d860122c3999c1be86d8c548ae5a726438d8a5d6d8c6e"
+        "bytes": 33186,
+        "sha256": "c1424949c1300b64aeaf5325cb70741038b9334f83d204a6b2fc7ebf5fd27c87"
       },
       "src/wander.js": {
         "bytes": 16945,
@@ -45,20 +45,24 @@
         "sha256": "aae8760ab23fae9cb747844a51b8d0eaf95c4c6562e2e77b3b9c513ae0ab342c"
       },
       "src/textures.js": {
-        "bytes": 10612,
-        "sha256": "3778934820a24ceb01cb6a8e838545911b1778980f309318dfed96a54d8f678c"
+        "bytes": 18875,
+        "sha256": "7aa7d0aae92c4688cc2a222df9ffff62435f630f76d7ded1ffc12c1d111fb3fd"
+      },
+      "src/decor.js": {
+        "bytes": 13533,
+        "sha256": "eaacc53cab0ce802524522c3eb704114de8db1c6b65e4209c351256fa2050ef7"
       },
       "src/art.js": {
-        "bytes": 31442,
-        "sha256": "4809257da1c556832b3506f386ca22e92ea3ccddb1e23d014c8771c122d7076a"
+        "bytes": 36836,
+        "sha256": "a4bbdb1dd2e0606af5beb5e71a5d98e14d69eb01e21f911685eec034a4307ab0"
       },
       "src/scenes.js": {
         "bytes": 22814,
         "sha256": "58725fea0dd439f509bd0f6bc215778dc4c8bf544387cc7cb09e711a1727e31f"
       },
       "src/render.js": {
-        "bytes": 97040,
-        "sha256": "23abada572033faaa113116dd80b8afb1a3a18ed10fc408ae45cbc0248d93808"
+        "bytes": 102043,
+        "sha256": "d5e60f21bcf620ddb90334eac1671ddde48e85141478136c889577f9d52207f9"
       },
       "src/automap.js": {
         "bytes": 7771,
@@ -81,8 +85,8 @@
         "sha256": "db60e557c1bff589443263016ce4b55bd817bd2d67d506419b89c21129e8c7ee"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 124966,
-        "sha256": "0ff6466983ca208b2401f5401b5fcef69d804b85789040d58ade0f29169195ed"
+        "bytes": 164461,
+        "sha256": "48c59b451d4903ee1998db92e251297bb30323a2121e5e6c76b5addc52bcfa22"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
@@ -139,6 +143,62 @@
       "hospital-escape/art/nurse.png": {
         "bytes": 39749,
         "sha256": "15a10f0acd3831872e300e042e7fd24319a5131236eff9543d61416aab4e438a"
+      },
+      "hospital-escape/art/obj-wheelchair.png": {
+        "bytes": 15957,
+        "sha256": "15c9ecaf8a03b7ee34a9caaa2105c953e114165ffa4c2bd9f7a4f635f444543f"
+      },
+      "hospital-escape/art/obj-iv_pole.png": {
+        "bytes": 4874,
+        "sha256": "c64458186039988a3f10d2756adc4f1b08ef9d8c522182fb246ddeeb56c4d54a"
+      },
+      "hospital-escape/art/obj-oxygen_tank.png": {
+        "bytes": 7635,
+        "sha256": "1f8792677f9aed45a36b7ae8558e30d6ee61b61a1df11909a0a578a57102378c"
+      },
+      "hospital-escape/art/obj-waste_bin.png": {
+        "bytes": 10519,
+        "sha256": "743cb2974d6084de8384901f167d75ff4fe426a1eab11d6a7b07941838c5833d"
+      },
+      "hospital-escape/art/obj-laundry_cart.png": {
+        "bytes": 16457,
+        "sha256": "fce307ecf3bf4ef149a54a9f98f9a01106c17aeedad30fa6a822a36424a5fc8a"
+      },
+      "hospital-escape/art/obj-specimen_jar.png": {
+        "bytes": 12048,
+        "sha256": "594deb708085a8d1014ad8e35fe351075a248c804eb6c656e90fb73246dc983c"
+      },
+      "hospital-escape/art/obj-mop_bucket.png": {
+        "bytes": 7280,
+        "sha256": "01c9ac03928155c0b9ef8d2e8a40c1e8071e86a78fdd5a95a4cfc215da56b664"
+      },
+      "hospital-escape/art/obj-ticket_machine.png": {
+        "bytes": 6507,
+        "sha256": "7cb6d9ad8498742de95975f83ac0b2f29df9327449e71c6136679f3c3f7cca6a"
+      },
+      "hospital-escape/art/obj-wet_floor_sign.png": {
+        "bytes": 10101,
+        "sha256": "4a76012d296bc67265d185357a4574f9001dc7d860cc44663aa27439b5432a00"
+      },
+      "hospital-escape/art/obj-patient409.png": {
+        "bytes": 6474,
+        "sha256": "e140d19153f6839882dfbf9103d47d7765a83461c106faf2f090d269b9ef6b17"
+      },
+      "hospital-escape/art/obj-old_woman.png": {
+        "bytes": 6746,
+        "sha256": "675fcab9becd6b2ca356b4caa8a509098e12067a46ee3cf8fc3662374394e545"
+      },
+      "hospital-escape/art/obj-doctor.png": {
+        "bytes": 7156,
+        "sha256": "99d319de603e56221c83d577090ab0469b217cbdf5986d3686f34960518d014f"
+      },
+      "hospital-escape/art/obj-clerk.png": {
+        "bytes": 6370,
+        "sha256": "88bf080087320e1061a3cef607ee7dd506a05caad238595be6c00eefc52fe05a"
+      },
+      "hospital-escape/art/obj-outpatient.png": {
+        "bytes": 6924,
+        "sha256": "6413fe00a8ef78b0e98ebc0f773edf030601a4cd801f437add85c872247925a8"
       },
       "hospital-escape/art/obj-cabinet.png": {
         "bytes": 12249,
@@ -251,6 +311,126 @@
       "hospital-escape/art/obj-instrument_cart-top.png": {
         "bytes": 6753,
         "sha256": "7dcff89535506b9186b6dc03bed5e4e76425a7b89387738e260d13e3ae1554ec"
+      },
+      "hospital-escape/art/obj-document_stack.png": {
+        "bytes": 9458,
+        "sha256": "c2cd3f46eb1c04a460c4853ad673cdf4d43f0868f833ff39c73739dc0fcc74fc"
+      },
+      "hospital-escape/art/obj-document_stack-top.png": {
+        "bytes": 6130,
+        "sha256": "b8335aed458738fcdcba2f3fd80f126c0bca5beda5da174d86f8fc0eda05e181"
+      },
+      "hospital-escape/art/obj-crash_cart.png": {
+        "bytes": 10399,
+        "sha256": "f63e2b546905612dbc1c488aab9afa88ffbc64f8f40d2fb1adf74fcba4f3fe94"
+      },
+      "hospital-escape/art/obj-crash_cart-top.png": {
+        "bytes": 6567,
+        "sha256": "57a9a36744b7cb594afff6c59d6cbbf6211f270051dc91ac5494180dbe32020d"
+      },
+      "hospital-escape/art/obj-waiting_chairs.png": {
+        "bytes": 12922,
+        "sha256": "57c3d73f0ca65c5e93534cbac8621e1fa5b51ad77d6f2a77db5b12be63ffec95"
+      },
+      "hospital-escape/art/obj-waiting_chairs-top.png": {
+        "bytes": 4099,
+        "sha256": "ec320dd74a3083a9de8a52d5437bd9c43d23004c6d93651e7f61f1fe16683536"
+      },
+      "hospital-escape/art/obj-gurney.png": {
+        "bytes": 11217,
+        "sha256": "6bb5822cb2f8a24301db734419216a88ea55a187815d9d066a7b9675ba758f16"
+      },
+      "hospital-escape/art/obj-gurney-end.png": {
+        "bytes": 11248,
+        "sha256": "6339eaa5ce0c7209b87877e4710cca9880df4618ea080a0c5f987d3b34f44d8e"
+      },
+      "hospital-escape/art/obj-gurney-top.png": {
+        "bytes": 5281,
+        "sha256": "365be8020717a5b2b07c241bf5fa6e26c1f81ac60e0a510adc2073811fbfaabc"
+      },
+      "hospital-escape/art/obj-xray_viewer.png": {
+        "bytes": 17349,
+        "sha256": "1e2ab4c80d08f092182fdb829803ea0d25f238a1da32af026977b1e012550c72"
+      },
+      "hospital-escape/art/obj-wall_clock.png": {
+        "bytes": 12063,
+        "sha256": "263a8a22935264bb7521baf2a8fdca27bfd4bf225e5f419ff1ca8e6e84f10f2d"
+      },
+      "hospital-escape/art/obj-bulletin_board.png": {
+        "bytes": 18563,
+        "sha256": "c6b3cdd1555774ee0bd87d1e5247e5f8fd31360a5516cf11f38ebeb3edb33720"
+      },
+      "hospital-escape/art/obj-fire_extinguisher.png": {
+        "bytes": 7775,
+        "sha256": "626fbd0a03455ceb046a93201c87c9040384db629ce32b4e746e6cd85787124a"
+      },
+      "hospital-escape/art/obj-privacy_curtain.png": {
+        "bytes": 9336,
+        "sha256": "10a5dc9246d23e97e0899e9811746da62cd7021ffd91a2007181ea1cdc1abb1f"
+      },
+      "hospital-escape/art/obj-toilet_stall.png": {
+        "bytes": 12849,
+        "sha256": "d163a1f447c9fcfe41e0266e3b3c4a368250075eae7d0bb451711918c7bc22cd"
+      },
+      "hospital-escape/art/obj-pos_counter.png": {
+        "bytes": 17471,
+        "sha256": "eee419c093464b0abb322153bceddbdf2c3869c6f5c0712dc73436e50233f45b"
+      },
+      "hospital-escape/art/obj-pos_counter-top.png": {
+        "bytes": 5420,
+        "sha256": "321e28b455fa7a19a85b190716ae7419e539b4f4acf76e77d0a9e1156f9306c3"
+      },
+      "hospital-escape/art/obj-pharmacy_counter.png": {
+        "bytes": 16525,
+        "sha256": "532f183c2d4bc8627d8effaa69c4e3b1eb8ffec87e76dca5617d70515e4e0b35"
+      },
+      "hospital-escape/art/obj-pharmacy_counter-top.png": {
+        "bytes": 5258,
+        "sha256": "58383b6f699514b902502f13c329a99bf3f1ed8af089c197e2bbb267a222526d"
+      },
+      "hospital-escape/art/obj-office_desk.png": {
+        "bytes": 16243,
+        "sha256": "b3079d9798a2d712bbda9097799908110d6a71955cc3b7d1fab8e5e0d8ccf8e2"
+      },
+      "hospital-escape/art/obj-office_desk-top.png": {
+        "bytes": 5692,
+        "sha256": "2e476d86f3c7f1748476094038a407eff068bb91cce2859e553f7517358609a7"
+      },
+      "hospital-escape/art/obj-snack_rack.png": {
+        "bytes": 12024,
+        "sha256": "f2388a74d3c0aa907072d138bdbc5aa24ea9fdc50e42fcc639232224d2f505e6"
+      },
+      "hospital-escape/art/obj-drink_cooler.png": {
+        "bytes": 9143,
+        "sha256": "e5cab7344e9bd2b21b672dc3f42091edc0a1f891e9108a815bf276df19cfc0ad"
+      },
+      "hospital-escape/art/obj-medicine_shelf.png": {
+        "bytes": 11044,
+        "sha256": "25128ee04ecebf2e261be7a8a4a545329a4c4e2a5c08848c23b495bf0d40a6c3"
+      },
+      "hospital-escape/art/obj-nightstand.png": {
+        "bytes": 12335,
+        "sha256": "05458c4099a86bdd98ca493635e320258c8eb4c93db96b2dfd000687e7cb80c2"
+      },
+      "hospital-escape/art/obj-nightstand-top.png": {
+        "bytes": 4624,
+        "sha256": "c8dcd4fb08f47d4c0b011b0290986a19890741916b90fb8c6feab50815f95977"
+      },
+      "hospital-escape/art/obj-wall_sink.png": {
+        "bytes": 10467,
+        "sha256": "e79f54221bfba3eab81978c226370292519515099421aca3e8d664b35946e30a"
+      },
+      "hospital-escape/art/obj-urinal.png": {
+        "bytes": 6423,
+        "sha256": "490f5c662be683c0e5aa50011f829eba7a3a49733227d6cc86ef5d855a20abbf"
+      },
+      "hospital-escape/art/obj-hand_dryer.png": {
+        "bytes": 10373,
+        "sha256": "ca23c1a2d5956ea4717b8d0fc8245d534698a3138e36a43adda1e9f384b04f8c"
+      },
+      "hospital-escape/art/obj-shower_head.png": {
+        "bytes": 11523,
+        "sha256": "4c610a7f28cf6ccbd4fed0410f2922f292500ddebf202f92730b8c6db8a396e4"
       },
       "hospital-escape/art/fx/slash.png": {
         "bytes": 12843,

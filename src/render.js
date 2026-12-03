@@ -46,6 +46,19 @@
     television: M(0.56, 0.46, 0.56, [46, 46, 48], null, 'screen'),
     mirror: M(0.74, 0.14, 0.86, [176, 188, 194], null, 'mirror'),
     fire_cabinet: M(0.62, 0.24, 0.82, [168, 40, 34], null, 'firebox'),
+    // 병원 소품 (좌표 이벤트로 놓는 장식 — hospital-escape/art/REQUESTS.md)
+    crash_cart: M(0.46, 0.36, 0.62, [150, 52, 44], null, 'drawers'),
+    waiting_chairs: M(0.7, 0.32, 0.4, [80, 96, 120]),
+    gurney: M(0.42, 0.9, 0.4, [150, 150, 140], [200, 194, 172], 'frame'),
+    // 방 종류별 소품 (시트 J·K·L·N). 정면 물건은 앞면 폭을 그림 비율대로 재므로 w·d는 그림을 못 읽었을 때만 쓴다
+    toilet_stall: M(0.52, 0.57, 0.96, [150, 152, 140]),
+    pos_counter: M(0.62, 0.32, 0.72, [128, 120, 104], null, 'paper'),
+    pharmacy_counter: M(0.73, 0.4, 0.88, [140, 146, 140], null, 'panel'),
+    office_desk: M(0.64, 0.38, 0.72, [120, 110, 92], [170, 160, 140], 'paper'),
+    snack_rack: M(0.38, 0.23, 0.9, [130, 118, 100], null, 'shelves'),
+    drink_cooler: M(0.34, 0.37, 0.98, [150, 156, 156], null, 'glow'),
+    medicine_shelf: M(0.4, 0.16, 0.92, [124, 112, 92], null, 'shelves'),
+    nightstand: M(0.26, 0.25, 0.5, [150, 156, 140], null, 'drawers'),
   };
   // 벽에 그린 그림 (object.render "wall"): 칸은 비워 두고 뒤쪽 벽 면에 붙인다 (고전 DRPG의 벽 장식처럼).
   //   z0 — 바닥에서 띄운 높이, h — 윗변 높이 (벽 높이 비율). 폭은 그림 비율대로
@@ -53,6 +66,9 @@
     fire_cabinet: { z0: 0.1, h: 0.9 }, payphone: { z0: 0.1, h: 0.94 }, first_aid_box: { z0: 0.36, h: 0.84 },
     mirror: { z0: 0.22, h: 0.9 }, generator_panel: { z0: 0.04, h: 0.94 }, television: { z0: 0.38, h: 0.8 },
     monitor: { z0: 0.34, h: 0.78 }, control_panel: { z0: 0, h: 0.62 }, terminal: { z0: 0.26, h: 0.8 },
+    xray_viewer: { z0: 0.4, h: 0.78 }, wall_clock: { z0: 0.62, h: 0.84 }, bulletin_board: { z0: 0.36, h: 0.72 },
+    fire_extinguisher: { z0: 0.1, h: 0.44 }, privacy_curtain: { z0: 0, h: 0.96 },
+    wall_sink: { z0: 0.18, h: 0.7 }, urinal: { z0: 0.1, h: 0.72 }, hand_dryer: { z0: 0.3, h: 0.82 }, shower_head: { z0: 0.2, h: 0.96 },
   };
   const DEFAULT_MODEL = M(0.6, 0.6, 0.6, [150, 120, 160]);
   const STEP_MODEL = { side: [122, 122, 116], top: [158, 158, 150], face: 'step' };
@@ -145,6 +161,29 @@
       this.tint = HE.hexToRgb(this.L.tint).map(c => c / 255);
       this.prepareThickWalls(fl);
       this.artGeo = new Map();   // 그림 입힌 상자의 모양 (drawArtBox)
+      this.prepareDecor(fl, biome);
+    }
+
+    // 병원 분위기 (src/decor.js): 칸마다 벽 모양(방의 look → 층의 look → 바이옴 기본), 번호판·머리맡 장치·손소독제를 붙인 면 그림,
+    // 바닥 유도선을 칠한 바닥 그림. 그림만 바뀐다
+    prepareDecor(fl, biome) {
+      const R = this.game.rules, looks = biome.looks || {};
+      const cum = weights => { const t = weights.reduce((a, b) => a + b, 0); let acc = 0; return weights.map(w => (acc += w / t * 100)); };
+      const base = { tex: this.wallSet, cum: this.cumWeights }, sets = {};
+      this.cellSet = new Array(fl.w * fl.h);
+      for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+        const name = HE.Decor ? HE.Decor.lookAt(fl, R, x, y) : null, lk = name && looks[name];
+        if (lk && !sets[name]) sets[name] = { tex: lk.wallTextures.map(n => this.T[n] || this.T.hospital_tile_a), cum: cum(lk.variantWeights || this.L.variantWeights) };
+        this.cellSet[y * fl.w + x] = lk ? sets[name] : base;
+      }
+      this.faceTex = new Map();
+      if (!HE.Decor) return;
+      const plan = HE.Decor.plan(fl, R);
+      for (const f of plan.faces) {
+        const t = HE.Decor.faceTexture(this.wallTex(f.x, f.y, f.d), f);
+        if (t) this.faceTex.set(f.key, t);
+      }
+      for (const [ci, segs] of plan.guides) if (!this.floorKind[ci]) this.floorKind[ci] = HE.Decor.guideFloor(this.floorTexBase, segs, ci + 1);
     }
 
     // 두꺼운 벽 (그림만): 벽('#'과 막힌 칸에 닿은 경계)의 면을 칸 안쪽으로 wh만큼 당겨 그리고,
@@ -246,6 +285,22 @@
           this.decor.push(Object.assign(box(A0, A0 + 0.035, 0, 0.5), { h: 0.44, m: RAIL_MODEL, facing: null }));
         }
       }
+      // 계단실: 계단 칸과 거기서 트인 경계로 두 칸 안에 닿는 칸 (계단 칸이 2×2 계단실 구석에 있어도 그 문이 비상구 문이 되게)
+      this.stairRoom = new Uint8Array(fl.w * fl.h);
+      for (let y = 0; y < fl.h; y++) for (let x = 0; x < fl.w; x++) {
+        if (fl.kind(x, y) !== 'stairs') continue;
+        let front = [[x, y]];
+        this.stairRoom[y * fl.w + x] = 1;
+        for (let step = 0; step < 2; step++) {
+          const next = [];
+          for (const [cx, cy] of front) for (const d of HE.DIRS) {
+            const [dx, dy] = HE.DV[d], nx = cx + dx, ny = cy + dy;
+            if (fl.edge(cx, cy, d) !== '.' || !fl.inBounds(nx, ny) || fl.isSolid(nx, ny) || this.stairRoom[ny * fl.w + nx]) continue;
+            this.stairRoom[ny * fl.w + nx] = 1; next.push([nx, ny]);
+          }
+          front = next;
+        }
+      }
     }
 
     // 계단 칸의 바닥: 내려가는 구멍 (안쪽으로 갈수록 어두워지는 단). null이면 보통 바닥.
@@ -272,10 +327,18 @@
       return a >= si.a0 && a <= si.a1 + 0.01 && b >= si.opening[0] && b <= si.opening[1];
     }
 
-    wallTex(x, y, d) {
+    // 벽 면 (x, y, d)의 그림: 장식을 붙인 면이면 그 그림, 아니면 칸의 벽 모양 중 하나 (낡음 변형은 칸·방향으로 고른다).
+    // 기둥은 꼭짓점 (x, y)로 고르되 벽 모양은 광선이 지나는 칸 (lx, ly)의 것 (장식은 붙이지 않는다)
+    wallTex(x, y, d, lx, ly) {
+      if (lx == null) {
+        const o = this.faceTex && this.faceTex.get((y * this.fw + x) * 4 + HE.dirIndex(d));
+        if (o) return o;
+        lx = x; ly = y;
+      }
+      const set = (this.cellSet && this.cellSet[ly * this.fw + lx]) || { tex: this.wallSet, cum: this.cumWeights };
       const h = HE.hash3(x * 4 + HE.dirIndex(d), y, this.floorSalt) % 100;
-      for (let i = 0; i < this.cumWeights.length; i++) if (h < this.cumWeights[i]) return this.wallSet[i] || this.wallSet[0];
-      return this.wallSet[0];
+      for (let i = 0; i < set.cum.length; i++) if (h < set.cum[i]) return set.tex[i] || set.tex[0];
+      return set.tex[0];
     }
 
     // 경계의 그림. null이면 투명 (광선이 지나감). this._led에 표시등 색을 남긴다.
@@ -290,7 +353,8 @@
       const [dx, dy] = HE.DV[d];
       // 문 양쪽 칸의 종류 (엘리베이터 문, 비상구 문)
       const ka = fl.kind(x, y), kb = fl.kind(x + dx, y + dy);
-      const stairSide = ka === 'stairs' || kb === 'stairs';
+      const inStair = (cx, cy) => fl.inBounds(cx, cy) && this.stairRoom && this.stairRoom[cy * fl.w + cx];
+      const stairSide = inStair(x, y) || inStair(x + dx, y + dy);   // 비상계단 문 (계단실로 드나드는 문)
       if (ch === 'D') {
         this._door = true;
         if (ka === 'elevator' || kb === 'elevator') { this._split = true; return this.T.hospital_elevator; }
@@ -405,7 +469,7 @@
               darkCell = this.darkGrid[my * fw + mx];
               t = th.t; side = th.xs ? 0 : 1; u = th.u;
               if (th.post) {
-                tex = this.wallTex(th.vx, th.vy, 'N'); hitX = -1; hitY = -1; hitD = null;
+                tex = this.wallTex(th.vx, th.vy, 'N', mx, my); hitX = -1; hitY = -1; hitD = null;
                 face = (((th.vx * 4 + (th.xs ? 1 : 0)) * 64 + th.vy) | 0) + 0x40000;
               } else {
                 tex = this.wallTex(mx, my, th.d); hitX = mx; hitY = my; hitD = th.d;
@@ -476,11 +540,12 @@
 
     drawWalls() {
       const px = this.px;
+      const ek = this.game.inBattle ? 0.4 : 1;   // 빛나는 점도 전투 화면에서는 어둡게
       for (let sx = 0; sx < W; sx++) {
         const t = this.zbuf[sx];
         const top = this.top[sx], bot = this.bot[sx];
-        const tex = this.hitTex[sx].data;
-        const tx = Math.min(TS - 1, (this.hitU[sx] * TS) | 0);
+        const T0 = this.hitTex[sx], tex = T0.data, tw = T0.w || TS, th = T0.h || TS, emit = T0.emit;   // 장식 붙인 면은 128점
+        const tx = Math.min(tw - 1, (this.hitU[sx] * tw) | 0);
         const shade = this.hitShade[sx];
         const dark = this.hitDark[sx];
         const f = this.fog(t, dark), fi = 1 - f;
@@ -521,8 +586,8 @@
             px[i + 3] = 255;
             continue;
           }
-          const ty = Math.min(TS - 1, (((y - top) / span) * TS) | 0);
-          const ti = (ty * TS + tx) * 4;
+          const ty = Math.min(th - 1, (((y - top) / span) * th) | 0);
+          const ti = (ty * tw + tx) * 4;
           const i = (y * W + sx) * 4;
           if (dtex) {
             const v = (y - top) / span;
@@ -538,6 +603,10 @@
           }
           if (led && tx >= 47 && tx <= 52 && ty >= 26 && ty <= 31) {
             px[i] = led[0] * (fi * 0.7 + 0.3) + fr; px[i + 1] = led[1] * (fi * 0.7 + 0.3) + fg; px[i + 2] = led[2] * (fi * 0.7 + 0.3) + fb;
+          } else if (emit && emit[ty * tw + tx]) {
+            // 스스로 빛나는 점 (비상구 유도등): 조명·깜빡임과 상관없이, 안개는 덜 먹는다. 정전 구역의 어둠 속에서도 초록으로 보인다
+            const k = (fi * 0.45 + 0.55) * ek;
+            px[i] = tex[ti] * k + fr * 0.3; px[i + 1] = tex[ti + 1] * k + fg * 0.3; px[i + 2] = tex[ti + 2] * k + fb * 0.3;
           } else {
             px[i] = tex[ti] * mr + fr; px[i + 1] = tex[ti + 1] * mg + fg; px[i + 2] = tex[ti + 2] * mb + fb;
           }

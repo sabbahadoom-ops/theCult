@@ -243,16 +243,34 @@ test('앞면이 정해진 오브젝트는 앞쪽에서만 조사된다', async (
   const { game, ui } = newGame();
   const R = game.rules;
   const st = game.state;
-  st.floor = '2F';
-  // 발전기 제어반(0,3)은 동쪽을 향한다: 남쪽(0,4)에서 북쪽을 보면 옆면
-  assert.deepEqual(R.examineSpots('2F', 0, 3), [[1, 3, 'W']]);
-  st.x = 0; st.y = 4; st.dir = 'N';
+  st.floor = '3F';
+  // 자판기(7,0)는 남쪽을 향한다: 서쪽(6,0)에서 동쪽을 보면 옆면
+  assert.deepEqual(R.examineSpots('3F', 7, 0), [[7, 1, 'N']]);
+  st.x = 6; st.y = 0; st.dir = 'E';
   assert.equal(game.frontInfo(), null, '옆면에서는 힌트도 없다');
   const before = ui.lines.length;
   await game.perform('examine');
   assert.equal(ui.lines.length, before, '옆면에서 조사하면 아무 문구 없이 반응하지 않는다');
-  assert.equal(R.hasFlag('power_on'), false);
+  st.x = 7; st.y = 1; st.dir = 'N';
+  assert.equal(game.frontInfo(), 'object');
+  await game.perform('examine');
+  assert.match(ui.lines.at(-1), /자판기/);
+});
+
+test('벽 그림은 그 칸에 들어가 붙은 벽을 마주 봐야 조사된다 (이웃 칸에서는 안 된다)', async () => {
+  const { game, ui } = newGame();
+  const R = game.rules;
+  const st = game.state;
+  st.floor = '2F';
+  // 발전기 제어반(0,3)은 동쪽을 향한다 = 서쪽 벽에 붙어 있다
+  assert.deepEqual(R.examineSpots('2F', 0, 3), [[0, 3, 'W']]);
   st.x = 1; st.y = 3; st.dir = 'W';
+  assert.equal(game.frontInfo(), null, '한 칸 앞에서는 힌트가 없다');
+  await game.perform('examine');
+  assert.equal(R.hasFlag('power_on'), false, '한 칸 앞에서는 조사되지 않는다');
+  st.x = 0; st.y = 3; st.dir = 'N';
+  assert.equal(game.frontInfo(), null, '같은 칸이라도 다른 벽을 보면 안 된다');
+  st.dir = 'W';
   assert.equal(game.frontInfo(), 'object');
   ui.want.push('올린다');
   await game.perform('examine');
@@ -298,7 +316,7 @@ test('문 경계 키는 양쪽 칸에서 같다', () => {
 test('세이브 지점은 회복한 뒤에 저장한다 (불러와도 HP가 가득)', async () => {
   const { game, ui } = newGame();
   const st = game.state;
-  st.floor = '3F'; st.x = 5; st.y = 6; st.dir = 'N'; st.hp = 10;
+  st.floor = '3F'; st.x = 5; st.y = 5; st.dir = 'N'; st.hp = 10;   // 간호사실 단말기(5,5)는 북쪽 벽 — 그 칸에서 벽을 본다
   ui.want.push('기록한다');
   await game.perform('examine');
   st.hp = 3;
@@ -490,7 +508,7 @@ test('전투 메시지 속도', () => {
 test('4층 기록 단말기는 회복 없이 저장한다', async () => {
   const { game, ui } = newGame();
   const st = game.state;
-  st.hp = 30; st.dir = 'S';   // 시작 칸(11,8) 남쪽이 단말기(11,9)
+  st.hp = 30; st.y = 9; st.dir = 'S';   // 단말기(11,9)는 남쪽 벽에 붙어 있다 — 시작 칸(11,8)에서 한 칸 내려가 벽을 본다
   ui.want.push('기록한다');
   await game.perform('examine');
   assert.equal(st.hp, 30);
@@ -1141,7 +1159,7 @@ test('간호사 동행: 조사·층·전투에 한마디씩 (한 번만), 전투
   assert.ok(ui.toasts.some(t => t.startsWith('간호사: ') && /HP \+\d+/.test(t)));
 });
 
-test('벽 그림 오브젝트: 칸은 지나갈 수 있고, 칸 안에서 벽을 마주 보거나 앞 칸에서 조사할 수 있다', async () => {
+test('벽 그림 오브젝트: 칸은 지나갈 수 있고, 칸 안에서 벽을 마주 봐야 조사된다 (앞 칸에서는 안 된다)', async () => {
   const { game, ui } = newGame();
   const st = game.state;
   // 3F 소화전함 (5,0) 앞면 남쪽 → 북쪽 벽에 붙은 그림
@@ -1154,10 +1172,12 @@ test('벽 그림 오브젝트: 칸은 지나갈 수 있고, 칸 안에서 벽을
   ui.lines.length = 0;
   st.dir = 'S';
   assert.equal(game.wallObjectAhead(), null, '등지고 있으면 아니다');
-  // 앞 칸에서 북쪽을 보고 조사해도 된다
+  // 앞 칸에서 북쪽을 보면 조사되지 않는다
   st.x = 5; st.y = 1; st.dir = 'N';
+  assert.equal(game.frontInfo(), null);
   await game.perform('examine');
-  assert.ok(ui.lines.some(l => l.includes('소화전함')));
+  assert.ok(!ui.lines.some(l => l.includes('소화전함')));
+  assert.equal(ui.toasts.at(-1), '특별한 것은 없다.');
 });
 
 test('전투 연출: 렌더러가 부르는 스프라이트 이름은 모두 data/fx.json에 있고, 배율·프레임 시간이 있다', () => {

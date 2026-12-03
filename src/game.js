@@ -398,7 +398,8 @@
       if (ch === 'G') { this.toast('유리 너머로 바깥이 보인다.'); return; }
       if (ch !== '#') {
         const o = this.rules.eventAt(st.floor, nx, ny);
-        if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
+        // 벽 그림은 이웃 칸에서 조사하지 않는다 (그 칸에 들어가 벽을 마주 봐야 — 아래 wallObjectAhead)
+        if (o && o.ev.trigger === 'examine' && (o.ev.object || {}).render !== 'wall' && this.rules.objectState(st.floor, o.letter) !== 'hidden') {
           // 앞면이 정해진 오브젝트를 옆·뒤에서 조사하면 아무 반응이 없다 (문구 없이, 쓸 수 없다는 걸로 충분하다)
           if (!this.rules.examineAllowed(st.floor, nx, ny, d)) return;
           this.sfx('examine');

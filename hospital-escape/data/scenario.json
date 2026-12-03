@@ -43,6 +43,57 @@
         10,
         5
       ],
+      "looks": {
+        "corridor": {
+          "wallTextures": [
+            "wall_corridor",
+            "wall_corridor_stained",
+            "wall_corridor_cracked",
+            "wall_corridor_bloodstain"
+          ]
+        },
+        "ward": {
+          "wallTextures": [
+            "wall_ward",
+            "wall_ward_stained",
+            "wall_ward_cracked",
+            "wall_ward_bloodstain"
+          ]
+        },
+        "surgery": {
+          "wallTextures": [
+            "wall_surgery",
+            "wall_surgery_stained",
+            "wall_surgery_cracked",
+            "wall_surgery_bloodstain"
+          ]
+        },
+        "wet": {
+          "wallTextures": [
+            "wall_wet",
+            "wall_wet_stained",
+            "wall_wet_cracked",
+            "wall_wet_bloodstain"
+          ]
+        },
+        "office": {
+          "wallTextures": [
+            "wall_office",
+            "wall_office_stained",
+            "wall_office_cracked",
+            "wall_office_bloodstain"
+          ]
+        },
+        "lobby": {
+          "wallTextures": [
+            "wall_lobby",
+            "wall_lobby_stained",
+            "wall_lobby_cracked",
+            "wall_lobby_bloodstain"
+          ]
+        },
+        "_note": "방 종류별 벽 (rooms[].look, 복도는 floors.<id>.look). 그림은 src/textures.js가 그린다. 없으면 위 wallTextures"
+      },
       "floorTexture": "hospital_linoleum",
       "ceilingTexture": "hospital_ceiling_panel",
       "doorTextures": {
@@ -506,6 +557,71 @@
     "nurse": {
       "image": "art/nurse.png",
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/prep_art.py로 다듬음"
+    },
+    "wheelchair": {
+      "image": "art/obj-wheelchair.png",
+      "worldH": 0.46,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "iv_pole": {
+      "image": "art/obj-iv_pole.png",
+      "worldH": 0.92,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "oxygen_tank": {
+      "image": "art/obj-oxygen_tank.png",
+      "worldH": 0.6,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "waste_bin": {
+      "image": "art/obj-waste_bin.png",
+      "worldH": 0.36,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "laundry_cart": {
+      "image": "art/obj-laundry_cart.png",
+      "worldH": 0.46,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "specimen_jar": {
+      "image": "art/obj-specimen_jar.png",
+      "worldH": 0.48,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "mop_bucket": {
+      "image": "art/obj-mop_bucket.png",
+      "worldH": 0.5,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "ticket_machine": {
+      "image": "art/obj-ticket_machine.png",
+      "worldH": 0.7,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "wet_floor_sign": {
+      "image": "art/obj-wet_floor_sign.png",
+      "worldH": 0.34,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "patient409": {
+      "image": "art/obj-patient409.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "old_woman": {
+      "image": "art/obj-old_woman.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "doctor": {
+      "image": "art/obj-doctor.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "clerk": {
+      "image": "art/obj-clerk.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "outpatient": {
+      "image": "art/obj-outpatient.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
   "faces": {
@@ -616,6 +732,122 @@
       "top": "art/obj-instrument_cart-top.png",
       "box": true,
       "depth": 0.55,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "document_stack": {
+      "image": "art/obj-document_stack.png",
+      "top": "art/obj-document_stack-top.png",
+      "box": true,
+      "depth": 0.7,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "crash_cart": {
+      "image": "art/obj-crash_cart.png",
+      "top": "art/obj-crash_cart-top.png",
+      "box": true,
+      "depth": 0.75,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "waiting_chairs": {
+      "image": "art/obj-waiting_chairs.png",
+      "top": "art/obj-waiting_chairs-top.png",
+      "box": true,
+      "depth": 0.45,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "gurney": {
+      "image": "art/obj-gurney.png",
+      "end": "art/obj-gurney-end.png",
+      "top": "art/obj-gurney-top.png",
+      "box": true,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "xray_viewer": {
+      "image": "art/obj-xray_viewer.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "wall_clock": {
+      "image": "art/obj-wall_clock.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "bulletin_board": {
+      "image": "art/obj-bulletin_board.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "fire_extinguisher": {
+      "image": "art/obj-fire_extinguisher.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "privacy_curtain": {
+      "image": "art/obj-privacy_curtain.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "toilet_stall": {
+      "image": "art/obj-toilet_stall.png",
+      "box": true,
+      "depth": 1.1,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "pos_counter": {
+      "image": "art/obj-pos_counter.png",
+      "top": "art/obj-pos_counter-top.png",
+      "box": true,
+      "depth": 0.5,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "pharmacy_counter": {
+      "image": "art/obj-pharmacy_counter.png",
+      "top": "art/obj-pharmacy_counter-top.png",
+      "box": true,
+      "depth": 0.55,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "office_desk": {
+      "image": "art/obj-office_desk.png",
+      "top": "art/obj-office_desk-top.png",
+      "box": true,
+      "depth": 0.6,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "snack_rack": {
+      "image": "art/obj-snack_rack.png",
+      "box": true,
+      "depth": 0.6,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "drink_cooler": {
+      "image": "art/obj-drink_cooler.png",
+      "box": true,
+      "depth": 1.1,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "medicine_shelf": {
+      "image": "art/obj-medicine_shelf.png",
+      "box": true,
+      "depth": 0.4,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "nightstand": {
+      "image": "art/obj-nightstand.png",
+      "top": "art/obj-nightstand-top.png",
+      "box": true,
+      "depth": 0.95,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "wall_sink": {
+      "image": "art/obj-wall_sink.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "urinal": {
+      "image": "art/obj-urinal.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "hand_dryer": {
+      "image": "art/obj-hand_dryer.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "shower_head": {
+      "image": "art/obj-shower_head.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
@@ -785,7 +1017,15 @@
           "\"새 소리가 그쳤어요.\"",
           "\"수간호사님이 하시던 걸… 우리가 했네요.\""
         ],
-        "resolve:guard": "\"무전기에서 '아군'이래요. 이제 저 사람들이 길을 막진 않을 거예요.\""
+        "resolve:guard": "\"무전기에서 '아군'이래요. 이제 저 사람들이 길을 막진 않을 거예요.\"",
+        "event:3F:old_woman": [
+          "\"…김 할머니. 할아버지가 수술 들어가신 뒤로 저 자리에서 안 움직이세요.\"",
+          "\"할아버지는… 2층 회복실에서 끝내 못 깨어나셨어요. 아무도 말씀을 못 드렸어요.\""
+        ],
+        "event:2F:doctor": "\"한 선생님! 살아 계셨네요. …그 메모, 선생님 글씨였어요?\"",
+        "event:1F:clerk": "\"매점 언니… 석 달 전에 그만뒀다고 들었는데.\"",
+        "event:1F:outpatient": "\"…방금 거기 누가 있었어요? 저는 아무도 못 봤는데.\"",
+        "event:4F:patient409": "\"409번… 4층 명단에서 본 번호예요. 다들 퇴원했다고 적혀 있었는데.\""
       }
     }
   },
@@ -1560,6 +1800,178 @@
               }
             }
           ]
+        },
+        "waste_sterile": {
+          "at": [
+            7,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "waste_bin",
+            "blocking": true
+          }
+        },
+        "oxygen_prep": {
+          "at": [
+            6,
+            0
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "oxygen_tank",
+            "blocking": true
+          }
+        },
+        "iv_403": {
+          "at": [
+            10,
+            7
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "iv_pole",
+            "blocking": true
+          }
+        },
+        "desk_director": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "office_desk",
+            "blocking": true
+          }
+        },
+        "files_director": {
+          "at": [
+            5,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "cart_prep": {
+          "at": [
+            7,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "instrument_cart",
+            "blocking": true
+          }
+        },
+        "files_observe": {
+          "at": [
+            11,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "files_records_a": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "files_records_b": {
+          "at": [
+            1,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "jar_specimen_a": {
+          "at": [
+            4,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "specimen_jar",
+            "blocking": true
+          }
+        },
+        "jar_specimen_b": {
+          "at": [
+            6,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "specimen_jar",
+            "blocking": true
+          }
+        },
+        "patient409": {
+          "at": [
+            0,
+            4
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "patient409",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "환자복을 입은 남자가 벽에 기대어 서 있다. 손목 붕대에 번호가 적혀 있다: 409."
+                },
+                {
+                  "text": "\"…412구나. 네 손목에도 적혀 있네.\""
+                },
+                {
+                  "text": "\"410이랑 411은 저 실험실에 들어갔어. 나올 때는… 이름표만 남았지.\""
+                },
+                {
+                  "text": "\"번호를 잊지 마. 그게 남은 전부야.\""
+                },
+                {
+                  "text": "\"이거 가져가. 난 이제 아픈 것도 잘 모르겠어.\""
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"…409. 409. 잊어버리면 안 돼.\""
+                }
+              ]
+            }
+          ]
         }
       }
     },
@@ -1567,6 +1979,7 @@
       "title": "3층 입원 병동",
       "map": "maps/3F.txt",
       "biome": "hospital",
+      "look": "corridor",
       "lighting": {
         "inkColor": "#14211c",
         "paperColor": "#dfe2d2",
@@ -1607,7 +2020,8 @@
             1
           ],
           "no": "302",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1616,7 +2030,8 @@
             7,
             1
           ],
-          "name": "보호자 대기실"
+          "name": "보호자 대기실",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -1626,7 +2041,8 @@
             1
           ],
           "no": "303",
-          "name": "격리병실"
+          "name": "격리병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1636,7 +2052,8 @@
             4
           ],
           "no": "301",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rects": [
@@ -1660,6 +2077,7 @@
             ]
           ],
           "name": "동쪽 병동",
+          "look": "corridor",
           "note": "감염 구역 · 관계자 외 출입 금지"
         },
         {
@@ -1670,7 +2088,8 @@
             4
           ],
           "no": "305",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1679,7 +2098,8 @@
             5,
             8
           ],
-          "name": "간호사실"
+          "name": "간호사실",
+          "look": "office"
         },
         {
           "rect": [
@@ -1688,7 +2108,8 @@
             8,
             8
           ],
-          "name": "약제실"
+          "name": "약제실",
+          "look": "office"
         },
         {
           "rect": [
@@ -1697,7 +2118,8 @@
             1,
             9
           ],
-          "name": "린넨실"
+          "name": "린넨실",
+          "look": "office"
         },
         {
           "rect": [
@@ -1707,7 +2129,8 @@
             9
           ],
           "no": "306",
-          "name": "병실"
+          "name": "병실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -1716,7 +2139,8 @@
             6,
             11
           ],
-          "name": "휴게실"
+          "name": "휴게실",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -1725,7 +2149,8 @@
             9,
             11
           ],
-          "name": "샤워실"
+          "name": "샤워실",
+          "look": "wet"
         }
       ],
       "zones": [
@@ -1739,6 +2164,35 @@
           ],
           "table": "ward_east",
           "rate": 0.08
+        }
+      ],
+      "guides": [
+        {
+          "color": "#3f9a5c",
+          "label": "간호사실",
+          "from": "E",
+          "to": [
+            3,
+            6
+          ]
+        },
+        {
+          "color": "#c9a33a",
+          "label": "동쪽 병동",
+          "from": "E",
+          "to": [
+            8,
+            2
+          ]
+        },
+        {
+          "color": "#4a78b8",
+          "label": "휴게실",
+          "from": "E",
+          "to": [
+            4,
+            10
+          ]
         }
       ],
       "wanderers": [
@@ -2025,7 +2479,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "medicine_shelf",
             "blocking": true
           },
           "do": [
@@ -2069,7 +2523,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "nightstand",
             "blocking": true
           },
           "do": [
@@ -2159,7 +2613,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "nightstand",
             "blocking": true
           },
           "do": [
@@ -2515,6 +2969,384 @@
               ]
             }
           ]
+        },
+        "bed_306": {
+          "at": [
+            11,
+            9
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true,
+            "orient": "N"
+          },
+          "do": [
+            {
+              "if": {
+                "resolved": "rokurokubi"
+              },
+              "then": [
+                {
+                  "text": "커튼 뒤 빈 침대. 베개에 긴 머리카락이 몇 올 남아 있다."
+                }
+              ],
+              "else": [
+                {
+                  "text": "커튼 뒤 침대. 이불이 사람 모양으로 불룩한데, 베개 쪽만 이상하게 납작하다."
+                }
+              ]
+            }
+          ]
+        },
+        "curtain_306": {
+          "at": [
+            10,
+            9
+          ],
+          "object": {
+            "render": "wall",
+            "model": "privacy_curtain",
+            "blocking": false,
+            "facing": "N"
+          }
+        },
+        "iv_301": {
+          "at": [
+            1,
+            2
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "iv_pole",
+            "blocking": true
+          }
+        },
+        "laundry_linen": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "laundry_cart",
+            "blocking": true
+          }
+        },
+        "wheelchair_lounge": {
+          "at": [
+            2,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "wheelchair",
+            "blocking": true
+          },
+          "do": [
+            {
+              "text": "휠체어 팔걸이에 환자 팔찌가 걸려 있다. 이름 칸은 비어 있다."
+            }
+          ]
+        },
+        "clock_nurse": {
+          "at": [
+            5,
+            7
+          ],
+          "object": {
+            "render": "wall",
+            "model": "wall_clock",
+            "blocking": false,
+            "facing": "W"
+          }
+        },
+        "board_nurse": {
+          "at": [
+            4,
+            5
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "bulletin_board",
+            "blocking": false,
+            "facing": "S"
+          },
+          "do": [
+            {
+              "text": "근무표가 붙어 있던 자리만 네모나게 하얗다. 나머지 종이는 글자가 번져 읽을 수 없다."
+            }
+          ]
+        },
+        "bed_302a": {
+          "at": [
+            3,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "bed_302b": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "bed_301b": {
+          "at": [
+            0,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "bed_305": {
+          "at": [
+            11,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "desk_nurse": {
+          "at": [
+            4,
+            8
+          ],
+          "object": {
+            "render": "stack",
+            "model": "office_desk",
+            "blocking": true
+          }
+        },
+        "files_nurse": {
+          "at": [
+            5,
+            8
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "shelf_pharm_a": {
+          "at": [
+            6,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "medicine_shelf",
+            "blocking": true
+          }
+        },
+        "shelf_pharm_b": {
+          "at": [
+            7,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "medicine_shelf",
+            "blocking": true
+          }
+        },
+        "cab_pharm": {
+          "at": [
+            8,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "cabinet",
+            "blocking": true
+          }
+        },
+        "shelf_linen": {
+          "at": [
+            0,
+            9
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "chairs_lounge": {
+          "at": [
+            3,
+            11
+          ],
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "tv_lounge": {
+          "at": [
+            3,
+            10
+          ],
+          "object": {
+            "render": "wall",
+            "model": "television",
+            "blocking": false,
+            "facing": "S"
+          }
+        },
+        "old_woman": {
+          "at": [
+            6,
+            0
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "old_woman",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "카디건을 걸친 할머니가 보온병을 안고 서 있다."
+                },
+                {
+                  "text": "\"학생, 우리 영감 못 봤수? 수술 들어간 지가 한참인데.\""
+                },
+                {
+                  "text": "\"간호사들이 2층에서 오래 걸린다고만 하더라고. 그래서 여기 자리 맡아 놓고 기다리는 중이야.\""
+                },
+                {
+                  "text": "\"밤마다 아래층에서 새가 울어. 영감이 새소리를 참 좋아했는데….\""
+                },
+                {
+                  "text": "\"이거 먹고 가. 아플 땐 참는 거 아니야.\""
+                },
+                {
+                  "give": "painkiller",
+                  "count": 1
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "if": {
+                    "resolved": "onmoraki"
+                  },
+                  "then": [
+                    {
+                      "text": "\"새소리가 그쳤네. …영감이 이제야 쉬나 봐.\""
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "\"영감 보면, 나 여기서 기다린다고 전해 줘.\""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "shower_w": {
+          "at": [
+            7,
+            10
+          ],
+          "object": {
+            "render": "wall",
+            "model": "shower_head",
+            "blocking": false,
+            "facing": "E"
+          }
+        },
+        "shower_sw": {
+          "at": [
+            7,
+            11
+          ],
+          "object": {
+            "render": "wall",
+            "model": "shower_head",
+            "blocking": false,
+            "facing": "E"
+          }
+        },
+        "dryer_shower": {
+          "at": [
+            9,
+            10
+          ],
+          "object": {
+            "render": "wall",
+            "model": "hand_dryer",
+            "blocking": false,
+            "facing": "W"
+          }
+        },
+        "wet_sign_shower": {
+          "at": [
+            8,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "wet_floor_sign",
+            "blocking": true
+          }
+        },
+        "mop_linen": {
+          "at": [
+            1,
+            9
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "mop_bucket",
+            "blocking": true
+          }
+        },
+        "nightstand_301": {
+          "at": [
+            1,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "nightstand",
+            "blocking": true
+          }
         }
       }
     },
@@ -2522,6 +3354,7 @@
       "title": "2층 수술·검사 구역",
       "map": "maps/2F.txt",
       "biome": "hospital",
+      "look": "corridor",
       "lighting": {
         "inkColor": "#16191e",
         "paperColor": "#d8dad2",
@@ -2563,7 +3396,8 @@
             5,
             1
           ],
-          "name": "간호사 탈의실"
+          "name": "간호사 탈의실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2572,7 +3406,8 @@
             9,
             1
           ],
-          "name": "의국"
+          "name": "의국",
+          "look": "office"
         },
         {
           "rect": [
@@ -2581,7 +3416,8 @@
             1,
             4
           ],
-          "name": "전원실"
+          "name": "전원실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2590,7 +3426,8 @@
             11,
             4
           ],
-          "name": "검사실"
+          "name": "검사실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2599,7 +3436,8 @@
             8,
             8
           ],
-          "name": "수술실"
+          "name": "수술실",
+          "look": "surgery"
         },
         {
           "rect": [
@@ -2608,7 +3446,8 @@
             1,
             9
           ],
-          "name": "영상의학실"
+          "name": "영상의학실",
+          "look": "office"
         },
         {
           "rect": [
@@ -2617,7 +3456,8 @@
             11,
             9
           ],
-          "name": "회복실"
+          "name": "회복실",
+          "look": "ward"
         },
         {
           "rect": [
@@ -2626,7 +3466,8 @@
             6,
             11
           ],
-          "name": "중앙공급실"
+          "name": "중앙공급실",
+          "look": "office"
         }
       ],
       "zones": [
@@ -2682,6 +3523,35 @@
           ],
           "table": "surgery",
           "rate": 0.05
+        }
+      ],
+      "guides": [
+        {
+          "color": "#3f9a5c",
+          "label": "수술실",
+          "from": "E",
+          "to": [
+            3,
+            7
+          ]
+        },
+        {
+          "color": "#c9a33a",
+          "label": "회복실",
+          "from": "E",
+          "to": [
+            10,
+            8
+          ]
+        },
+        {
+          "color": "#4a78b8",
+          "label": "영상의학실",
+          "from": "E",
+          "to": [
+            1,
+            8
+          ]
         }
       ],
       "wanderers": [
@@ -3473,6 +4343,237 @@
               ]
             }
           ]
+        },
+        "gurney_or": {
+          "at": [
+            8,
+            5
+          ],
+          "object": {
+            "render": "stack",
+            "model": "gurney",
+            "blocking": true
+          }
+        },
+        "waste_or": {
+          "at": [
+            3,
+            5
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "waste_bin",
+            "blocking": true
+          }
+        },
+        "crash_cart_recovery": {
+          "at": [
+            11,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "crash_cart",
+            "blocking": true
+          }
+        },
+        "iv_recovery": {
+          "at": [
+            10,
+            9
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "iv_pole",
+            "blocking": true
+          }
+        },
+        "xray_radiology": {
+          "at": [
+            0,
+            8
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "wall",
+            "model": "xray_viewer",
+            "blocking": false,
+            "facing": "E"
+          },
+          "do": [
+            {
+              "text": "판독기에 흉부 사진 두 장이 걸려 있다. 갈비뼈 수가 맞지 않는다."
+            }
+          ]
+        },
+        "extinguisher_2f": {
+          "at": [
+            2,
+            6
+          ],
+          "object": {
+            "render": "wall",
+            "model": "fire_extinguisher",
+            "blocking": false,
+            "facing": "W"
+          }
+        },
+        "locker_change_a": {
+          "at": [
+            3,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "locker_change_b": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "desk_doctors": {
+          "at": [
+            6,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "office_desk",
+            "blocking": true
+          }
+        },
+        "files_doctors": {
+          "at": [
+            7,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "bed_exam": {
+          "at": [
+            11,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "cart_exam": {
+          "at": [
+            10,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "instrument_cart",
+            "blocking": true
+          }
+        },
+        "files_radiology": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "shelf_supply_a": {
+          "at": [
+            2,
+            11
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "shelf_supply_b": {
+          "at": [
+            4,
+            11
+          ],
+          "object": {
+            "render": "stack",
+            "model": "shelf",
+            "blocking": true
+          }
+        },
+        "laundry_supply": {
+          "at": [
+            2,
+            10
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "laundry_cart",
+            "blocking": true
+          }
+        },
+        "doctor": {
+          "at": [
+            6,
+            1
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "doctor",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "흰 가운의 남자가 책상 옆에 웅크리고 있다가 벌떡 일어선다."
+                },
+                {
+                  "text": "\"쉿! …경비원은 아니군. 412? 4층에서 걸어 내려왔다고?\""
+                },
+                {
+                  "text": "\"내 책상 메모 봤나? 발전기 복구 금지. 원장 지시야. 불이 들어오면 엘리베이터가 돌고, 그것들이 층을 오르내리게 되거든.\""
+                },
+                {
+                  "text": "\"…그래도 나가려면 불을 켜야겠지. 전원실은 서쪽 끝이야. 불 꺼진 쪽엔 새가 있어. 높이 나는 놈한텐 팔이 안 닿아.\""
+                },
+                {
+                  "text": "\"수술실 바닥의 원? 난 그 수술엔 들어간 적 없어. 정말이야.\""
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"경비원들은 교대 암호만 대면 순한 양이야. 그 메모 뒷장을 봐.\""
+                }
+              ]
+            }
+          ]
         }
       }
     },
@@ -3480,6 +4581,7 @@
       "title": "1층 로비",
       "map": "maps/1F.txt",
       "biome": "hospital",
+      "look": "corridor",
       "lighting": {
         "tint": "#c8d4e6",
         "inkColor": "#111a2c",
@@ -3503,7 +4605,8 @@
             5,
             1
           ],
-          "name": "원무과"
+          "name": "원무과",
+          "look": "office"
         },
         {
           "rect": [
@@ -3512,7 +4615,8 @@
             1,
             4
           ],
-          "name": "약국"
+          "name": "약국",
+          "look": "office"
         },
         {
           "rect": [
@@ -3521,7 +4625,8 @@
             9,
             9
           ],
-          "name": "로비"
+          "name": "로비",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -3530,7 +4635,8 @@
             11,
             4
           ],
-          "name": "당직실"
+          "name": "당직실",
+          "look": "office"
         },
         {
           "rect": [
@@ -3539,7 +4645,8 @@
             8,
             5
           ],
-          "name": "접수처"
+          "name": "접수처",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -3548,7 +4655,8 @@
             1,
             9
           ],
-          "name": "화장실"
+          "name": "화장실",
+          "look": "wet"
         },
         {
           "rect": [
@@ -3557,7 +4665,8 @@
             11,
             9
           ],
-          "name": "경비실"
+          "name": "경비실",
+          "look": "office"
         },
         {
           "rect": [
@@ -3566,7 +4675,8 @@
             4,
             11
           ],
-          "name": "편의점"
+          "name": "편의점",
+          "look": "office"
         },
         {
           "rect": [
@@ -3575,7 +4685,8 @@
             6,
             11
           ],
-          "name": "정문 현관"
+          "name": "정문 현관",
+          "look": "lobby"
         },
         {
           "rect": [
@@ -3584,16 +4695,46 @@
             9,
             11
           ],
-          "name": "대기실"
+          "name": "대기실",
+          "look": "lobby"
         }
       ],
       "zones": [],
+      "guides": [
+        {
+          "color": "#3f9a5c",
+          "label": "정문 현관",
+          "from": "E",
+          "to": [
+            5,
+            10
+          ]
+        },
+        {
+          "color": "#c9a33a",
+          "label": "원무과",
+          "from": "E",
+          "to": [
+            3,
+            1
+          ]
+        },
+        {
+          "color": "#4a78b8",
+          "label": "약국",
+          "from": "E",
+          "to": [
+            1,
+            3
+          ]
+        }
+      ],
       "events": {
         "a": {
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "shelf",
+            "model": "medicine_shelf",
             "blocking": true
           },
           "do": [
@@ -3821,7 +4962,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "shelf",
+            "model": "snack_rack",
             "blocking": true
           },
           "do": [
@@ -4165,6 +5306,408 @@
               ]
             }
           ]
+        },
+        "chairs_wait_w": {
+          "at": [
+            7,
+            10
+          ],
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "chairs_wait_e": {
+          "at": [
+            9,
+            10
+          ],
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "chairs_lobby_w": {
+          "at": [
+            5,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "chairs_lobby_e": {
+          "at": [
+            6,
+            7
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "stack",
+            "model": "waiting_chairs",
+            "blocking": true,
+            "orient": "S"
+          },
+          "do": [
+            {
+              "text": "의자 밑에 접수 번호표가 수북하다. 모두 같은 번호다."
+            }
+          ]
+        },
+        "wheelchair_lobby": {
+          "at": [
+            9,
+            9
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "wheelchair",
+            "blocking": true
+          }
+        },
+        "board_office": {
+          "at": [
+            2,
+            0
+          ],
+          "object": {
+            "render": "wall",
+            "model": "bulletin_board",
+            "blocking": false,
+            "facing": "S"
+          }
+        },
+        "clock_lobby": {
+          "at": [
+            6,
+            2
+          ],
+          "object": {
+            "render": "wall",
+            "model": "wall_clock",
+            "blocking": false,
+            "facing": "S"
+          }
+        },
+        "desk_office": {
+          "at": [
+            3,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "office_desk",
+            "blocking": true
+          }
+        },
+        "files_office": {
+          "at": [
+            4,
+            0
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "medcab_pharmacy": {
+          "at": [
+            1,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "medicine_shelf",
+            "blocking": true
+          }
+        },
+        "drinks_store": {
+          "at": [
+            2,
+            10
+          ],
+          "object": {
+            "render": "stack",
+            "model": "drink_cooler",
+            "blocking": true
+          }
+        },
+        "bed_duty": {
+          "at": [
+            11,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "bed",
+            "blocking": true
+          }
+        },
+        "locker_duty": {
+          "at": [
+            10,
+            2
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "locker_security": {
+          "at": [
+            11,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "locker",
+            "blocking": true
+          }
+        },
+        "files_security": {
+          "at": [
+            11,
+            9
+          ],
+          "object": {
+            "render": "stack",
+            "model": "file_cabinet",
+            "blocking": true
+          }
+        },
+        "cctv_security": {
+          "at": [
+            10,
+            9
+          ],
+          "object": {
+            "render": "wall",
+            "model": "monitor",
+            "blocking": false,
+            "facing": "N"
+          }
+        },
+        "clerk": {
+          "at": [
+            4,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "clerk",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "if": {
+                "not": {
+                  "self": "talked"
+                }
+              },
+              "then": [
+                {
+                  "text": "조끼를 입은 점원이 계산대 쪽을 보고 서 있다. 이쪽은 보지 않는다."
+                },
+                {
+                  "text": "\"어서 오세요.\""
+                },
+                {
+                  "text": "\"봉투 필요하세요? …계산은 412번 창구에서 도와드릴게요.\""
+                },
+                {
+                  "text": "\"이건 포장이 찢어져서 못 팔아요. 그냥 가져가세요. 어차피 손님이 안 와요.\""
+                },
+                {
+                  "give": "bandage",
+                  "count": 1
+                },
+                {
+                  "setSelf": "talked"
+                }
+              ],
+              "else": [
+                {
+                  "text": "\"어서 오세요.\""
+                }
+              ]
+            }
+          ]
+        },
+        "outpatient": {
+          "at": [
+            7,
+            11
+          ],
+          "trigger": "examine",
+          "object": {
+            "render": "billboard",
+            "model": "outpatient",
+            "blocking": true,
+            "approach": true
+          },
+          "do": [
+            {
+              "text": "점퍼 차림의 남자가 번호표를 쥐고 서 있다."
+            },
+            {
+              "text": "\"번호 부르면 들어가래서 기다리는 중이에요. 벌써 석 달째예요.\""
+            },
+            {
+              "text": "\"앞사람도 뒷사람도 다 같은 번호더라고요. 이상하죠.\""
+            },
+            {
+              "choice": {
+                "prompt": "\"…당신은 몇 번이에요?\"",
+                "options": [
+                  {
+                    "label": "412번",
+                    "do": [
+                      {
+                        "text": "\"아, 412번. 그럼 당신은 부르겠네요. 위에서 다들 당신만 찾던데.\""
+                      },
+                      {
+                        "text": "눈을 깜빡인 사이 남자는 없다. 바닥에 번호표 한 장이 떨어져 있다. 412."
+                      },
+                      {
+                        "setObjectState": "hidden"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "번호표가 없어요",
+                    "do": [
+                      {
+                        "text": "\"그럼 영영 안 불러요. 저처럼.\""
+                      },
+                      {
+                        "text": "눈을 깜빡인 사이 남자는 없다. 의자 위에 번호표 한 장만 놓여 있다."
+                      },
+                      {
+                        "setObjectState": "hidden"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "stall_toilet_w": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "toilet_stall",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "stall_toilet_e": {
+          "at": [
+            1,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "toilet_stall",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "urinal_toilet": {
+          "at": [
+            0,
+            8
+          ],
+          "object": {
+            "render": "wall",
+            "model": "urinal",
+            "blocking": false,
+            "facing": "E"
+          }
+        },
+        "sink_toilet": {
+          "at": [
+            1,
+            9
+          ],
+          "object": {
+            "render": "wall",
+            "model": "wall_sink",
+            "blocking": false,
+            "facing": "N"
+          }
+        },
+        "wet_sign_toilet": {
+          "at": [
+            2,
+            9
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "wet_floor_sign",
+            "blocking": true
+          }
+        },
+        "counter_store": {
+          "at": [
+            4,
+            10
+          ],
+          "object": {
+            "render": "stack",
+            "model": "pos_counter",
+            "blocking": true,
+            "orient": "W"
+          }
+        },
+        "counter_pharmacy_w": {
+          "at": [
+            0,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "pharmacy_counter",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "counter_pharmacy_e": {
+          "at": [
+            1,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "pharmacy_counter",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "ticket_reception": {
+          "at": [
+            6,
+            5
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "ticket_machine",
+            "blocking": true
+          }
         }
       }
     }

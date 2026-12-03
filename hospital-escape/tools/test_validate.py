@@ -142,6 +142,73 @@ class ValidatorTest(unittest.TestCase):
             self.assertTrue(any('어긋나게 겹침' in e and '로비' in e and '밖' in e for e in g.errors))
             self.assertFalse(any('접수처' in e or '창고' in e for e in g.errors), g.errors)
 
+    def test_wall_looks_and_floor_guides(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            sc['biomes'] = {'b': {'looks': {'_note': '설명', 'ok': {'wallTextures': ['t1', 't2'], 'variantWeights': [3, 1]},
+                                            'empty': {'wallTextures': []}, 'w': {'wallTextures': ['t1'], 'variantWeights': [1, 2]}}}}
+            fl = sc['floors']['T']
+            fl.update({'biome': 'b', 'look': 'ok', 'rooms': [{'rect': [0, 0, 0, 0], 'name': '방', 'look': 'nope'},
+                                                            {'rect': [2, 1, 2, 1], 'no': '9', 'name': '끝', 'look': '_note'}]})
+            fl['guides'] = [{'color': '#3f9a5c', 'label': '이어짐', 'from': 'a', 'to': 'e'},     # (1,0) → (0,0) → 아래로 → 문 1 → (2,1)
+                            {'color': 'green', 'label': '색', 'from': [0, 0], 'to': [0, 1]},
+                            {'color': '#3f9a5c', 'label': '막힘', 'from': [0, 0], 'to': [2, 0]},   # (2,0)은 벽으로 둘러싸였다
+                            {'color': '#3f9a5c', 'label': '밖', 'from': [0, 0], 'to': [9, 9]}]
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                '바이옴 b의 벽 모양 empty: wallTextures는 텍스처 이름 목록이어야 함',
+                '바이옴 b의 벽 모양 w: variantWeights는 wallTextures와 같은 길이의 0 이상 수여야 함',
+                "T: 방 방의 look 'nope'이 바이옴 looks에 없음", "T: 방 9 끝의 look '_note'이 바이옴 looks에 없음",
+                "T: 유도선 색의 color 'green'는 #rrggbb여야 함",
+                'T: 유도선 막힘은 (0, 0)에서 (2, 0)까지 이어지는 길이 없음',
+                'T: 유도선 밖의 from/to가 맵의 칸이 아님'])
+
+    def test_blockers_must_not_cut_the_floor(self):
+        # 장식 소품(at으로 놓은 막는 물건)이 길을 끊거나 다가갈 자리가 없으면 잡는다. 숨는 물건(setObjectState hidden)은 빼고 본다
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            box = {'render': 'stack', 'model': 'x', 'blocking': True}
+            sc['floors']['T']['events'].update({
+                'cut': {'at': [1, 1], 'trigger': 'examine', 'object': box, 'do': [{'text': '휠체어'}]},     # (0,1)과 엔딩 칸 사이
+                'boxed': {'at': [2, 0], 'trigger': 'examine', 'object': box, 'do': []},                 # 사방이 벽인 칸
+                'gone': {'at': [0, 1], 'trigger': 'examine', 'object': box, 'do': [{'setObjectState': 'hidden'}]},
+            })
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                'T: 막는 물건(cut)이 길을 끊어 이어져 있던 칸이 2조각으로 나뉨',
+                'T: 막는 물건 boxed (2,0)에 다가가 조사할 자리가 없음'])
+
+    def test_quiet_props_facing_spots_and_wall_pictures(self):
+        # 조사 문구 없는 소품(trigger 없음)은 다가갈 자리를 보지 않는다. 앞면이 정해진 물건은 앞쪽 칸만 조사 자리로 친다.
+        # 벽 그림은 facing이 있어야 하고, 붙는 쪽(facing의 반대)이 벽이어야 한다
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([])
+            evs = sc['floors']['T']['events']
+            evs['a']['object'] = dict(evs['a']['object'], facing='N')    # (1,0): 북쪽은 맵 밖, 조사할 수 있는 건 서쪽 (0,0)뿐
+            evs.update({
+                'quiet': {'at': [2, 0], 'object': {'render': 'stack', 'model': 'x', 'blocking': True}},   # 사방이 벽 — 소품이라 괜찮다
+                'pic': {'at': [0, 1], 'object': {'render': 'wall', 'model': 'x', 'blocking': False, 'facing': 'N'}},   # 남쪽이 벽
+                'pic2': {'at': [1, 1], 'object': {'render': 'wall', 'model': 'x', 'blocking': False, 'facing': 'E'}},  # 서쪽이 트였다
+                'nofacing': {'at': [0, 0], 'object': {'render': 'wall', 'model': 'x', 'blocking': False}},
+            })
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(g.errors, [
+                'T: 벽 그림 pic2 (1,1)의 W쪽이 벽이 아님 (facing E)',
+                'T: 벽 그림 nofacing에 facing(N/E/S/W)이 없음 — 어느 벽에 붙는지 모름',
+                'T: 막는 물건 a (1,0)에 다가가 조사할 자리가 없음'])
+
     def test_wanderers_are_checked(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))

@@ -13,6 +13,7 @@ test('오브젝트 지도 표시 종류: 대화하는 NPC는 사람, 아이템�
   assert.equal(HE.mapIconOf({ object: { model: 'bed' }, do: [{ text: '빈 침대' }] }), 'object');
   assert.equal(HE.mapIconOf({ object: { model: 'bed', mapIcon: 'npc' }, do: [] }), 'npc');
   assert.equal(HE.mapIconOf({ trigger: 'step', do: [] }), null);
+  assert.equal(HE.mapIconOf({ at: [1, 1], object: { model: 'iv_pole', render: 'billboard', blocking: true } }), null, '조사 문구 없는 소품은 표시 안 함');
   // 412호: 간호사는 사람, 물건을 주는 캐비닛·사물함 등은 물건
   const icons = Object.entries(world.floors['3F'].def.events).map(([, ev]) => HE.mapIconOf(ev)).filter(Boolean);
   assert.ok(icons.includes('npc') && icons.includes('item'));
