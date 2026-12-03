@@ -1,12 +1,12 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796279585-0013",
+    "version": "1796284704-6b0d",
     "publishedAt": "2026-12-03",
     "files": {
       "index.html": {
-        "bytes": 5202,
-        "sha256": "8839b34d7847a0f52d41a7bbc26d7863da71caed2e26ad7f432203fce2cfc7f2"
+        "bytes": 5239,
+        "sha256": "f7412b308ad0291c66c60fa9b3a2ce44028a8bc6a3b216b8fdee83ad97b54453"
       },
       "style.css": {
         "bytes": 24546,
@@ -45,8 +45,12 @@
         "sha256": "aae8760ab23fae9cb747844a51b8d0eaf95c4c6562e2e77b3b9c513ae0ab342c"
       },
       "src/textures.js": {
-        "bytes": 10612,
-        "sha256": "3778934820a24ceb01cb6a8e838545911b1778980f309318dfed96a54d8f678c"
+        "bytes": 17641,
+        "sha256": "944da2c02e7f30db3986b98213429cca4a585048d1de8af198dfb7fa7947e7a8"
+      },
+      "src/decor.js": {
+        "bytes": 13533,
+        "sha256": "eaacc53cab0ce802524522c3eb704114de8db1c6b65e4209c351256fa2050ef7"
       },
       "src/art.js": {
         "bytes": 31442,
@@ -57,8 +61,8 @@
         "sha256": "58725fea0dd439f509bd0f6bc215778dc4c8bf544387cc7cb09e711a1727e31f"
       },
       "src/render.js": {
-        "bytes": 97040,
-        "sha256": "23abada572033faaa113116dd80b8afb1a3a18ed10fc408ae45cbc0248d93808"
+        "bytes": 100703,
+        "sha256": "4fd1811ab85d65ba72a6308e7c43ced8bda65857b8c222b09b76307abe028837"
       },
       "src/automap.js": {
         "bytes": 7771,
@@ -81,8 +85,8 @@
         "sha256": "db60e557c1bff589443263016ce4b55bd817bd2d67d506419b89c21129e8c7ee"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 124966,
-        "sha256": "0ff6466983ca208b2401f5401b5fcef69d804b85789040d58ade0f29169195ed"
+        "bytes": 128832,
+        "sha256": "384f22f12a4eb3d1a4552bead56abcfd672ec33b05888a9b6d265f4a1fa546dc"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
