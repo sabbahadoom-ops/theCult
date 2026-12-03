@@ -6,6 +6,7 @@
   const HE = root.HE;
   const PAPER = '#d9cfb3', INK = '#15130f';
   const cache = {};
+  const boxes = {};   // 그림 입힌 상자로 그릴 모델 (scenario faces.<model>.box)
 
   function make(w, h, draw) {
     const c = document.createElement('canvas');
@@ -277,6 +278,38 @@
       }
       return f;
     },
+    // 그림 입힌 상자 (faces.<model>.box): 칸에 고정된 상자의 긴 옆면에 image, 끝면에 end, 매트리스 윗면에 top.
+    // 높이는 옆면 그림에서 잰다 (모두 상자 높이 비율, 0 바닥 → 1 꼭대기):
+    //   mat — 매트리스 윗면 (가운데 줄들의 맨 위 불투명 점의 중앙값). 윗면 그림은 상자 꼭대기가 아니라 여기에 붙는다
+    //   head·foot — 머리·발치 쪽 틀 꼭대기 (그림 양 끝 8%의 맨 위 점). 더 높은 쪽이 머리 (headLeft: 그림 왼쪽이 머리)
+    //   endMat — 끝면 그림 안의 매트리스 윗면 (위쪽 틀 아래에서 처음으로 한 줄 대부분이 불투명해지는 곳)
+    // 끝면 그림은 머리판이다. 발치 끝면은 매트리스 위쪽만 foot 높이로 줄여 쓴다 (낮은 발치 틀)
+    box(model) {
+      if (!boxes[model]) return null;
+      const key = 'b:' + model;
+      if (key in cache) return cache[key];
+      const side = this.face(model), end = this.face(model + '@end'), top = this.face(model + '@top');
+      if (!side || (boxes[model].end && !end) || (boxes[model].top && !top)) return null;   // 아직 못 읽은 그림이 있으면 빌보드로, 다음에 다시
+      const opaque = (img, x, y) => img.data[(y * img.w + x) * 4 + 3] >= 128;
+      const firstRow = x => { for (let y = 0; y < side.h; y++) if (opaque(side, x, y)) return y; return side.h; };
+      const rows = (a, b) => { const r = []; for (let x = Math.floor(side.w * a); x < Math.ceil(side.w * b); x++) r.push(firstRow(x)); return r; };
+      const mid = rows(0.35, 0.85).sort((p, q) => p - q);
+      const matRow = mid[mid.length >> 1];
+      const mat = Math.max(0.05, Math.min(0.95, 1 - matRow / side.h));
+      const L = Math.min(...rows(0, 0.08)), R = Math.min(...rows(0.92, 1));
+      const head = 1 - Math.min(L, R) / side.h, foot = Math.max(mat + 0.02, 1 - Math.max(L, R) / side.h);
+      let endMat = mat;
+      if (end) {
+        let sparse = false;
+        for (let y = 0; y < end.h; y++) {
+          let n = 0;
+          for (let x = 0; x < end.w; x++) if (opaque(end, x, y)) n++;
+          if (n < end.w * 0.5) sparse = true;
+          else if (sparse && n > end.w * 0.85) { endMat = Math.max(0.05, Math.min(0.95, 1 - y / end.h)); break; }
+        }
+      }
+      return (cache[key] = { side, end, top, mat, head, foot: Math.min(head, foot), headLeft: L <= R, endMat });
+    },
     // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
     //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
     //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
@@ -348,7 +381,8 @@
       }
       for (const [model, fc] of Object.entries(sc.faces || {})) {
         if (fc.image) add('f:' + model, fc.image, FACE_H);
-        for (const k of ['open', 'end']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면
+        for (const k of ['open', 'end', 'top']) if (fc[k]) add(`f:${model}@${k}`, fc[k], FACE_H);   // 연 뒤의 모습, 끝면, 윗면
+        if (fc.box) boxes[model] = { end: !!fc.end, top: !!fc.top };
       }
       // 전투 연출 스프라이트 시트 (data/fx.json) — 줄이지 않고 그대로 (렌더러가 프레임을 잘라 키운다)
       for (const [name, d] of Object.entries(world.fx || {})) if (d && d.image) add('fx:' + name, d.image, Infinity, { def: d });

@@ -6,7 +6,8 @@
 출력:   art/obj-<모델>.png                    배경 투명, 높이 FACE_H
 
 - 바탕은 테두리에서 이어진 회색만 지운다 (물건 안쪽의 회색 — 유리·종이 — 은 남는다). 다리 사이 틈은 투명해진다
-- 타일은 위 줄부터 왼쪽→오른쪽 순서로 SHEETS의 모델 이름에 붙인다. '모델@end'는 끝면 그림 (침대·수술대를 긴 쪽으로 볼 때), None은 건너뛴다
+- 타일은 위 줄부터 왼쪽→오른쪽 순서로 SHEETS의 모델 이름에 붙인다. '모델@end'는 끝면 그림 (침대·수술대를 긴 쪽으로 볼 때),
+  '모델@top'은 윗면 그림 (그림 입힌 상자 faces.<모델>.box — 침대), None은 건너뛴다
 - 게임은 그림의 가로세로 비율대로 상자 폭을 정한다 (render.js drawBox). 그래서 비율을 맞춰 자르지 않아도 된다
 - OPEN에 적은 모델은 연 뒤의 모습도 만든다 (지울 자리를 빈 곳의 무늬로 메운다)
 """
@@ -25,15 +26,17 @@ SHEETS = {
     'objects-a.png': ['cabinet', 'locker', 'vending_machine', 'file_cabinet', 'safe', 'shelf'],
     'objects-b.png': ['generator_panel', 'control_panel', 'first_aid_box', 'payphone', 'terminal', 'fire_cabinet'],
     'objects-c.png': ['television', 'monitor', 'mirror'],
-    'objects-d.png': [None, 'bed', 'bed@end', None, 'operating_table', 'operating_table@end'],
+    'objects-d.png': ['bed@top', 'bed', 'bed@end', None, 'operating_table', 'operating_table@end'],
     'objects-e.png': [None, 'lab_desk', None, 'reception_desk', None, 'instrument_cart'],
 }
-# None: 쓰지 않는 타일 (윗면 그림 — 물건을 빌보드로 그리게 되면서 필요 없어졌다)
+# None: 쓰지 않는 타일 (빌보드로 그리는 물건의 윗면 그림). 그림 입힌 상자(침대)는 윗면을 쓴다
 # 테두리와 이어지지 않은 바탕(침대 머리판 창살 사이, 카트 아래 칸)도 지우는 시트. 바탕색과 아주 가깝고 넓은 곳만
 HOLES = {'objects-d.png', 'objects-e.png'}
 
 # 잘라 낸 상자 안에서 다시 남길 부분 [왼, 위, 오른, 아래] (0~1). 윗면 그림에서 틀 밖으로 늘어진 끈·사슬을 빼고 바닥 면만 남긴다
-TRIM = {}
+TRIM = {
+    'bed@top': (0, 0.03, 1, 0.87),
+}
 
 # 연 뒤의 모습 (art/obj-<모델>-open.png): holes의 사각형 [x0, y0, x1, y1] (잘라 낸 그림의 점 좌표, 높이 FACE_H 기준)을
 # patch 자리의 무늬(빈 유리 뒷면 등)를 깔아 메운다. 소화전함 — 도끼를 꺼낸 자리
@@ -110,6 +113,7 @@ def cut(sheet, names):
         oh = FACE_H
         ow = max(1, round(bw * oh / bh))
         if ow > MAX_SIDE: ow, oh = MAX_SIDE, max(1, round(bh * MAX_SIDE / bw))
+        if '@top' in name: ow, oh = max(1, ow // 2), max(1, oh // 2)   # 윗면은 비스듬히만 보인다
         pre = cv2.resize(crop * al[..., None], (ow, oh), interpolation=cv2.INTER_AREA)
         a = cv2.resize(al, (ow, oh), interpolation=cv2.INTER_AREA)
         col = np.where(a[..., None] > 1e-3, pre / np.maximum(a[..., None], 1e-3), 0)

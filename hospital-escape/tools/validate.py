@@ -526,8 +526,10 @@ class Game:
         for model, sp in self.sc.get('sprites', {}).items():
             if isinstance(sp, dict) and sp.get('image'): arts.append((f'빌보드 {model}', sp['image']))
         for model, fc in self.sc.get('faces', {}).items():
-            for k in ('image', 'open', 'end'):
+            for k in ('image', 'open', 'end', 'top'):
                 if isinstance(fc, dict) and fc.get(k): arts.append((f'앞면 그림 {model}{"" if k == "image" else f"({k})"}', fc[k]))
+            if isinstance(fc, dict) and fc.get('box') and not fc.get('image'):
+                self.errors.append(f'그림 입힌 상자 {model}에 옆면 그림(image)이 없음')
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')

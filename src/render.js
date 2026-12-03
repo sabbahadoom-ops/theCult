@@ -698,7 +698,7 @@
         else if (o.box) this.drawAABB(o.box, cam);
         else if (o.obj.render === 'wall') continue;                    // 벽 그림은 drawWalls에서
         else if (o.obj.render === 'billboard') this.drawBillboard(o, cam);
-        else if (!this.drawFaceSprite(o, cam)) this.drawBox(o, cam);    // 그림이 있으면 그림, 없으면 색 상자
+        else if (!this.drawArtBox(o, cam) && !this.drawFaceSprite(o, cam)) this.drawBox(o, cam);   // 그림 입힌 상자 → 그림 판 → 색 상자
       }
     }
 
@@ -729,6 +729,104 @@
       const ahead = Math.min(0.45, hx * Math.abs(vx) / vl + hy * Math.abs(vy) / vl);
       this.drawBillboard(o, cam, false, Object.assign(img, { worldH: m.h }), flip, ahead);
       return true;
+    }
+
+    // 그림 입힌 상자 (faces.<model>.box, 지금은 침대): 칸에 고정된 상자의 긴 옆면·끝면·매트리스 윗면에 그림을 붙인다.
+    // 빌보드와 달리 어느 쪽에서 봐도, 돌거나 걸어도 물건이 돌지 않는다 (벽과 같은 방식). 그리는 건 drawAABB.
+    // object.facing은 발치 방향 (없으면 남쪽 — 머리가 북쪽). 긴 쪽이 발치 방향을 따라 눕는다
+    drawArtBox(o, cam) {
+      const art = HE.Art && HE.Art.box ? HE.Art.box(o.obj.model) : null;
+      if (!art) return false;
+      const m = HE.MODELS[o.obj.model] || DEFAULT_MODEL;
+      const facing = o.obj.facing || 'S';
+      const alongX = facing === 'E' || facing === 'W';
+      const len = Math.max(m.w, m.d), wid = Math.min(m.w, m.d);
+      const hx = (alongX ? len : wid) / 2, hy = (alongX ? wid : len) / 2;
+      // 머리 쪽이 두껍게 그린 벽이면 머리를 벽 면에 붙인다 (가운데 두면 머리판이 벽 두께 속에 묻힌다). 양쪽 다 벽이면 가운데
+      const thick = d => this.thick && this.thick[(o.y * this.fw + o.x) * 4 + HE.dirIndex(d)];
+      const off = thick(HE.opposite(facing)) && !thick(facing) ? Math.max(0, (this.wh || 0) + 0.01 - (0.5 - len / 2)) : 0;
+      const [fx, fy] = HE.DV[facing];
+      const cx = o.x + 0.5 + fx * off, cy = o.y + 0.5 + fy * off;
+      this.drawAABB({
+        x0: cx - hx, x1: cx + hx, y0: cy - hy, y1: cy + hy,
+        h: m.h, m, art, alongX, footPos: facing === 'N' || facing === 'W' ? -1 : 1, dark: o.dark, L: o.L,
+      }, cam);
+      return true;
+    }
+
+    // 그림 입힌 상자에서 광선이 면에 닿은 자리 → 어느 그림의 어느 세로줄인지.
+    //   a: 머리 0 → 발치 1, n: 옆면 그림이 뒤집히지 않고 보이는 쪽(머리가 왼쪽)이 1 — 윗면 그림의 아래쪽
+    artSpot(b, wx, wy) {
+      const ax = (wx - b.x0) / (b.x1 - b.x0), ay = (wy - b.y0) / (b.y1 - b.y0);
+      const along = b.alongX ? ax : ay, across = b.alongX ? ay : ax;
+      return { a: b.footPos > 0 ? along : 1 - along, n: b.alongX === (b.footPos > 0) ? across : 1 - across };
+    }
+
+    artSurf(b, wx, wy, isX) {
+      const A = b.art, p = this.artSpot(b, wx, wy);
+      if (isX !== b.alongX) return { img: A.side, u: A.headLeft ? p.a : 1 - p.a, end: false, T: 1 };   // 긴 옆면 (그림이 월드에 고정 — 반대편에서는 거울처럼)
+      const head = p.a < 0.5;
+      return { img: A.end || A.side, u: head ? p.n : 1 - p.n, end: true, T: head ? A.head : A.foot };   // 끝면: 바깥에서 볼 때 왼쪽 → 오른쪽
+    }
+
+    // 면 그림에서 높이 q(상자 높이 비율)의 점 → 그림 픽셀 자리 (투명하면 -1).
+    // 끝면은 매트리스 높이를 옆면 그림에 맞추고, 그 위는 틀 꼭대기(T)까지 늘리거나 줄인다
+    artSample(A, s, q) {
+      if (q < 0 || q > s.T) return -1;
+      let qi = q;
+      if (s.end) qi = q <= A.mat ? q * A.endMat / A.mat : A.endMat + (q - A.mat) * (1 - A.endMat) / (s.T - A.mat);
+      const img = s.img;
+      const tx = Math.min(img.w - 1, (s.u * img.w) | 0), ty = Math.min(img.h - 1, Math.max(0, ((1 - qi) * img.h) | 0));
+      const di = (ty * img.w + tx) * 4;
+      return img.data[di + 3] >= 128 ? di : -1;
+    }
+
+    // 그림 입힌 상자의 세로줄 하나. 점마다 광선을 따라 가까운 것부터: 들어가는 면의 그림 → (투명하면) 매트리스 윗면 →
+    // 안쪽에서 본 반대편 면의 그림 → 침대 밑 바닥의 그늘. 창살 사이로 매트리스가, 다리 사이로 반대편 다리와 그늘진 바닥이 보인다
+    artColumn(b, cam, sx, rx, ry, t1, tmax, zb, inX, outX, shade1, f1) {
+      const A = b.art, px = this.px, fog = b.dark ? this.fogD : this.fogN;
+      const hh = b.h * 2 * HW, zTop = -HW + hh, zMat = -HW + A.mat * hh;
+      const farOk = tmax < zb, tEnd = Math.min(tmax, zb);
+      const f2 = farOk ? this.fog(tmax, b.dark) : 0;
+      const shade2 = (outX ? this.L.wallSideShade : 1) * (1 - f2) * 0.72;   // 안쪽 면은 그늘
+      const s1 = this.artSurf(b, cam.x + rx * t1, cam.y + ry * t1, inX);
+      const s2 = farOk ? this.artSurf(b, cam.x + rx * tmax, cam.y + ry * tmax, outX) : null;
+      const top = A.top;
+      const yTop1 = HZ - zTop * F / t1, yTop2 = HZ - zTop * F / tEnd;
+      const ya = Math.max(0, Math.ceil(Math.min(yTop1, yTop2))), yb = Math.min(H - 1, Math.floor(HZ + HW * F / t1));
+      for (let y = ya; y <= yb; y++) {
+        const sl = (HZ - y - 0.5) / F;   // 광선이 거리 1만큼 갈 때 오르내리는 높이 (눈높이 0)
+        let src = null, di = this.artSample(A, s1, (sl * t1 + HW) / hh), sh = shade1, ff = f1;
+        if (di >= 0) src = s1.img.data;
+        if (!src && sl < 0 && zMat < 0) {
+          const tm = zMat / sl;
+          if (tm > t1 && tm < tEnd) {
+            const p = this.artSpot(b, cam.x + rx * tm, cam.y + ry * tm);
+            if (top) {
+              const tx = Math.min(top.w - 1, (p.a * top.w) | 0), ty = Math.min(top.h - 1, (p.n * top.h) | 0);
+              di = (ty * top.w + tx) * 4;
+              if (top.data[di + 3] >= 128) src = top.data;
+            } else {
+              di = this.artSample(A, { img: A.side, u: A.headLeft ? p.a : 1 - p.a, end: false, T: 1 }, A.mat - 0.04);   // 윗면 그림이 없으면 옆면 매트리스 천
+              if (di >= 0) src = A.side.data;
+            }
+            if (src) { ff = this.fog(tm, b.dark); sh = (1 - ff) * 1.05; }
+          }
+        }
+        if (!src && s2) {
+          di = this.artSample(A, s2, (sl * tmax + HW) / hh);
+          if (di >= 0) { src = s2.img.data; sh = shade2; ff = f2; }
+        }
+        const i = (y * W + sx) * 4;
+        if (!src) {
+          // 바닥이 상자 밑에서 보이면 (다리 사이) 그늘을 진다 — 물건이 바닥에 놓여 보이게
+          if (sl < 0) { const tf = -HW / sl; if (tf > t1 && tf < tEnd) { px[i] *= 0.55; px[i + 1] *= 0.55; px[i + 2] *= 0.55; } }
+          continue;
+        }
+        px[i] = src[di] * this.mulR * sh + fog[0] * ff;
+        px[i + 1] = src[di + 1] * this.mulG * sh + fog[1] * ff;
+        px[i + 2] = src[di + 2] * this.mulB * sh + fog[2] * ff;
+      }
     }
 
     // 오브젝트 상자 (그림이 없는 것): 모델 크기와 앞면 방향으로 상자를 만든다
@@ -793,6 +891,7 @@
           if (zTop < 0) this.plot(sx, HZ - zTop * F / t2, t2);
           continue;
         }
+        if (b.art) { this.artColumn(b, cam, sx, rx, ry, t1, tmax, zb, xAxis, tx2 < ty2, shade, f); continue; }
         // 윗면 (눈높이보다 낮은 상자만 보인다)
         if (zTop < 0) {
           const yTop2 = HZ - zTop * F / t2;

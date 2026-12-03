@@ -573,6 +573,8 @@
     "bed": {
       "image": "art/obj-bed.png",
       "end": "art/obj-bed-end.png",
+      "top": "art/obj-bed-top.png",
+      "box": true,
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     },
     "operating_table": {
@@ -3167,6 +3169,7 @@
           "object": {
             "render": "stack",
             "model": "bed",
+            "facing": "N",
             "blocking": true
           },
           "do": [
