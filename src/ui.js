@@ -214,6 +214,8 @@
       this.renderEnemies();
       this.audio && this.audio.play(b.boss ? 'battle:boss' : 'battle');
       this.shake();
+      // 등 뒤를 잡혔다: 화면 아래 가장자리가 붉게 (뒤에서 덮쳤다는 방향 신호)
+      if (b.surprise === 'enemy' && this.renderer) this.renderer.screenEffect('edge', now(), { side: 'back', kind: 'ambush' });
       await wait(380);
     }
 
@@ -329,6 +331,11 @@
       this.clueTimer = setTimeout(() => el.classList.remove('show'), 4200);
     }
 
+    // 떠도는 것의 신호가 온 쪽 (Game.threat): side front/back/left/right 가장자리를 잠깐 물들인다
+    threatCue(kind, side) {
+      this.renderer && this.renderer.screenEffect('edge', now(), { side, kind });
+    }
+
     flash(kind) {
       // 맞음(데미지 바닥 등)은 화면 전체가 아니라 가장자리만 붉게 — 렌더러의 테두리
       if (kind === 'hurt') { this.renderer && this.renderer.screenEffect('bleed', now()); return; }
@@ -385,6 +392,9 @@
       const ratio = Math.max(0, st.hp / st.maxHp);
       this.el.hpBar.style.width = `${ratio * 100}%`;
       this.el.hpMeter.classList.toggle('low', ratio < 0.3);
+      // 낮은 HP: 심장 박동 (화면 채도는 렌더러가 같은 값으로 뺀다)
+      const low = HE.lowHpLevel(st);
+      if (this.audio && this.audio.setLowHp && low !== this.lowHpSent) { this.lowHpSent = low; this.audio.setLowHp(low); }
       this.el.hpMeter.setAttribute('aria-valuenow', st.hp);
       this.el.hpNum.textContent = `${st.hp}/${st.maxHp}`;
       this.el.lv.textContent = st.lv;

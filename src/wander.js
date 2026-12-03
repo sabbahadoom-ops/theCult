@@ -190,7 +190,7 @@
         const noticed = !(w.calm > 0) && (dist <= (d.sense != null ? d.sense : 2) || (d.sight && this.inSight(fl, d, w, st.x, st.y, d.sight)));
         if (noticed && w.mode !== 'chase') {
           w.mode = 'chase'; w.lose = 0;
-          game.sfx('alert');
+          if (game.threat) game.threat('alert', w.x, w.y); else game.sfx('alert');   // 어느 쪽에서 알아챘는지 소리·화면 가장자리로
           game.toast(d.alert || '무언가가 이쪽을 알아챘다.', 'bad');
           game.pt('wander', 'alert', st.floor, w.party);
         } else if (w.mode === 'chase') {
@@ -272,6 +272,7 @@
         const dist = this.pathDist(fl, d, w.x, w.y, st.x, st.y, 6);
         if (dist <= 3 && !w.heard && !this.lineOfSight(fl, st.x, st.y, w.x, w.y)) {
           w.heard = true;
+          if (game.threat) game.threat('noise', w.x, w.y);   // 그쪽에서 발소리 (좌우·등 뒤) + 화면 가장자리
           if (d.noise) game.toast(d.noise, 'note');
         } else if (dist > 5) w.heard = false;
       }

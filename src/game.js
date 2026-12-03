@@ -116,6 +116,18 @@
     }
     pt(fn, ...args) { if (this.playtest && this.playtest[fn]) this.playtest[fn](...args); }
     sfx(name) { this.audio && this.audio.play(name); }
+    // 떠도는 것이 낸 신호(kind: alert 알아챔 | noise 가까운 소리)가 어느 쪽에서 왔는지 알린다:
+    // 소리는 그 방향 좌우로 싣고(등 뒤면 먹먹하게), 화면은 그쪽 가장자리를 잠깐 물들인다 (등 뒤는 아래, 앞은 위)
+    threat(kind, x, y) {
+      const rel = HE.relDir(this.state, x, y);
+      const opt = { pan: rel.pan * 0.85, behind: rel.side === 'back' };
+      if (this.audio) {
+        if (kind === 'alert') this.audio.play('alert', 0, opt);
+        else for (const k of [0, 0.42]) this.audio.play('step:far', k, Object.assign({ gain: 0.45 }, opt));   // 어딘가의 발소리 두 번
+      }
+      this.ui.threatCue && this.ui.threatCue(kind, rel.side);
+      return rel;
+    }
     toast(text, kind) { this.ui.toast && this.ui.toast(text, kind); }
 
     onFloorChange(initial) {

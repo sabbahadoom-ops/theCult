@@ -15,7 +15,8 @@
   // 빌보드가 바라보는 자리: 내가 선 칸의 중심 (카메라는 그보다 조금 뒤에 있어서, 돌 때 카메라를 보면 판이 따라 돈다)
   const stand = cam => (cam.cx != null ? { x: cam.cx, y: cam.cy } : cam);
   const SWAP_MS = 450;   // 몬스터 그림이 상태에 따라 바뀔 때 섞는 시간
-  const KNOCK_MS = 300;  // 맞고 뒤로 밀린 몬스터가 제자리로 돌아오는 시간 (1인칭 넉백)
+  const KNOCK_MS = 300;
+  const EDGE_MS = 1100;  // 위험이 온 쪽 가장자리 표시가 걷히는 시간 (떠도는 것의 소리·알아챔, 기습)  // 맞고 뒤로 밀린 몬스터가 제자리로 돌아오는 시간 (1인칭 넉백)
   const GLIDE_MS = 420;  // 떠도는 실루엣이 한 칸 미끄러지는 시간 (플레이어 걸음보다 느릿하게)
   const VANISH_MS = 900; // 환영이 흩어지는 시간
   const EYE = [215, 50, 36];
@@ -1323,8 +1324,13 @@
     // 전투 밖(데미지 바닥)에서도 같은 테두리를 쓴다
     drawScreenFx(t) {
       const ease = k => 1 - (1 - k) * (1 - k);
-      this.screenFx = this.screenFx.filter(f => t - f.t0 < 520);
+      this.screenFx = this.screenFx.filter(f => t - f.t0 < (f.kind === 'edge' ? EDGE_MS : 520));
       for (const f of this.screenFx) {
+        if (f.kind === 'edge') {   // 위험이 온 쪽 가장자리: 빠르게 번졌다가 천천히 걷힌다
+          const age = t - f.t0, k = f.info.kind, env = age < 90 ? age / 90 : 1 - (age - 90) / (EDGE_MS - 90);
+          this.edgeGlow(f.info.side, k === 'noise' ? [96, 128, 214] : [210, 28, 20], (k === 'noise' ? 0.45 : k === 'ambush' ? 0.75 : 0.55) * env);
+          continue;
+        }
         if (f.kind !== 'claw' && f.kind !== 'bleed') continue;
         const age = t - f.t0, sp = f.info.special;
         const draw = ease(Math.min(1, age / 130)), fade = age < 160 ? 1 : 1 - (age - 160) / 360;
@@ -1367,6 +1373,44 @@
       const px = this.px;
       for (let i = 0; i < px.length; i += 4) { px[i] += (c[0] - px[i]) * a; px[i + 1] += (c[1] - px[i + 1]) * a; px[i + 2] += (c[2] - px[i + 2]) * a; }
     }
+    // 한쪽 가장자리만 물들인다. side: left · right · front(위) · back(아래 — 등 뒤)
+    edgeGlow(side, c, a) {
+      if (a <= 0) return;
+      const px = this.px, horiz = side === 'left' || side === 'right', band = horiz ? 96 : 72;
+      const x0 = side === 'right' ? W - band : 0, x1 = side === 'left' ? band : W;
+      const y0 = side === 'back' ? H - band : 0, y1 = side === 'front' ? band : H;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const d = side === 'left' ? x : side === 'right' ? W - 1 - x : side === 'front' ? y : H - 1 - y;
+        const k = a * (1 - d / band) * (1 - d / band);
+        const i = (y * W + x) * 4;
+        px[i] += (c[0] - px[i]) * k; px[i + 1] += (c[1] - px[i + 1]) * k; px[i + 2] += (c[2] - px[i + 2]) * k;
+      }
+    }
+
+    // 낮은 HP (HE.lowHpLevel): 화면 채도를 빼되 붉은 것(피·눈·비상등)은 남기고, 심장 박동에 맞춰 가장자리가 검붉게 뛴다
+    drawLowHp(t) {
+      const target = HE.lowHpLevel(this.game.state);
+      const dt = this.lowT != null ? HE.clamp(t - this.lowT, 0, 100) : 0;
+      this.lowT = t;
+      this.lowK = (this.lowK || 0) + (target - (this.lowK || 0)) * Math.min(1, dt / 500);
+      if (this.lowK < 0.01) return;
+      const K = this.lowK * 0.85, px = this.px;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        const L = 0.3 * r + 0.59 * g + 0.11 * b;
+        const red = (r - (g > b ? g : b)) / 70;
+        const k = red > 0 ? K * (1 - (red < 1 ? red : 1)) : K;
+        px[i] = r + (L - r) * k; px[i + 1] = g + (L - g) * k; px[i + 2] = b + (L - b) * k;
+      }
+      // 맥박: 소리의 박동 시각(Audio.beats)에 맞춘다. 소리가 꺼져 있으면 같은 빠르기로 혼자 뛴다
+      const a = this.game.audio, beats = a && a.ctx && a.enabled ? a.beats : null;
+      let age = null;
+      if (beats) for (const bt of beats) if (bt <= t) age = t - bt;
+      if (age == null || age > 2000) age = t % (60000 / HE.heartBpm(target || this.lowK));
+      const pulse = Math.min(1, Math.exp(-age / 110) + (age > 150 ? 0.6 * Math.exp(-(age - 150) / 110) : 0));
+      this.vignette([110, 0, 0], this.lowK * (0.2 + 0.32 * pulse));
+    }
+
     // 화면 가장자리를 물들인다 (가운데로 갈수록 옅게)
     vignette(c, a) {
       if (a <= 0) return;
@@ -1382,6 +1426,7 @@
 
     // 마지막 한 번: 디더링 또는 화면 필터 (설정 › 화면 필터, 시험 중)
     postProcess() {
+      this.drawLowHp(this.now);
       if (this.filter && this.filter !== 'none') this.applyFilter(this.filter);
       else if (this.dither) this.applyDither();
     }

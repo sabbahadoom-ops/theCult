@@ -28,7 +28,7 @@ src/
   scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
   automap.js    자동 지도
-  audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)·큰 타격 때 드론 누르기(duck)·맞을 때 먹먹함(muffle)
+  audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)·큰 타격 때 드론 누르기(duck)·맞을 때 먹먹함(muffle)·좌우 소리(pan)·낮은 HP 심장 박동
   ui.js         대사창·선택지·전투 명령·토스트·메뉴·타이틀/게임 오버/엔딩 카드
   input.js      키보드·터치 패드
   main.js       부팅
@@ -171,6 +171,12 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 맞을 때 화면 전체를 칠하지 않는다: 할퀸 자국 + 가장자리 붉은 테두리 (`Renderer.drawScreenFx`). 데미지 바닥도 같은 테두리 (`UI.flash('hurt')`).
 - 드론 누르기 (`Audio.duck`): 등급 1·2와 보스를 칠 때 배경 드론 버스(`bg`)를 순간 내렸다가 되돌리고, 타격음은 `Audio.DUCK_LEAD`(25ms) 늦게 내서 빈자리에 떨어지게 한다. short (급소·약점·보스) 0.15배·0.12초 유지·0.5초 복귀, long (마지막 일격) 0.05배·0.22초·0.8초.
 - 먹먹함 (`Audio.muffle`): 전체 출력 뒤의 로우패스(`lp`, 평소에는 나이퀴스트까지 열려 소리가 그대로 지나감)를 첫 타격음(30ms)이 지난 뒤 내렸다가 주파수 비율로 고르게 되돌린다. normal 420Hz·0.2초 유지·0.4초 복귀, big (주술 강공격) 260Hz·0.32초·0.6초, light (방어 중·데미지 바닥) 900Hz·0.12초·0.3초. 의례의 대가는 뒤따르는 의례 소리를 가리지 않게 뺀다.
+
+## 위험 신호 (`HE.lowHpLevel`, `HE.relDir`, `Game.threat`)
+
+- 낮은 HP: `HE.lowHpLevel(state)`는 HP 비율이 `HE.LOW_HP[0]`(35%) 아래로 내려가면 0에서 올라 `HE.LOW_HP[1]`(10%)에서 1 (쓰러짐·엔딩은 0). 렌더러는 이 값을 0.5초에 걸쳐 따라가며(`Renderer.drawLowHp`, 후처리 맨 앞) 채도를 최대 85% 빼되 붉은 점(빨강이 초록·파랑보다 70 넘게 큼)은 남기고, 가장자리를 검붉게 물들여 심장 박동에 맞춰 뛰게 한다. 소리는 `UI.update`가 `Audio.setLowHp`로 넘기고, 박동(`HE.heartBpm` 66→120회/분, 크기도 커짐)을 50ms 타이머로 0.2초 앞까지 잡아 둔다. 박동 시각은 `Audio.beats`(performance.now 기준)에 남겨 화면 맥박을 맞추고, 소리가 꺼져 있으면 화면은 같은 빠르기로 혼자 뛴다. 박동 소리는 `data/sfx.json`의 `heartbeat`가 있으면 그것, 없으면 합성(낮은 사인 쿵-쿵 + 둔탁한 노이즈). 심장 박동 버스는 드론 누르기를 받지 않고 먹먹함은 받는다.
+- 방향: `HE.relDir(state, x, y)` → 플레이어가 보는 쪽 기준 `fwd`·`right`·`pan`(-1~1)·`side`(front/back/left/right, 앞뒤와 좌우 중 큰 쪽). `Game.threat(kind, x, y)`는 떠도는 것의 신호를 그 방향으로 낸다: alert(알아챔)는 `alert` 효과음, noise(3걸음 안에 있는데 안 보임)는 `step:far`(발소리 샘플을 작게) 두 번. 좌우는 `StereoPannerNode`(0.85배), 등 뒤면 900Hz 로우패스로 먹먹하게 (`Audio.route`). 화면은 `UI.threatCue` → 렌더러 `edge` 연출이 그쪽 가장자리를 `EDGE_MS`(1.1초) 동안 물들인다 — 알아챔 붉게, 소리 푸르게, 등 뒤는 아래·앞은 위.
+- 기습(등 뒤에서 부딪힘): 전투 시작 때 화면 아래 가장자리를 진하게 붉힌다 (`UI.battleStart`).
 
 ## 시나리오 데이터에 추가한 선택 필드
 

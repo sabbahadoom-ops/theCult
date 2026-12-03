@@ -1217,3 +1217,31 @@ test('효과음: 코드가 부르는 이름은 data/sfx.json 샘플이나 합성
     for (const f of d.files) assert.ok(fs.existsSync(path.join(root, 'hospital-escape', f)), `${f}이 없다`);
   }
 });
+
+test('위험 신호: 방향(relDir)과 낮은 HP 정도(lowHpLevel)', () => {
+  const st = { x: 5, y: 5, dir: 'N' };
+  assert.equal(HE.relDir(st, 5, 3).side, 'front');
+  assert.equal(HE.relDir(st, 5, 7).side, 'back');
+  assert.equal(HE.relDir(st, 7, 5).side, 'right');
+  assert.ok(HE.relDir(st, 7, 5).pan > 0.99 && HE.relDir(st, 3, 5).pan < -0.99);
+  assert.equal(HE.relDir({ x: 5, y: 5, dir: 'E' }, 5, 3).side, 'left');   // 동쪽을 보면 북쪽은 왼쪽
+  assert.equal(HE.lowHpLevel({ hp: 50, maxHp: 50 }), 0);
+  assert.equal(HE.lowHpLevel({ hp: 18, maxHp: 50 }), 0);   // 35% 아래부터
+  const mid = HE.lowHpLevel({ hp: 11, maxHp: 50 });
+  assert.ok(mid > 0 && mid < 1);
+  assert.equal(HE.lowHpLevel({ hp: 5, maxHp: 50 }), 1);
+  assert.equal(HE.lowHpLevel({ hp: 0, maxHp: 50 }), 0);    // 쓰러지면 멈춘다
+  assert.equal(HE.lowHpLevel({ hp: 3, maxHp: 50, ended: 'escape' }), 0);
+  assert.ok(HE.heartBpm(1) > HE.heartBpm(0));
+});
+
+test('위험 신호: 떠도는 것의 신호는 온 쪽을 UI에 알린다 (Game.threat)', () => {
+  const { game, ui } = newGame();
+  const cues = [];
+  ui.threatCue = (kind, side) => cues.push([kind, side]);
+  const st = game.state;
+  const [bx, by] = HE.DV[HE.opposite(st.dir)], [rx, ry] = HE.DV[HE.turnDir(st.dir, 1)];
+  game.threat('noise', st.x + bx * 2, st.y + by * 2);
+  game.threat('alert', st.x + rx, st.y + ry);
+  assert.deepEqual(cues, [['noise', 'back'], ['alert', 'right']]);
+});

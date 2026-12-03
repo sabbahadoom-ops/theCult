@@ -26,6 +26,8 @@
       this.floor = null;
       this.dark = false;
       this.samples = {};   // 이름 → { gain, vary, raw: [ArrayBuffer], buffers: [AudioBuffer] }
+      this.lowHp = 0;      // 낮은 HP 정도 (심장 박동)
+      this.beats = [];     // 최근에 잡아 둔 심장 박동 시각 (performance.now 기준 ms) — 렌더러가 화면 맥박을 맞춘다
     }
 
     // 효과음 샘플을 받아 둔다 (부팅 때, 기다리지 않는다). 디코드는 소리를 켤 때(init) — AudioContext가 그때 생긴다.
@@ -59,9 +61,20 @@
       }
     }
 
+    // 소리를 내보낼 곳. opt: { pan: -1 왼쪽 ~ 1 오른쪽, gain: 크기 배율, behind: 등 뒤라 먹먹하게, out: 보낼 노드 }
+    route(opt) {
+      const c = this.ctx;
+      let out = (opt && opt.out) || this.master;
+      if (!opt) return out;
+      if (opt.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = HE.clamp(opt.pan, -1, 1); p.connect(out); out = p; }
+      if (opt.behind) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(out); out = f; }
+      if (opt.gain != null && opt.gain !== 1) { const g = c.createGain(); g.gain.value = opt.gain; g.connect(out); out = g; }
+      return out;
+    }
+
     // 샘플이 있으면 재생하고 true. vary: 칠 때마다 높낮이를 조금씩 흔든다 (발소리·타격이 똑같이 들리지 않게)
-    // delay: 몇 초 뒤에 낼지 (드론을 누른 빈자리에 타격음이 떨어지게)
-    playSample(name, delay = 0) {
+    // delay: 몇 초 뒤에 낼지 (드론을 누른 빈자리에 타격음이 떨어지게). opt: route 참고
+    playSample(name, delay = 0, opt) {
       const e = this.samples[name];
       if (!e || !e.buffers.length) return false;
       const c = this.ctx, src = c.createBufferSource();
@@ -69,7 +82,7 @@
       if (e.vary) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * e.vary;
       const g = c.createGain();
       g.gain.value = e.gain;
-      src.connect(g); g.connect(this.master);
+      src.connect(g); g.connect(this.route(opt));
       src.start(c.currentTime + 0.005 + delay);
       return true;
     }
@@ -114,6 +127,11 @@
       this.drone.gain.setTargetAtTime(0.16, c.currentTime, 1.5);
       this.applyDrone();
       this.decodeAll();
+      // 심장 박동 버스 (낮은 HP). 드론 누르기는 받지 않고 먹먹함은 받는다
+      this.hb = c.createGain();
+      this.hb.gain.value = 0;
+      this.hb.connect(this.master);
+      this.setLowHp(this.lowHp);
     }
 
     setEnabled(v) {
@@ -171,7 +189,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(peak, t + a);
       g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
-      node.connect(g); g.connect(this.master);
+      node.connect(g); g.connect(this.out || this.master);
       return g;
     }
     noise(t, dur, type, freq, peak, q = 1) {
@@ -193,16 +211,65 @@
     }
 
     // name: 'hit:slash'처럼 세부 이름이면 그 샘플 → 앞부분('hit') 샘플 → 앞부분 합성음 순서로 찾는다. delay: 몇 초 뒤에
-    play(name, delay = 0) {
+    // opt: { pan, gain, behind } — 떠도는 것의 소리를 그 방향에서 들리게 (route)
+    play(name, delay = 0, opt) {
       if (!this.ctx || !this.enabled) return;
-      if (this.playSample(name, delay)) return;
+      if (this.playSample(name, delay, opt)) return;
       const head = name.split(':')[0];
-      if (head !== name && this.playSample(head, delay)) return;
-      this.synth(head, delay);
+      if (head !== name && this.playSample(head, delay, opt)) return;
+      this.synth(head, delay, opt);
     }
 
-    synth(name, delay = 0) {
-      const t = this.ctx.currentTime + 0.01 + delay;
+    synth(name, delay = 0, opt) {
+      this.out = opt ? this.route(opt) : null;   // env가 여기로 보낸다
+      try { this.synthAt(name, this.ctx.currentTime + 0.01 + delay); } finally { this.out = null; }
+    }
+
+    // ---------------------------------------------------------------- 심장 박동 (낮은 HP)
+    // level 0~1 (HE.lowHpLevel). 0보다 크면 박동을 미리 잡아 두는 타이머가 돌고, 낮을수록 빠르고 크다
+    setLowHp(level) {
+      this.lowHp = level || 0;
+      const c = this.ctx;
+      if (!c || !this.hb) return;
+      this.hb.gain.setTargetAtTime(this.lowHp > 0 ? 0.35 + 0.5 * this.lowHp : 0, c.currentTime, this.lowHp > 0 ? 0.3 : 0.6);
+      if (this.lowHp > 0 && !this.hbTimer) {
+        this.nextBeat = c.currentTime + 0.15;
+        this.hbTimer = root.setInterval(() => this.hbTick(), 50);
+      }
+    }
+    hbTick() {
+      const c = this.ctx;
+      if (!c || !(this.lowHp > 0)) { root.clearInterval(this.hbTimer); this.hbTimer = null; return; }
+      while (this.nextBeat < c.currentTime + 0.2) {
+        const t = Math.max(this.nextBeat, c.currentTime + 0.01);
+        this.beatAt(t);
+        this.beats.push(root.performance.now() + (t - c.currentTime) * 1000);
+        if (this.beats.length > 4) this.beats.shift();
+        this.nextBeat = t + 60 / HE.heartBpm(this.lowHp);
+      }
+    }
+    // 쿵-쿵 한 번. data/sfx.json에 heartbeat가 있으면 그 샘플, 없으면 합성 (낮은 사인 + 둔탁한 노이즈)
+    beatAt(t) {
+      const c = this.ctx, e = this.samples.heartbeat;
+      if (e && e.buffers.length) {
+        const src = c.createBufferSource(), g = c.createGain();
+        src.buffer = e.buffers[0]; g.gain.value = e.gain;
+        src.connect(g); g.connect(this.hb); src.start(t);
+        return;
+      }
+      this.out = this.hb;
+      try {
+        for (const [dt, k] of [[0, 1], [0.15, 0.62]]) {
+          const o = c.createOscillator(); o.type = 'sine';
+          o.frequency.setValueAtTime(68, t + dt); o.frequency.exponentialRampToValueAtTime(40, t + dt + 0.12);
+          this.env(o, t + dt, 0.012, 0.9 * k, 0.17);
+          o.start(t + dt); o.stop(t + dt + 0.25);
+          this.noise(t + dt, 0.06, 'lowpass', 240, 0.4 * k);
+        }
+      } finally { this.out = null; }
+    }
+
+    synthAt(name, t) {
       switch (name) {
         case 'step': this.noise(t, 0.07, 'bandpass', 260 + Math.random() * 160, 0.35, 1.2); break;
         case 'bump': this.tone(t, 70, 0.14, 'sine', 0.35); this.noise(t, 0.08, 'lowpass', 300, 0.25); break;
