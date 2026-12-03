@@ -587,6 +587,41 @@
       "image": "art/obj-specimen_jar.png",
       "worldH": 0.48,
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "mop_bucket": {
+      "image": "art/obj-mop_bucket.png",
+      "worldH": 0.5,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "ticket_machine": {
+      "image": "art/obj-ticket_machine.png",
+      "worldH": 0.7,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "wet_floor_sign": {
+      "image": "art/obj-wet_floor_sign.png",
+      "worldH": 0.34,
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "patient409": {
+      "image": "art/obj-patient409.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "old_woman": {
+      "image": "art/obj-old_woman.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "doctor": {
+      "image": "art/obj-doctor.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "clerk": {
+      "image": "art/obj-clerk.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "outpatient": {
+      "image": "art/obj-outpatient.png",
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
   "faces": {
@@ -745,6 +780,74 @@
     },
     "privacy_curtain": {
       "image": "art/obj-privacy_curtain.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "toilet_stall": {
+      "image": "art/obj-toilet_stall.png",
+      "box": true,
+      "depth": 1.1,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "pos_counter": {
+      "image": "art/obj-pos_counter.png",
+      "top": "art/obj-pos_counter-top.png",
+      "box": true,
+      "depth": 0.5,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "pharmacy_counter": {
+      "image": "art/obj-pharmacy_counter.png",
+      "top": "art/obj-pharmacy_counter-top.png",
+      "box": true,
+      "depth": 0.55,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "office_desk": {
+      "image": "art/obj-office_desk.png",
+      "top": "art/obj-office_desk-top.png",
+      "box": true,
+      "depth": 0.6,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "snack_rack": {
+      "image": "art/obj-snack_rack.png",
+      "box": true,
+      "depth": 0.6,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "drink_cooler": {
+      "image": "art/obj-drink_cooler.png",
+      "box": true,
+      "depth": 1.1,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "medicine_shelf": {
+      "image": "art/obj-medicine_shelf.png",
+      "box": true,
+      "depth": 0.4,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "nightstand": {
+      "image": "art/obj-nightstand.png",
+      "top": "art/obj-nightstand-top.png",
+      "box": true,
+      "depth": 0.95,
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "wall_sink": {
+      "image": "art/obj-wall_sink.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "urinal": {
+      "image": "art/obj-urinal.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "hand_dryer": {
+      "image": "art/obj-hand_dryer.png",
+      "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
+    },
+    "shower_head": {
+      "image": "art/obj-shower_head.png",
       "credit": "ChatGPT로 생성 (사용자 제공), tools/cut_objects.py로 잘라 냄"
     }
   },
@@ -1738,7 +1841,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "lab_desk",
+            "model": "office_desk",
             "blocking": true
           }
         },
@@ -2376,7 +2479,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "medicine_shelf",
             "blocking": true
           },
           "do": [
@@ -2420,7 +2523,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "nightstand",
             "blocking": true
           },
           "do": [
@@ -2510,7 +2613,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "nightstand",
             "blocking": true
           },
           "do": [
@@ -3030,7 +3133,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "lab_desk",
+            "model": "office_desk",
             "blocking": true
           }
         },
@@ -3052,7 +3155,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "shelf",
+            "model": "medicine_shelf",
             "blocking": true
           }
         },
@@ -3063,7 +3166,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "shelf",
+            "model": "medicine_shelf",
             "blocking": true
           }
         },
@@ -3175,6 +3278,75 @@
               ]
             }
           ]
+        },
+        "shower_w": {
+          "at": [
+            7,
+            10
+          ],
+          "object": {
+            "render": "wall",
+            "model": "shower_head",
+            "blocking": false,
+            "facing": "E"
+          }
+        },
+        "shower_sw": {
+          "at": [
+            7,
+            11
+          ],
+          "object": {
+            "render": "wall",
+            "model": "shower_head",
+            "blocking": false,
+            "facing": "E"
+          }
+        },
+        "dryer_shower": {
+          "at": [
+            9,
+            10
+          ],
+          "object": {
+            "render": "wall",
+            "model": "hand_dryer",
+            "blocking": false,
+            "facing": "W"
+          }
+        },
+        "wet_sign_shower": {
+          "at": [
+            8,
+            11
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "wet_floor_sign",
+            "blocking": true
+          }
+        },
+        "mop_linen": {
+          "at": [
+            1,
+            9
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "mop_bucket",
+            "blocking": true
+          }
+        },
+        "nightstand_301": {
+          "at": [
+            1,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "nightstand",
+            "blocking": true
+          }
         }
       }
     },
@@ -4275,7 +4447,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "lab_desk",
+            "model": "office_desk",
             "blocking": true
           }
         },
@@ -4562,7 +4734,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "shelf",
+            "model": "medicine_shelf",
             "blocking": true
           },
           "do": [
@@ -4790,7 +4962,7 @@
           "trigger": "examine",
           "object": {
             "render": "stack",
-            "model": "shelf",
+            "model": "snack_rack",
             "blocking": true
           },
           "do": [
@@ -5231,7 +5403,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "lab_desk",
+            "model": "office_desk",
             "blocking": true
           }
         },
@@ -5253,7 +5425,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "cabinet",
+            "model": "medicine_shelf",
             "blocking": true
           }
         },
@@ -5264,7 +5436,7 @@
           ],
           "object": {
             "render": "stack",
-            "model": "vending_machine",
+            "model": "drink_cooler",
             "blocking": true
           }
         },
@@ -5430,6 +5602,112 @@
               }
             }
           ]
+        },
+        "stall_toilet_w": {
+          "at": [
+            0,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "toilet_stall",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "stall_toilet_e": {
+          "at": [
+            1,
+            7
+          ],
+          "object": {
+            "render": "stack",
+            "model": "toilet_stall",
+            "blocking": true,
+            "orient": "S"
+          }
+        },
+        "urinal_toilet": {
+          "at": [
+            0,
+            8
+          ],
+          "object": {
+            "render": "wall",
+            "model": "urinal",
+            "blocking": false,
+            "facing": "E"
+          }
+        },
+        "sink_toilet": {
+          "at": [
+            1,
+            9
+          ],
+          "object": {
+            "render": "wall",
+            "model": "wall_sink",
+            "blocking": false,
+            "facing": "N"
+          }
+        },
+        "wet_sign_toilet": {
+          "at": [
+            2,
+            9
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "wet_floor_sign",
+            "blocking": true
+          }
+        },
+        "counter_store": {
+          "at": [
+            4,
+            10
+          ],
+          "object": {
+            "render": "stack",
+            "model": "pos_counter",
+            "blocking": true,
+            "orient": "W"
+          }
+        },
+        "counter_pharmacy_w": {
+          "at": [
+            0,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "pharmacy_counter",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "counter_pharmacy_e": {
+          "at": [
+            1,
+            4
+          ],
+          "object": {
+            "render": "stack",
+            "model": "pharmacy_counter",
+            "blocking": true,
+            "orient": "N"
+          }
+        },
+        "ticket_reception": {
+          "at": [
+            6,
+            5
+          ],
+          "object": {
+            "render": "billboard",
+            "model": "ticket_machine",
+            "blocking": true
+          }
         }
       }
     }

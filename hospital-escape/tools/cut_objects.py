@@ -31,15 +31,16 @@ SHEETS = {
     'objects-e.png': ['lab_desk@top', 'lab_desk', 'reception_desk@top', 'reception_desk', 'instrument_cart@top', 'instrument_cart'],
     # 병원 소품 (art/REQUESTS.md 시트 F·G·H·I). 파일이 없으면 건너뛴다
     'objects-f.png': ['document_stack@top', 'document_stack', 'crash_cart@top', 'crash_cart', 'waiting_chairs@top', 'waiting_chairs'],
-    'objects-g.png': ['wheelchair', 'iv_pole', 'oxygen_tank', 'waste_bin', 'laundry_cart', 'specimen_jar'],   # 빌보드 (sprites)
+    'objects-g.png': ['wheelchair', 'iv_pole', 'oxygen_tank', 'waste_bin', 'laundry_cart', None],   # 빌보드 (sprites). 표본 병은 시트 N 것으로 바꿨다
     'objects-h.png': ['gurney@top', 'gurney', 'gurney@end'],
     'objects-i.png': ['xray_viewer', 'wall_clock', 'bulletin_board', 'fire_extinguisher', 'privacy_curtain', 'bedside_items'],
-    # 방 종류별 소품·NPC (art/REQUESTS.md 시트 J·K·L·M, 아직 받지 않음). 받으면 INNER_BG·MERGE는 그림을 보고 정한다
-    #   (세면대·유리 냉장고·유리 칸막이·회색 옷은 바탕색과 가까워 INNER_BG가 지울 수 있다)
+    # 방 종류별 소품·NPC (art/REQUESTS.md 시트 J·K·L·M, 2026-12-03 받음)
     'objects-j.png': ['toilet_stall', 'wall_sink', 'urinal', 'hand_dryer', 'mop_bucket', 'shower_head'],
     'objects-k.png': ['pos_counter@top', 'pos_counter', 'pharmacy_counter@top', 'pharmacy_counter', 'office_desk@top', 'office_desk'],
     'objects-l.png': ['snack_rack', 'drink_cooler', 'medicine_shelf', 'ticket_machine', 'wet_floor_sign', 'basket_stack'],
     'objects-m.png': ['patient409', 'old_woman', 'doctor', 'clerk', 'outpatient'],   # NPC (sprites.<모델>.image)
+    # 시트 N (부탁 목록 밖, 사용자가 더 만들어 줌): 협탁 윗면·정면, 손가락 일곱 개인 표본 병 (시트 G 것을 바꾼다)
+    'objects-n.png': ['nightstand@top', 'nightstand', 'specimen_jar'],
 }
 # 가까이 붙은 조각을 한 타일로 묶는 거리(점). 협탁 소품(라디오·컵·꽃병)처럼 여러 조각인 타일, 링거 줄처럼 끊겨 보일 수 있는 가는 부분
 MERGE = {'objects-g.png': 25, 'objects-i.png': 41}
@@ -49,7 +50,7 @@ HOLES = {'objects-d.png', 'objects-e.png'}
 # 물건에 갇힌 바탕을 더 꼼꼼히 지우는 시트 (clear_inner_bg): 바퀴살 사이, 들것 X자 틀, 산소통 틀 안, 커튼 고리 사이,
 # 링거 줄 고리 안. 회색 바탕 조각은 좁은 틈(바탕색에서 조금 먼 가장자리)까지, 그늘·빛 번짐으로 바탕보다 밝거나 어두워진
 # 곳은 매끈하게 이어지는 무채색만 따라가 지운다. 유리·거울·필름이 회색인 시트(c 텔레비전·모니터·거울)에는 쓰지 않는다
-INNER_BG = {'objects-f.png', 'objects-g.png', 'objects-h.png', 'objects-i.png'}
+INNER_BG = {'objects-f.png', 'objects-g.png', 'objects-h.png', 'objects-i.png', 'objects-j.png', 'objects-l.png', 'objects-n.png'}
 
 # 잘라 낸 상자 안에서 다시 남길 부분 [왼, 위, 오른, 아래] (0~1). 윗면 그림에서 틀 밖으로 늘어진 끈·사슬을 빼고 바닥 면만 남긴다
 TRIM = {
