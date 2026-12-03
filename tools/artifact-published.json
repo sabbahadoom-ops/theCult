@@ -1,7 +1,7 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796293676-54da",
+    "version": "1796297921-da96",
     "publishedAt": "2026-12-03",
     "files": {
       "index.html": {
@@ -17,12 +17,12 @@
         "sha256": "5689b4a64eeff6e2e347b50404586be5ebda7b642481a8828f259404553cb415"
       },
       "src/map.js": {
-        "bytes": 10609,
-        "sha256": "466b4c78ea6bdb123cee9860542c81baca4afdc0323b134d216ae01ec3754896"
+        "bytes": 10789,
+        "sha256": "655225aa0e57d9ac5d1fa1d77d35376f314cdd1774e5f25cfb8912df5c938842"
       },
       "src/rules.js": {
-        "bytes": 15811,
-        "sha256": "a991fa9e3e9707c98d04463a7f4624fa82b4b8b4cbbc41fc3dad8cc848de6ca0"
+        "bytes": 16174,
+        "sha256": "85bf25b0c335628c0e6374e906e2b9aa52de5a04d8a866b00c09de46b04b4241"
       },
       "src/script.js": {
         "bytes": 4244,
@@ -33,8 +33,8 @@
         "sha256": "118f95f1744c52e8f109df1a86cf3a2f77d4f5f7c1595a5319c84e4caab5c091"
       },
       "src/game.js": {
-        "bytes": 33009,
-        "sha256": "7f49ffe7fd2dc5a6307d860122c3999c1be86d8c548ae5a726438d8a5d6d8c6e"
+        "bytes": 33186,
+        "sha256": "c1424949c1300b64aeaf5325cb70741038b9334f83d204a6b2fc7ebf5fd27c87"
       },
       "src/wander.js": {
         "bytes": 16945,
@@ -53,8 +53,8 @@
         "sha256": "eaacc53cab0ce802524522c3eb704114de8db1c6b65e4209c351256fa2050ef7"
       },
       "src/art.js": {
-        "bytes": 31442,
-        "sha256": "4809257da1c556832b3506f386ca22e92ea3ccddb1e23d014c8771c122d7076a"
+        "bytes": 36836,
+        "sha256": "a4bbdb1dd2e0606af5beb5e71a5d98e14d69eb01e21f911685eec034a4307ab0"
       },
       "src/scenes.js": {
         "bytes": 22814,
@@ -85,8 +85,8 @@
         "sha256": "db60e557c1bff589443263016ce4b55bd817bd2d67d506419b89c21129e8c7ee"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 142689,
-        "sha256": "90af55d31ab91b9617cecad637c9aa9d7cdf895bfdfedef3dade3b10c76756ec"
+        "bytes": 156876,
+        "sha256": "1d145d62a13d7992e13a5257cab04339a9c92e0cacab9a9415f753e9da278ecc"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
