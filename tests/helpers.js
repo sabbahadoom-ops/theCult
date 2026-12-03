@@ -24,6 +24,14 @@ function loadWorld(dir) {
   return HE.buildWorld(sc, maps);
 }
 
+// 테스트용 게임: 애니메이션 없이, 저장은 게임마다 따로. opts는 Game 설정에 더한다 (encMode, playtest, saveStore …)
+function makeGame(world, seed = 1, opts = {}) {
+  const HE = globalThis.HE, ui = new MockUI();
+  const game = new HE.Game(world, ui, Object.assign({ animate: false, saveStore: HE.makeSaveStore('test-' + Math.random()) }, opts));
+  game.newGame(seed);
+  return { game, ui, st: game.state };
+}
+
 // 선택지는 want 목록(접두어 일치)에서 고르고, 없으면 취소 선택지(그만둔다)를 고른다.
 class MockUI {
   constructor() {
@@ -159,4 +167,4 @@ class Bot {
   }
 }
 
-module.exports = { ROOT, loadEngine, readScenario, loadWorld, MockUI, Bot };
+module.exports = { ROOT, loadEngine, readScenario, loadWorld, makeGame, MockUI, Bot };

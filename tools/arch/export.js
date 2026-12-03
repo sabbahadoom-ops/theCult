@@ -72,6 +72,15 @@ function staleMaps(dir, files) {
   return fs.readdirSync(mdir).filter(f => f.endsWith('.txt') && !files[`maps/${f}`]).map(f => `maps/${f}`);
 }
 
+// 내보낸 파일들을 폴더에 쓴다 (없는 하위 폴더는 만든다)
+function writeFiles(dir, files) {
+  for (const [p, text] of Object.entries(files)) {
+    const full = path.join(dir, p);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, text);
+  }
+}
+
 function main(argv) {
   const args = argv.filter(a => !a.startsWith('--'));
   const check = argv.includes('--check');
@@ -91,11 +100,7 @@ function main(argv) {
     console.log('  ✓ 내보낸 파일이 최신이다');
     return 0;
   }
-  for (const [p, text] of Object.entries(files)) {
-    const full = path.join(dir, p);
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, text);
-  }
+  writeFiles(dir, files);
   const fl = model.floors.map(f => `${f.id} ${f.w}×${f.h}`).join(', ');
   console.log(`  ✓ ${model.data.id}: ${fl} → ${Object.keys(files).length}개 파일`);
   return 0;
@@ -103,4 +108,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { buildFolder, main };
+module.exports = { buildFolder, writeFiles, main };

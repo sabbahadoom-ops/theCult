@@ -37,7 +37,7 @@
       if (bonus) n++;
       R.give(c.give, n);
       game.onGive && game.onGive(c.give, n);
-      if (bonus) game.toast && game.toast('운 좋게 하나 더 찾았다.');
+      if (bonus) game.toast('운 좋게 하나 더 찾았다.');
     } else if ('take' in c) {
       R.take(c.take, c.count || 1);
       game.onStateChange && game.onStateChange('item', c.take);
@@ -76,7 +76,7 @@
       await game.elevator(c.elevatorMenu);
     } else if ('sfx' in c) {
       // 효과음 하나 (data/sfx.json의 이름, 없으면 합성음): 발전기 "power" 등
-      game.sfx && game.sfx(c.sfx);
+      game.sfx(c.sfx);
     } else if ('ending' in c) {
       await game.ending(c.ending);
       throw new ScriptAbort('ending');

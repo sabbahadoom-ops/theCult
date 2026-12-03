@@ -318,12 +318,12 @@
       const fdef = this.world.floors[floorId].def;
       const base = (this.sc.biomes && this.sc.biomes[fdef.biome]) || {};
       const over = fdef.lighting || {};
-      const pick = k => (over[k] != null ? over[k] : base[k]);
+      const pick = k => (over[k] ?? base[k]);
       return {
         fogColor: pick('fogColor') || '#000000',
         fogDistance: pick('fogDistance') || 5,
         tint: pick('tint') || '#ffffff',
-        wallSideShade: pick('wallSideShade') != null ? pick('wallSideShade') : 0.8,
+        wallSideShade: pick('wallSideShade') ?? 0.8,
         flicker: pick('flicker') || 0,
         inkColor: pick('inkColor') || '#1c2420',
         paperColor: pick('paperColor') || '#e2dac4',

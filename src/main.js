@@ -36,15 +36,16 @@
     // 테스트 링크용: ?enc=symbol / 0 / 0.5 / 1 / 2 가 설정보다 우선한다 (저장하지 않음). 숫자는 랜덤 인카운트 배율.
     // claude.ai 링크에는 주소의 ?값이 전달되지 않으므로 #enc-symbol / #enc-0 / #enc-half / #enc-1 / #enc-2 도 받는다.
     const hashEnc = (root.location.hash.match(/^#enc-(symbol|0|half|1|2)$/) || [])[1];
-    const encParam = params.get('enc') != null ? params.get('enc') : hashEnc === 'half' ? '0.5' : hashEnc;
+    const encParam = params.get('enc') ?? (hashEnc === 'half' ? '0.5' : hashEnc);
     const encModeOverride = encParam === 'symbol' ? 'symbol' : encParam != null && encParam !== '' ? 'random' : null;
     const encOverride = encParam === 'symbol' ? 1
       : encParam != null && encParam !== '' && isFinite(Number(encParam)) ? Math.max(0, Math.min(4, Number(encParam))) : null;
     const encMode = encOverride != null ? encModeOverride : options.encMode;
     const playtest = new HE.Playtest('he-playtest-v1:' + base);
+    // 설정 메뉴에서 바뀔 수 있으므로 기록을 시작할 때 읽는다
     const ptMeta = () => ({
       scenario: base, encMode: encOverride != null ? encMode : options.encMode,
-      encounterRate: encOverride != null ? encOverride : options.encRate, encFromUrl: encOverride != null,
+      encounterRate: encOverride ?? options.encRate, encFromUrl: encOverride != null,
       msgSpeed: options.msgSpeed, anim: options.anim, hints: !!options.hints,
       touch: !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches),
       viewport: `${root.innerWidth}x${root.innerHeight}`,
@@ -56,7 +57,7 @@
     const game = new HE.Game(world, ui, {
       audio,
       animate: options.anim,
-      encounterRate: encOverride != null ? encOverride : options.encRate,
+      encounterRate: encOverride ?? options.encRate,
       encMode,
       hints: !!options.hints,
       playtest,

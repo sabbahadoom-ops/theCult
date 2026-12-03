@@ -207,11 +207,12 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 규칙 하나가 구현할 수 있는 것 (전부 선택):
 `init`(전투 시작), `label`(이름 옆 상태 표시), `tip`(공략 팝업 문구), `artState`(상태별 그림), `commands`(이번 턴에 더할 명령), `observe`(관찰 결과), `onHit`(공격받을 때 피해 바꾸기·흡수), `actions`(더한 명령의 실행), `act`(적 차례), `ambush`(첫 명령 전에 먼저 행동), `noFlee`(true면 도주 불가).
 
-다섯 규칙에서 겹치는 것:
-- 상태를 단서 플래그(`knowStates`), 관찰, 또는 이전 전투의 관찰(`state.known`)로 알게 되면 이름 옆에 상태를 보여 주고 공략 팝업을 띄운다 → 새 규칙 셋은 공통 도우미 `knownBy`·`learnAll`을 쓴다.
+다섯 규칙에서 겹치는 것 (규칙은 `behavior({...})`로 만들어 공통 부분을 물려받는다):
+- 상태를 단서 플래그(`knowStates`), 관찰, 또는 이전 전투의 관찰(`state.known`)로 알게 되면 이름 옆에 상태를 보여 주고 공략 팝업을 띄운다 → 공통 `known`·`label`·`tip`. 규칙은 `st(e)`(지금 상태의 문구 묶음, 기본 `normal`)만 정하면 된다.
+- 관찰은 같은 종류를 전부 알게 하고(`learnAll`), `states`에 적은 상태들의 `observe`를 단서 기록에 남긴다 (공통 `observe`, 바포메트만 따로).
+- 보통 공격(8% 빗나감, atk −1~+2)은 `Battle.basicAttack`·`atkRoll` 하나를 쓴다 (고유 규칙 없는 몬스터도).
 - 단서 플래그나 아이템으로 새 명령이 열린다 (`requires` 조건, 검증기 교차 참조에 잡히도록 조건 형식으로 쓴다).
 - 싸우지 않고 물러나게 하는 명령(향, 암호)은 공통 도우미 `sendAway`: 체력 0 + `pacified`, 경험치 `expMult`(기본 절반).
-- 관찰 내용이 단서 기록에 남는다.
 - 플레이어 쪽 일시 상태는 `Battle.blind`(손전등) 하나. 다음 차례가 끝나면 사라진다.
 
 범용 전투 스크립트 언어는 만들지 않았다. 규칙은 JS 객체, 수치와 문구는 데이터.
