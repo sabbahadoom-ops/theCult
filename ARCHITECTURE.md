@@ -31,9 +31,10 @@ src/
   audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)·큰 타격 때 드론 누르기(duck)·맞을 때 먹먹함(muffle)·좌우 소리(pan)·낮은 HP 심장 박동
   ui.js         대사창·선택지·전투 명령·토스트·메뉴·타이틀/게임 오버/엔딩 카드
   input.js      키보드·터치 패드
-  main.js       부팅
+  main.js       부팅 (시나리오 폴더: ?scenario= → window.HE_SCENARIO → hospital-escape)
 tests/          node --test 단위·진행 테스트, e2e/ 브라우저 종단 테스트, fixtures/ 테스트용 시나리오
-tools/build.js  단일 HTML 빌드 (dist/)
+tools/build.js  빌드 (dist/): 단일 HTML <시나리오>.html + 아티팩트 폴더 <시나리오>.artifact/ (파일을 그대로 복사. 효과음은 빼고 sfx.json·없는 fx.json은 빈 {}) + 목록·sha256 <시나리오>.artifact.json
+tools/artifact-diff.js  아티팩트 게시 도우미: 새 빌드를 지난 게시 기록(tools/artifact-published.json)과 비교해 바뀐 파일만 고른다
 tools/arch/     건축 데이터 → 엔진 시나리오 변환기 (개발 도구, 게임에 들어가지 않음. 아래 "건축 데이터와 변환기")
 tools/archgen/  seed 기반 건축물 생성기 (개발 도구. building.original.json 초안을 만든다. 아래 "건축물 생성기"), 위상 침식 패스 corrupt.js
 hospital-escape/ 시나리오 (README, 맵, scenario.json, validate.py, render_preview.py)
@@ -349,6 +350,7 @@ npm test            # node --test: 맵·문·구역·플래그·세이브·전�
 npm run e2e         # Playwright: 실제 페이지를 keydown 이벤트로만 조작해 타이틀부터 엔딩 카드까지 (로컬 서버 자동)
 node tests/e2e/playthrough.e2e.js --touch  # 휴대폰 화면에서 조작 패드와 선택지 터치로만
 npm run e2e:build   # 같은 테스트를 dist/ 단일 파일 빌드로
+npm run e2e:artifact  # 같은 테스트를 아티팩트에 올리는 폴더(dist/hospital-escape.artifact/)로
 node tests/e2e/playthrough.e2e.js --anim   # 이동·문 애니메이션을 켠 채로 (약 2분)
 npm run validate    # 시나리오 정적 검사·진행 탐색·갇힘 검사 + 검증기 자체 테스트
 npm run arch -- <시나리오 폴더>   # 건축 데이터 → maps/·data/scenario.json·previews/building.svg (--check로 최신 확인)
@@ -361,5 +363,5 @@ npm run world -- <정상 폴더> <침식 폴더>          # 정상/침식 비교
 ## 새 시나리오 추가
 
 1. `hospital-escape/`와 같은 구조의 폴더를 만든다 (`data/scenario.json`, `maps/*.txt`).
-2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름`.
+2. 개발 중에는 `index.html?scenario=폴더이름`, 단일 파일은 `node tools/build.js 폴더이름` (아티팩트 폴더의 index.html에는 `window.HE_SCENARIO`로 폴더 이름이 들어간다).
 3. 새 바이옴 텍스처는 `textures.js`에 같은 이름으로, 새 오브젝트 모양은 `HE.MODELS`에, 새 몬스터 그림은 시나리오 폴더의 배경 투명 PNG를 몬스터 `image`(상태별은 `images`)에, 빌보드 그림은 `sprites`에 적는다 (`art.js`의 임시 그림은 그림이 없을 때만 쓴다). 그림이 둘 다 없으면 대체 그림으로 그린다.

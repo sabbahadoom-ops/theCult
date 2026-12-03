@@ -18,6 +18,8 @@ python3 -m http.server 8000
 node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 ```
 
+같은 빌드가 claude.ai 아티팩트용 폴더 `dist/hospital-escape.artifact/`(저장소와 같은 경로의 파일 70개)도 만든다. 아티팩트에는 효과음 파일을 넣지 않아 소리는 합성음으로 난다. 게시 방법은 `CLAUDE.md`.
+
 ## 조작
 
 | 키 | 동작 |
@@ -73,4 +75,5 @@ node tools/build.js          # dist/hospital-escape.html 생성 → 더블클릭
 npm test             # 단위 테스트 + 봇이 엔진을 조작해 처음부터 엔딩까지 (Node 18+)
 npm run validate     # 시나리오 검증기와 검증기 자체 테스트 (Python 3)
 npm run e2e          # 브라우저 종단 테스트, 실제 키 입력 (Playwright와 Chromium 필요). --touch로 휴대폰 터치
+npm run e2e:artifact # 같은 테스트를 아티팩트에 올리는 폴더로 (빌드 포함)
 ```

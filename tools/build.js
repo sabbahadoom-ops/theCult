@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// 단일 파일 빌드: index.html + style.css + src/*.js + 시나리오 데이터를 HTML 하나로 묶는다.
+// 빌드: index.html + style.css + src/*.js + 시나리오 데이터
 //   node tools/build.js [시나리오 폴더]     (기본 hospital-escape)
 // 결과
-//   dist/<시나리오>.html            더블클릭해서 바로 열 수 있는 완전한 HTML (서버 불필요)
-//   dist/<시나리오>.artifact.html   doctype/html/head/body 태그를 뺀 본문 (claude.ai Artifact 게시용)
+//   dist/<시나리오>.html            더블클릭해서 바로 열 수 있는 완전한 HTML 하나 (서버 불필요, 그림·효과음은 data URI)
+//   dist/<시나리오>.artifact/       claude.ai Artifact 게시용 폴더 — 저장소와 같은 경로로 파일을 그대로 복사한다
+//   dist/<시나리오>.artifact.json   그 폴더의 파일 목록과 sha256 (tools/artifact-diff.js가 지난 게시본과 비교한다)
+// Artifact는 여러 파일로 올린다: 게시할 파일은 전부 읽어야 하는데, 그림을 base64로 묶은 HTML 하나는 너무 커서 못 읽는다.
+// 파일을 나눠 두면 다음 게시 때 바뀐 파일만 읽고 올리면 된다.
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const scenario = (process.argv[2] || 'hospital-escape').replace(/[^\w-]/g, '');
@@ -62,20 +66,43 @@ fs.mkdirSync(path.join(ROOT, 'dist'), { recursive: true });
 const full = path.join(ROOT, 'dist', `${scenario}.html`);
 fs.writeFileSync(full, html);
 
-// Artifact용: 게시할 때 문서 뼈대(doctype, html, head, body, charset·viewport meta)가 자동으로 붙는다
-const art = html
-  .replace(/<!doctype html>\s*/i, '')
-  .replace(/<html[^>]*>\s*/i, '')
-  .replace(/<\/html>\s*/i, '')
-  .replace(/<head>\s*/i, '')
-  .replace(/<\/head>\s*/i, '')
-  .replace(/<body>\s*/i, '')
-  .replace(/<\/body>\s*/i, '')
-  .replace(/<meta charset="utf-8">\s*/i, '')
-  .replace(/<meta name="viewport"[^>]*>\s*/i, '');
-const artPath = path.join(ROOT, 'dist', `${scenario}.artifact.html`);
-fs.writeFileSync(artPath, art);
+// Artifact용 폴더. 효과음(sfx.json, mp3)은 넣지 않는다 — 소리 파일은 읽어 볼 수 없어 게시할 수 없다. 엔진은 합성음으로 돈다.
+const artDir = path.join(ROOT, 'dist', `${scenario}.artifact`);
+fs.rmSync(artDir, { recursive: true, force: true });
+fs.rmSync(path.join(ROOT, 'dist', `${scenario}.artifact.html`), { force: true });   // 예전 단일 파일 게시본
+const pub = ['index.html', 'style.css'];
+for (const m of read('index.html').matchAll(/<script src="(src\/[\w-]+\.js)"><\/script>/g)) pub.push(m[1]);
+pub.push(`${scenario}/data/scenario.json`);
+if (fs.existsSync(fxPath)) pub.push(`${scenario}/data/fx.json`);
+for (const p of Object.keys(maps)) pub.push(`${scenario}/${p}`);
+for (const p of Object.keys(images)) pub.push(`${scenario}/${p}`);
+const manifest = { scenario, files: {} };
+for (const rel of pub) {
+  if (manifest.files[rel]) continue;
+  let buf = fs.readFileSync(path.join(ROOT, rel));
+  // 기본이 아닌 시나리오: 주소에 ?scenario=를 붙일 수 없으니 index.html에 이름을 적어 둔다 (main.js가 읽는다)
+  if (rel === 'index.html' && scenario !== 'hospital-escape') {
+    buf = Buffer.from(buf.toString('utf8').replace('<script src="src/core.js">', `<script>window.HE_SCENARIO = ${JSON.stringify(scenario)};</script>\n<script src="src/core.js">`));
+  }
+  const out = path.join(artDir, rel);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, buf);
+  manifest.files[rel] = { bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+}
+// 빈 정의 파일: 효과음(언제나)과 없는 전투 연출. 없으면 엔진이 찾다가 404를 남긴다 (빈 것도 없는 것과 같다 — 합성음, 점 연출)
+for (const k of ['fx', 'sfx']) {
+  const rel = `${scenario}/data/${k}.json`;
+  if (manifest.files[rel]) continue;
+  const buf = Buffer.from('{}\n');
+  fs.mkdirSync(path.dirname(path.join(artDir, rel)), { recursive: true });
+  fs.writeFileSync(path.join(artDir, rel), buf);
+  manifest.files[rel] = { bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+  pub.push(rel);
+}
+const manPath = path.join(ROOT, 'dist', `${scenario}.artifact.json`);
+fs.writeFileSync(manPath, JSON.stringify(manifest, null, 2) + '\n');
 
-const kb = p => (fs.statSync(p).size / 1024).toFixed(0) + 'KB';
-console.log(`✓ ${path.relative(ROOT, full)} (${kb(full)})`);
-console.log(`✓ ${path.relative(ROOT, artPath)} (${kb(artPath)})`);
+const kb = n => (n / 1024).toFixed(0) + 'KB';
+const pubBytes = Object.values(manifest.files).reduce((a, f) => a + f.bytes, 0);
+console.log(`✓ ${path.relative(ROOT, full)} (${kb(fs.statSync(full).size)})`);
+console.log(`✓ ${path.relative(ROOT, artDir)}/ (파일 ${pub.length}개, ${kb(pubBytes)}) — 지난 게시본과 비교: node tools/artifact-diff.js${scenario === 'hospital-escape' ? '' : ' ' + scenario}`);
