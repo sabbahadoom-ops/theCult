@@ -6,7 +6,8 @@ const { loadWorld, makeGame, Bot } = require('./helpers');
 const world = loadWorld();
 const HE = globalThis.HE;
 
-async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', encMode = 'random' } = {}) {
+// surgery: 'mourn'(회복실 공양) | 'force'(공양 없이 — 수간호사 사물함도 열지 않고 — 네일건으로 수술실 문을 돌파)
+async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', encMode = 'random', surgery = 'mourn' } = {}) {
   const { game, ui } = makeGame(world, seed, { encMode });
   const bot = new Bot(game, ui);
   const st = game.state;
@@ -40,18 +41,34 @@ async function playthrough(seed, { withSafe = true, nurse = '같이 나가자', 
 
   // 2F 수술·검사 구역
   await bot.examineAt(9, 0);                        // 의국 메모 (경비 암호)
-  await bot.examineAt(2, 0);                        // 수간호사 사물함 → 선향 (온모라키)
-  assert.ok(game.rules.hasItem('incense'));
+  if (surgery === 'mourn') {
+    await bot.examineAt(2, 0);                      // 수간호사 사물함 → 선향 (온모라키)
+    assert.ok(game.rules.hasItem('incense'));
+  }
   await bot.examineAt(0, 3, '올린다');               // 발전기
   assert.ok(game.rules.hasFlag('power_on'));
-  await bot.examineAt(11, 9, '향을 올린다');          // 회복실 공양 → 온모라키 해결, 수술실 문
-  assert.ok(game.rules.isResolved('onmoraki'));
   assert.equal(game.rules.isDark('2F', 0, 3), false);
-  await bot.examineAt(5, 8);                        // 카드키 Lv2
-  await bot.examineAt(6, 6);                        // 비밀번호
+  if (surgery === 'mourn') {
+    await bot.examineAt(11, 9, '향을 올린다');        // 회복실 공양 → 온모라키 해결, 수술실 문
+    assert.ok(game.rules.isResolved('onmoraki'));
+  }
   await bot.examineAt(6, 11);                       // 공급실 → 방전된 네일건
   await bot.examineAt(0, 3);                        // 발전기 충전 단자 → 네일건
   assert.equal(st.equip.gun, 'nailgun');
+  if (surgery === 'force') {
+    // 수술실 서쪽 자동문 앞에서 억지로 연다 (지면 도망쳤다가 다시)
+    for (let i = 0; i < 8 && !game.rules.hasFlag('surgery_forced'); i++) {
+      await bot.goto(2, 7);
+      await bot.face('E');
+      ui.want.push('억지로 연다');
+      await game.perform('fwd');
+      bot.check();
+    }
+    assert.ok(game.rules.hasFlag('surgery_forced'), '수술실 돌파');
+    assert.equal(game.rules.isResolved('onmoraki'), false);
+  }
+  await bot.examineAt(5, 8);                        // 카드키 Lv2
+  await bot.examineAt(6, 6);                        // 비밀번호
   assert.ok(game.rules.hasItem('card_lv2'));
 
   if (withSafe) {
@@ -101,6 +118,20 @@ test('혼자 탈출 (금고 없이)', async () => {
   const tail = ui.lines.slice(-3).join('\n');
   assert.match(tail, /혼자서 정문을 밀고 나간다/);
   assert.doesNotMatch(tail, /실험 기록 원본/);
+});
+
+test('공양 대신 돌파: 사물함을 열지 않고 네일건으로 수술실 문을 억지로 열어 끝까지', async () => {
+  const failures = [];
+  for (let seed = 400; seed < 410; seed++) {
+    try {
+      const { game, ui } = await playthrough(seed, { withSafe: false, surgery: 'force', encMode: seed % 2 ? 'random' : 'symbol' });
+      if (ui.endings[0] !== 'escape') failures.push(seed);
+      assert.ok(game.rules.totalKills() >= 3, '수술실의 셋');
+    } catch (e) {
+      failures.push(`${seed}: ${e.message.split('\n')[0]}`);
+    }
+  }
+  assert.deepEqual(failures, []);
 });
 
 test('실루엣 인카운트: 여러 시드에서 끝까지 살아남고, 실제로 부딪힌다', async () => {

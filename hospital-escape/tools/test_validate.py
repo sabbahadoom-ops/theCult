@@ -364,5 +364,46 @@ class RegionsTest(unittest.TestCase):
             self.assertNotIn(('T', 1, 1), g.reach(('T', 2, 1), st))
             self.assertNotIn(('T', 2, 1), g.mutual(('T', 1, 1), st))
 
+    def bump_game(self, lever_do, door):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data')); os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario(lever_do)
+            sc['floors']['T']['doors'] = {'1': door}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            return g, g.search(('T', 0, 0), V.State())[0]
+
+    def test_door_bump_script(self):
+        # 닫힌 문에 부딪혀 돌리는 스크립트(bump): when(열쇠)이 맞을 때만 억지로 열 수 있다
+        door = {'type': 'shutter', 'requires': {'flag': 'forced'},
+                'bump': {'when': {'item': 'key'}, 'do': [{'choice': {'prompt': '?', 'options': [
+                    {'label': '연다', 'do': [{'battle': {'enemies': []}}, {'setFlag': 'forced'}]},
+                    {'label': '그만둔다', 'do': []}]}}]}}
+        g, ok = self.bump_game([{'give': 'key'}], door)
+        self.assertEqual(g.errors, [])
+        self.assertTrue(ok)
+        self.assertFalse(self.bump_game([], door)[1])
+        g, _ = self.bump_game([], dict(door, type='blocked'))
+        self.assertTrue(any('bump' in e for e in g.errors), g.errors)
+
+    def test_hospital_surgery_by_mourning_or_forcing(self):
+        # 412호 2층 수술실: 공양을 못 해도 문을 억지로 열고(돌파) 엔딩까지 갈 수 있다. 둘 다 없으면 막힌다
+        def solve(edit):
+            g = V.Game(V.ROOT)
+            edit(g.floors['2F'].d)
+            g.bumps = [b for b in g.bumps if 'bump' in b[2]]   # 고친 뒤 bump가 없어진 문은 뺀다
+            st = g.sc['start']
+            return g.search((st['floor'], st['x'], st['y']), V.State())
+        def no_mourning(d): d['events']['o']['do'] = [{'text': '회복실 침대.'}]
+        ok, path, _ = solve(no_mourning)
+        self.assertTrue(ok)
+        self.assertIn(('2F', 'door:2'), [(f, L) for f, L, _, _ in path])
+        def neither(d):
+            no_mourning(d)
+            d['doors']['2'].pop('bump')
+        self.assertFalse(solve(neither)[0])
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

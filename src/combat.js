@@ -83,8 +83,9 @@
       const seen = {};
       this.introLines = [];
       this.bonusExp = 0;   // 규칙을 풀어 종류째 해결했을 때 (승리 경험치에 더한다)
-      // 플레이어 레벨에 비례해 강해진다 (HE.PLAYER.enemyScale). 정의를 얕게 복사해 hp·atk만 바꾼다
-      const lvK = Math.max(0, (game.state.lv || 1) - 1), es = HE.PLAYER.enemyScale || { hp: 0, atk: 0 };
+      // 적의 강함은 싸우는 층이 정한다 (floors.<층>.enemyLevel, HE.PLAYER.enemyScale) — 플레이어 레벨을 따라가지 않는다.
+      //   규칙을 풀어 얻은 경험치로 레벨이 오르면 그만큼 강해진 것이 된다. 정의를 얕게 복사해 hp·atk만 바꾼다
+      const lvK = Math.max(0, HE.enemyLevel(game.world.sc, game.state.floor) - 1), es = HE.PLAYER.enemyScale || { hp: 0, atk: 0 };
       this.hpScale = 1 + es.hp * lvK;
       const kills = game.rules.totalKills();
       this.enemies = enemyIds.map(id => {

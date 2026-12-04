@@ -116,12 +116,13 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 소지품 | 장비(근접·사격 두 칸 + 바꿔 들 것) / 소모품 / 중요한 것으로 나눈 작은 탭. 다 쓴 열쇠(`items.<id>.doneWhen`)는 "다 쓴 것"으로 접고, 위 팔찌에는 든 무기와 아직 쓸 데가 남은 중요한 것만 | `src/ui.js`, `HE.itemBag`, `Rules.itemDone` |
 | 아드레날린 `revive` | 쓰러지는 순간 자동으로 사용해서 HP 전부 회복 | `Battle.tryRevive` |
 | 도주 | 고정 전투에서 도망치면 그 이벤트는 끝나지 않은 상태로 남는다(다시 밟으면 재전투) | `script.js` |
+| 문에 부딪힘 (`doors.<번호>.bump`) | 닫힌 잠긴·전원·셔터 문에 부딪히거나 조사하면 `lockedText` 뒤에 스크립트 (`when`이 맞을 때). 동료 대사 `door:층:번호`가 먼저. 2F 수술실 돌파 | `Rules.checkMove`(`door`·`bump`), `Game.doorBump` |
 | 랜덤 인카운트 | 전투 직후 4걸음은 인카운트 없음. step 이벤트 칸에서는 굴리지 않음. 겹친 구역은 순서대로 굴려 첫 번째로 걸린 것 | `Game.arrive` |
 | 떠도는 실루엣 | 아래 "떠도는 실루엣" | `src/wander.js` |
 | 데미지 바닥 | HP 1 아래로는 내려가지 않는다 | `Game.floorDamage` |
 | 게임 오버 | 마지막 기록에서 다시 / 처음 화면으로 | `UI.gameOver` |
 | 간호사 동행 | 싸우지는 않고 해설한다: 조사·층 진입·처음 보는 악마·해결 때 한마디(한 번씩), 전투가 끝나면 45%로 HP 6~12 회복. 엔딩 문장도 바뀐다 | `companions`, `Game.companionSay` |
-| 적 레벨 비례 | 적 HP·공격이 플레이어 레벨에 비례 (레벨마다 +15%·+12%). 노가다로 쉬워지지 않게 | `HE.PLAYER.enemyScale`, `Battle` |
+| 층의 적 레벨 | 적 HP·공격이 싸우는 층의 적 레벨(`floors.<층>.enemyLevel`)에 비례 (레벨마다 +15%·+12%). 플레이어 레벨은 따라가지 않는다 — 규칙을 풀어 얻은 경험치로 오른 레벨은 그대로 이득. 노가다로 죽여 올린 레벨은 바포메트 피의 원이 되갚는다 (2026-12-04, 그전에는 플레이어 레벨 비례) | `HE.enemyLevel`, `HE.PLAYER.enemyScale`, `Battle` |
 | 종류째 해결 | 규칙을 풀면(증서·몸통 숨기기·공양·암호) 그 종류가 다시 나타나지 않는다. 해결 경험치. 도감에 "해결" 도장 | `Game.resolveSpecies`, `state.resolved` |
 | 살생 | 공격으로 쓰러뜨린 수. 보스 HP(피의 원)와 엔딩 문장에 반영. 도감에 "쓰러뜨림" 도장 | `state.kills`, `monsters.baphomet.blood` |
 | 공략 힌트 | 전투 중 정답 팝업. 기본 끔 (설정에서 켬, 플레이 기록에 남김) | `Game.hints`, `Battle.tip` |
