@@ -639,7 +639,7 @@ hospital-escape/
 - 켤 때 하얗게 번쩍이며 들어가고(`HE.FLASH_IN_MS`), 끌 때 하얗게 바랜 뒤(`FLASH_OUT_MS`) 원래 화면(계단 장면이 떠 있었으면 계단 장면)으로 돌아온다. 끄지 않고 이벤트가 끝나도(도주·엔딩) 회상은 지워진다
 - 회상 속 대사는 머리가 "기억", 흐린 서체. 한 줄 넘어갈 때마다 장면의 단계(`beat`)가 1씩 오르고 화면이 살짝 밝아진다
 - `image`(선택): 화면을 채우게 잘라 천천히 당겨 보여 준다. 배열이면 회상 속 n번째 대사에 n번째 그림(모자라면 마지막 것). 그림은 바랜 색·가장자리 어둡게·필름 입자를 엔진이 입히므로 원본은 보통 색으로 그린다. `anomaly`의 붉어짐·찢어짐·하얗게 끊김은 그림이 있어도 그대로 걸린다
-- 그림 부탁용 콘티(컷마다 대사·화면·프롬프트)는 `art/REQUESTS.md` "회상 컷씬 콘티", 컷별 구도 참고 판은 `node tools/storyboard.js` → `art/storyboard/flashback-<장면>.png` (지금 엔진이 그리는 화면 + 대사)
+- 그림 부탁서(컷마다 대사·화면·프롬프트)는 `art/requests/flashback-cutscenes.md`, 받은 뒤 넣는 법은 `art/REQUESTS.md` "회상 컷씬", 컷별 구도 참고 판은 `node tools/storyboard.js` → `art/storyboard/flashback-<장면>.png` (지금 엔진이 그리는 화면 + 대사)
 - `image`가 없으면 엔진이 그린다 (`src/scenes.js`): `gurney`·`procedure`·`anomaly`는 위 "되찾는 기억" 표대로, 그 밖의 이름은 흰 안개
 - 검증기: 장면 이름이 `flashbacks`에 있는지, 같은 목록 안에서 끄는지, 켜 둔 사이에 화면을 바꾸는 명령(`teleport`·`elevatorMenu`·`battle`·`ending`)이 없는지, 그림 파일이 있는지
 
