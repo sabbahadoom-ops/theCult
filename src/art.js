@@ -478,6 +478,12 @@
     // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
     //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
     //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
+    // 회상 컷씬 그림 (scenario flashbacks.<장면>.image). 배열이면 회상 속 n번째 대사에 n번째 그림 (모자라면 마지막 것).
+    // 없으면 null — scenes.js가 직접 그린다
+    flashback(shot, beat) {
+      const list = cache['fb:' + shot];
+      return list ? list[Math.max(0, Math.min(list.length - 1, (beat || 1) - 1))] || null : null;
+    },
     silhouette(id) {
       const src = this.monster(id);
       const key = 'sil:' + id, old = cache[key];
@@ -522,6 +528,7 @@
     //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula).
     //                                배열이면 그 그림들 사이를 오가며 떨린다 (바포메트 imbalance)
     //   sprites.<model>.image        복도 빌보드 (worldH가 없으면 임시 그림의 키를 따른다)
+    //   flashbacks.<장면>.image       회상 컷씬 그림 (화면을 채우게 잘라 쓴다). 배열이면 대사마다 한 장씩
     // 실패해도 게임은 임시 그림으로 계속된다.
     load(world, base) {
       const bundled = (root.HE_BUNDLE && root.HE_BUNDLE.images) || {};
@@ -556,6 +563,17 @@
         const proc = this.sprite(model);
         add('s:' + model, sp.image, SPRITE_H, { worldH: sp.worldH || (proc && proc.worldH) || 0.9 });
       }
+      // 회상 컷씬 그림: 화면(320×220)을 덮고 천천히 당기므로 두 배 남짓 높이로
+      for (const [shot, fb] of Object.entries(sc.flashbacks || {})) {
+        if (!fb || !fb.image) continue;
+        const paths = [].concat(fb.image);
+        paths.forEach((p, i) => add(`fb:${shot}#${i}`, p, FLASH_H));
+        flickers.push(() => {   // 다 읽은 뒤 순서대로 모은다 (못 읽은 것은 앞의 그림으로)
+          const list = [];
+          paths.forEach((p, i) => { const a = cache[`fb:${shot}#${i}`] || list[i - 1]; if (a) list[i] = a; });
+          if (list.length) cache['fb:' + shot] = list.map(a => a || list.find(Boolean));
+        });
+      }
       return Promise.all(jobs).then(() => { for (const f of flickers) f(); });
     },
   };
@@ -563,7 +581,7 @@
   // 전투 화면에서 가장 크게 그리는 높이(보스 192px)에 맞춰 미리 부드럽게 줄여 둔다.
   // 렌더러는 이 픽셀을 가까운 점으로 뽑으므로, 원본(256px)을 그대로 쓰면 하프톤 무늬가 자글거린다.
   // 빌보드는 바로 앞 칸에서도 화면 높이 80px 남짓이라 더 작게 둔다.
-  const ART_H = 192, SPRITE_H = 128, FACE_H = 192;
+  const ART_H = 192, SPRITE_H = 128, FACE_H = 192, FLASH_H = 480;
   function fromImage(url, maxH) {
     return new Promise((resolve, reject) => {
       const img = new root.Image();

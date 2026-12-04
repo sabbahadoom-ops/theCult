@@ -54,7 +54,7 @@
       this.busy = false;
       this.queued = null;
       this.inBattle = null;
-      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만)
+      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만), 회상 컷씬 { type: 'flashback', shot, t0, beat, tBeat, tOut }
       this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
       this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt, door } (화면 연출용)
       this.wfx = {};          // 떠도는 실루엣의 움직임·사라짐 연출 (화면 연출용, 저장하지 않음)
@@ -517,8 +517,30 @@
         await HE.runScript(this, ev.do, { floor: fid, letter });
       } finally {
         if (scene && this.scene === scene) this.scene = null;
+        if (this.scene && this.scene.type === 'flashback') this.scene = null;   // 끄지 않고 끝난 회상 (도주·엔딩으로 멈춤)
         this.notify();
       }
+    }
+
+    // 회상 컷씬 (스크립트의 flashback 명령). spec: "장면" | { shot } 이면 켜고, false면 끈다.
+    //   켤 때 하얗게 번쩍이며 들어가고(FLASH_IN_MS), 끌 때 하얗게 바랜 뒤(FLASH_OUT_MS) 원래 화면으로 돌아온다.
+    //   그 사이의 대사 한 줄마다 beat가 오르고 장면이 한 단계씩 바뀐다 (HE.Scenes.flashback)
+    async flashback(spec) {
+      const cur = this.scene && this.scene.type === 'flashback' ? this.scene : null;
+      if (!spec) {
+        if (!cur) return;
+        cur.tOut = now();
+        this.sfx('flashback_end');
+        await this.wait(HE.FLASH_OUT_MS);
+        if (this.scene === cur) this.scene = cur.prev || null;
+        this.notify();
+        return;
+      }
+      const shot = typeof spec === 'string' ? spec : spec.shot;
+      this.scene = { type: 'flashback', shot, t0: now(), beat: 0, tBeat: 0, tOut: 0, prev: cur ? cur.prev : this.scene };
+      this.sfx('flashback');
+      this.notify();
+      await this.wait(HE.FLASH_IN_MS);
     }
 
     resolveScene(spec, fid) {
@@ -533,7 +555,17 @@
     }
 
     // ---------------------------------------------------------------- 스크립트 훅
-    say(text, o) { this.queued = null; return this.ui.say(text, o); }
+    say(text, o) {
+      this.queued = null;
+      const fb = this.scene && this.scene.type === 'flashback' ? this.scene : null;
+      if (fb) {   // 회상 속 대사: 장면을 한 단계 넘기고 '기억'으로 띄운다
+        fb.beat++; fb.tBeat = now();
+        const snd = HE.Scenes && HE.Scenes.beatSfx ? HE.Scenes.beatSfx(fb) : null;
+        if (snd) this.sfx(snd);
+        o = Object.assign({ head: '기억', memory: true }, o);
+      }
+      return this.ui.say(text, o);
+    }
     choose(prompt, options, o) { this.queued = null; return this.ui.choose(prompt, options, o || {}); }
 
     onGive(id, n) {

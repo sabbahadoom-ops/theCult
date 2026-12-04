@@ -79,11 +79,11 @@
       this.el.text.className = 'dialog-text' + (kind ? ' ' + kind : '');
     }
 
-    // o.head: 말하는 사람 (동료 대사면 이름), o.voice: 동료 목소리 서체
+    // o.head: 말하는 사람 (동료 대사면 이름), o.voice: 동료 목소리 서체, o.memory: 회상 속 대사 (흐린 서체)
     say(text, o = {}) {
       return new Promise(res => {
         this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
-        this.setText(text, o.voice ? 'voice' : null);
+        this.setText(text, o.voice ? 'voice' : o.memory ? 'memory' : null);
         this.el.choices.hidden = true;
         this.el.more.hidden = false;
         const shown = now();

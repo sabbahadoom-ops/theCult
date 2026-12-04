@@ -211,6 +211,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .dialog-text.warn { color: #7a4f00; font-weight: 700; }
 .dialog-text.good { color: #1f5e34; font-weight: 700; }
 .dialog-text.voice { color: #3d2f5a; }   /* 동료(간호사)의 말 */
+.dialog-text.memory { color: #4f5a5c; letter-spacing: 0.02em; }   /* 회상 속 대사 (flashback) */
 .more { position: absolute; right: 0.8em; bottom: 0.3em; font-size: 0.7em; color: #6d6656; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .choices { list-style: none; margin: 0.45em 0 0; padding: 0; display: grid; gap: 0.1em; }

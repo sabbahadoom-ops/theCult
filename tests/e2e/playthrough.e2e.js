@@ -162,6 +162,19 @@ async function main() {
   await page.goto(url);
   await page.waitForFunction(() => window.__he && window.__he.ui.overlayKey);
   await page.evaluate(installBot, touch);
+  // 회상 컷씬: 장면이 켜진 동안 대사 머리가 '기억'인지, 어떤 장면이 나왔는지 기록한다
+  await page.evaluate(() => {
+    const { game, ui } = window.__he;
+    window.__fb = {};
+    setInterval(() => {
+      const s = game.scene;
+      if (s && s.type === 'flashback' && s.beat > 0) {
+        const f = (window.__fb[s.shot] = window.__fb[s.shot] || { beats: 0, memoryHead: true });
+        f.beats = Math.max(f.beats, s.beat);
+        if (ui.modal && ui.el.head && ui.el.head.textContent && ui.el.head.textContent !== '기억') f.memoryHead = false;
+      }
+    }, 30);
+  });
   await page.waitForTimeout(500); // 타이틀 카드의 오입력 방지 시간
   if (touch) await page.tap('#overlay .btn.primary'); // 처음부터
   else await page.keyboard.press('Enter');
@@ -208,6 +221,13 @@ async function main() {
   });
   console.log('그림:', art.map(([id, ok]) => `${id} ${ok ? 'PNG' : '임시'}`).join(', '));
   if (!art.length || art.some(([, ok]) => !ok)) { console.error('그림을 읽지 못했다'); process.exit(1); }
+  // 되찾는 기억 셋이 컷씬으로 나왔는지 (이송 → 수술 준비 → 이상 반응), 끝난 뒤에는 장면이 남지 않았는지
+  const fb = await page.evaluate(() => ({ seen: window.__fb, scene: window.__he.game.scene && window.__he.game.scene.type }));
+  console.log('회상 컷씬:', JSON.stringify(fb.seen));
+  const want = { gurney: 3, procedure: 4, anomaly: 6 };
+  if (Object.entries(want).some(([k, n]) => !fb.seen[k] || fb.seen[k].beats < n || !fb.seen[k].memoryHead) || fb.scene === 'flashback') {
+    console.error('회상 컷씬이 다 나오지 않았다'); process.exit(1);
+  }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

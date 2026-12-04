@@ -575,11 +575,15 @@ class Game:
                 for k in ('facing', 'orient'):
                     if k in o and o[k] not in ('N', 'E', 'S', 'W'):
                         self.errors.append(f'{fid} 이벤트 {L}: object.{k}는 N/E/S/W 중 하나여야 함 ({o[k]!r})')
+        for shot, fb in (self.sc.get('flashbacks') or {}).items():
+            if not isinstance(fb, dict) or not fb.get('image'): continue
+            for one in (fb['image'] if isinstance(fb['image'], list) else [fb['image']]): arts.append((f'회상 {shot}', one))
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
         self.check_fx()
         self.check_sfx()
+        self.check_flashbacks()
         self.check_decor()
         self.check_blockers()
 
@@ -895,6 +899,40 @@ class Game:
             out.append(f'| {"아이템" if k[0] == "item" else "플래그"} | `{k[1]}` | '
                        f'{", ".join(sorted(sets.get(k, []))) or "-"} | {", ".join(sorted(reads.get(k, []))) or "-"} |')
         return '\n'.join(out)
+
+
+    def check_flashbacks(self):
+        """회상 컷씬: { "flashback": "장면" }으로 켜고 같은 명령 목록 안에서 { "flashback": false }로 끈다.
+        장면은 flashbacks에 있어야 하고, 켜 둔 사이에 화면을 바꾸는 명령(순간이동·엘리베이터·전투·엔딩)은 둘 수 없다."""
+        defs = self.sc.get('flashbacks') or {}
+        for shot, d in defs.items():
+            if not isinstance(d, dict): self.errors.append(f'회상 {shot}의 정의는 객체여야 함')
+        cuts = ('teleport', 'elevatorMenu', 'battle', 'ending')
+        def walk(cmds, where):
+            on = None
+            for c in cmds or []:
+                if not isinstance(c, dict): continue
+                if 'flashback' in c:
+                    v = c['flashback']
+                    shot = v if isinstance(v, str) else v.get('shot') if isinstance(v, dict) else None
+                    if v is False:
+                        if on is None: self.errors.append(f'{where}: 켜지 않은 회상을 끔')
+                        on = None
+                    elif not shot:
+                        self.errors.append(f'{where}: flashback은 장면 이름이나 false여야 함 ({v!r})')
+                    else:
+                        if shot not in defs: self.errors.append(f'{where}: 회상 장면 {shot}이 flashbacks에 없음')
+                        if on is not None: self.errors.append(f'{where}: 회상 {on}을 끄기 전에 {shot}을 켬')
+                        on = shot
+                elif on is not None:
+                    for k in cuts:
+                        if k in c: self.errors.append(f'{where}: 회상 {on} 안에서 {k} — 회상을 먼저 끌 것')
+                walk(c.get('then'), where)
+                walk(c.get('else'), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o.get('do'), where)
+            if on is not None: self.errors.append(f'{where}: 회상 {on}을 끄지 않음 ({{"flashback": false}})')
+        for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
 
 
 def main():

@@ -74,6 +74,10 @@
       await game.teleport(t.floor, t.at, t.dir);
     } else if ('elevatorMenu' in c) {
       await game.elevator(c.elevatorMenu);
+    } else if ('flashback' in c) {
+      // 회상 컷씬: { "flashback": "장면" }이 1인칭 화면 대신 회상 장면을 켜고, { "flashback": false }가 끈다.
+      //   그 사이의 대사는 '기억'으로 뜨고, 한 줄 넘어갈 때마다 장면이 한 단계씩 바뀐다 (scenes.js)
+      if (game.flashback) await game.flashback(c.flashback);
     } else if ('sfx' in c) {
       // 효과음 하나 (data/sfx.json의 이름, 없으면 합성음): 발전기 "power" 등
       game.sfx(c.sfx);

@@ -26,7 +26,7 @@ src/
   textures.js   절차적 텍스처 64×64 (바이옴 텍스처 이름과 같은 키, 방 종류별 벽 세트, 빛나는 점 emit)
   decor.js      병원 분위기 장식 (HE.Decor): 방 종류별 벽 고르기, 문 옆 번호판·침대 머리맡 장치·소독기·포스터 면 그림(128×128), 바닥 유도선 길 찾기·바닥 그림
   art.js        몬스터 정면 그림(시나리오 PNG를 읽고, 없으면 임시 그림), 빌보드(간호사·NPC·표본 병·소품 — 그림이 없을 때의 임시 그림 포함)
-  scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴)
+  scenes.js     계단·엘리베이터 장면 그림 (이벤트 scene, 엘리베이터 메뉴), 회상 컷씬 그림 (flashback 명령 — 시간과 beat로 20fps 다시 그림)
   render.js     레이캐스터 + 와이어프레임, 상자 오브젝트 모델(HE.MODELS), 전투 화면, 디더링
   automap.js    자동 지도
   audio.js      WebAudio 드론(합성)·효과음(data/sfx.json 샘플, 없으면 합성음)·큰 타격 때 드론 누르기(duck)·맞을 때 먹먹함(muffle)·좌우 소리(pan)·낮은 HP 심장 박동
@@ -58,6 +58,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 - 애니메이션 중 새 입력이 오면 이전 보간을 즉시 끝내고 다음 행동을 예약한다(키 반복은 기다림). 대사창이 뜨면 예약은 버린다.
 - 문을 지나갈 때: 문이 열리는 시간(`DOOR_MS`)만큼 기다린 뒤 이동하고, 도착하면 닫는다. 문 상태(`Game.doorFx`)는 화면 연출용이라 저장하지 않는다. 엘리베이터로 도착하면 앞의 문이 열린 채로 기다린다.
 - 이벤트에 `scene`이 있으면 그 이벤트가 도는 동안 `Game.scene`이 설정되고, 렌더러는 레이캐스팅 대신 장면 그림(`scenes.js`)을 그린다. 메시지 칸은 1인칭 화면 밖 아래에 늘 있어서(평소에는 어두운 칸에 정면 힌트, 대사가 뜨면 기록지) 장면 그림·전투 화면·탐험 화면을 가리지 않는다. 순간이동하면 지운다.
+- 회상 컷씬(`{"flashback": "장면"}` … `{"flashback": false}`)도 `Game.scene`(`{ type: 'flashback', shot, t0, beat, tBeat, tOut, prev }`)이다. 켜는 동안 `Game.say`가 대사마다 `beat`를 올리고 머리를 "기억"으로 바꾼다(`ui.say`의 `o.memory` → `.dialog-text.memory`). 렌더러(`drawFlashback`)는 `HE.Scenes.flashback`이 준 그림에 채도 빼기·차가운 색·가장자리 어둡게·필름 입자·흰빛(들어올 때·나갈 때·대사가 넘어갈 때)을 입힌다. 끄면 `prev`(계단 장면 등)로 돌아가고, 1인칭 화면에 돌아온 뒤 `FLASH_AFTER_MS` 동안 흰빛이 걷힌다. 효과음 `flashback`·`flashback_end`·`monitor`는 엔진 합성음.
 
 ## 맵과 경계
 

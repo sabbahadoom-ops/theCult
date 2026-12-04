@@ -376,6 +376,33 @@ test('journal / take / clearFlag 명령', async () => {
   assert.deepEqual(game.state.journal, [{ id: 'x', title: '제목', text: '고친 내용', floor: '4F', topic: null, unread: true }]);
 });
 
+test('flashback 명령: 회상 장면을 켜고 대사마다 한 단계씩 넘기고, 끄면 원래 장면으로', async () => {
+  require('../src/scenes.js');   // 회상 속 대사의 효과음 (HE.Scenes.beatSfx)
+  const { game, ui } = newGame();
+  const seen = [], sfx = [];
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { seen.push({ text, o: o || {}, scene: game.scene && Object.assign({}, game.scene) }); return say(text); };
+  game.sfx = n => sfx.push(n);
+  const stairs = { type: 'stairs', label: '계단' };
+  game.scene = stairs;
+  await HE.runScript(game, [
+    { text: '앞' }, { flashback: 'procedure' }, { text: '하나' }, { text: '둘' }, { flashback: false }, { text: '뒤' },
+  ], { floor: '4F', letter: 'a' });
+  assert.deepEqual(seen.map(s => s.scene && [s.scene.type, s.scene.beat]), [['stairs', undefined], ['flashback', 1], ['flashback', 2], ['stairs', undefined]]);
+  assert.deepEqual(seen.map(s => s.o.head || null), [null, '기억', '기억', null], '회상 속 대사는 기억으로');
+  assert.ok(seen[1].o.memory && !seen[3].o.memory);
+  assert.equal(game.scene, stairs, '끄면 계단 장면으로 돌아온다');
+  assert.deepEqual(sfx, ['flashback', 'monitor', 'monitor', 'flashback_end'], '수술실 회상은 줄마다 심전도 비프');
+  // 끄지 않고 이벤트가 끝나도 (도주·엔딩) 회상이 남지 않는다
+  const evs = world.floors['4F'].def.events;
+  evs.__fb = { trigger: 'examine', do: [{ flashback: 'gurney' }, { text: '기억' }] };
+  try {
+    game.scene = null;
+    await game.runEvent('4F', '__fb');
+    assert.equal(game.scene, null);
+  } finally { delete evs.__fb; }
+});
+
 test('소지품 칸과 다 쓴 열쇠, 단서 주제와 만나기 전 이름', async () => {
   const { game } = newGame();
   const R = game.rules, sc = world.sc;

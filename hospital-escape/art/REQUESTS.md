@@ -209,6 +209,52 @@ blankly to the side.
 5: a middle-aged man in a padded winter jumper and worn shoes, holding a small paper number ticket.
 ```
 
+## 회상 컷씬 (한 장씩, 가로 1536×1024)
+
+지금 수술 기억 세 장면은 엔진이 그린 임시 장면이다 (시나리오 README "회상 컷씬"). 받으면 자르지 않고 `art/flashback-<장면>.png`로 두고 `flashbacks.<장면>.image`에 넣는다.
+대사마다 장면을 바꾸려면 여러 장을 받아 배열로 넣는다 (n번째 대사에 n번째 그림, 모자라면 마지막 것). 회상 속 대사 수: 이송 3줄, 수술 준비 4줄, 이상 반응 6줄.
+
+- 게임 화면(320×220)을 채우게 위아래를 조금 잘라 쓴다 — 중요한 것은 가운데에.
+- 엔진이 채도를 빼고 차가운 색·필름 입자·가장자리 어둠을 입힌다. **원본은 보통 색으로** (미리 바래게 하지 않는다).
+- 모두 **누운 채 올려다본 1인칭 시점**. 주인공의 얼굴은 나오지 않는다.
+- 손목 띠·모니터에도 **글자·숫자는 넣지 않는다** (게임 대사가 말한다).
+
+| 장면 | 몇 장 | 그림 |
+|---|---|---|
+| `gurney` 이송 | 1~3 | ① 복도 천장과 지나가는 형광등 ② + 머리 위에서 들여다보는 마스크 쓴 사람 ③ + 손목에 빈 띠를 감는 장갑 낀 손 |
+| `procedure` 수술 준비 | 1~2 | ① 수술등과 둘러선 마스크 쓴 얼굴들, 심전도 ② + 검은 것이 든 유리 검체 용기를 든 장갑 낀 손 |
+| `anomaly` 이상 반응 | 1~3 | ① 같은 수술등, 얼굴들이 놀라 물러섬, 화면 아래 사슬 묶인 손가락이 움직임 ② 경보로 붉은 빛, 수술등 빛이 염소 뿔 모양으로 휘어 번짐 ③ 하얗게 타 버리는 빛 (마지막 줄) |
+
+```
+First-person point of view of a patient lying on their back on a hospital gurney, looking straight
+up, being wheeled head-first down a dim night-time hospital corridor. Ceiling panels in strong
+perspective, a row of fluorescent tube lights passing overhead, an IV bag swaying at the top edge,
+the dark silhouette of an orderly pushing the gurney at one side. Slight motion blur, dreamlike,
+semi-realistic painted illustration, grimy abandoned-hospital mood. No text, letters or numbers.
+(variant 2: add a masked medical worker in a surgical cap leaning in from the top left, looking down)
+(variant 3: add a gloved hand wrapping a blank white plastic wristband around the patient's wrist
+at the bottom of the frame)
+```
+
+```
+First-person point of view of a patient lying on an operating table, looking straight up into a
+round multi-bulb surgical lamp, blinding white glare. Four or five surgeons in caps and masks lean
+in around the lamp, backlit, faces in shadow, eyes visible, looking down at the viewer. An ECG
+monitor with a green trace at the left edge. Clinical yet ritualistic, cold, semi-realistic painted
+illustration. No text, letters or numbers.
+(variant 2: add a gloved hand holding up a small glass specimen jar containing a dark, faintly
+glowing organic mass)
+```
+
+```
+Same first-person view up into the surgical lamp of an operating table. Something is wrong: the
+surgeons recoil with wide eyes, the patient's chained hand twitches at the bottom of the frame.
+(variant 2: red alarm light floods the room, the lamp glare bends into the shape of two curved goat
+horns above the lamp, two bulbs glow red like eyes, slight horizontal glitch distortion)
+(variant 3: the lamp light flares and burns everything to white, only faint outlines remain)
+Semi-realistic painted illustration, horror, no text, letters or numbers.
+```
+
 ## 부탁하지 않아도 되는 것
 
 - **벽·바닥·천장 타일**: 64점으로 줄여 이어 붙이는 그림이라 AI 그림은 이음매가 보인다. 지금 절차적 그림(방 종류별 벽 6종)이 더 맞는다.

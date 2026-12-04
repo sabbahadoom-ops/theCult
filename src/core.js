@@ -25,6 +25,11 @@
     ENCOUNTER_COOLDOWN: 4, // 전투 직후 이만큼 걷는 동안은 랜덤 인카운트 없음
   };
 
+  // 회상 컷씬(flashback 명령)에 하얗게 번쩍이며 들어가는 시간, 하얗게 바래며 나오는 시간 (ms)
+  HE.FLASH_IN_MS = 520;
+  HE.FLASH_OUT_MS = 650;
+  HE.FLASH_AFTER_MS = 380;   // 나온 뒤 1인칭 화면에 남은 흰빛이 걷히는 시간
+
   // 플레이어 기본 능력치. 전투 사양 확정 전 임시값.
   HE.PLAYER = {
     baseHp: 50,

@@ -285,6 +285,12 @@
         case 'alert': this.tone(t, 196, 0.7, 'sawtooth', 0.045, 150); this.tone(t, 208, 0.7, 'sawtooth', 0.04, 156); this.noise(t, 0.4, 'bandpass', 500, 0.12, 4); break;   // 떠도는 것이 알아챘다
         case 'examine': case 'cursor': this.noise(t, 0.03, 'highpass', 3000, 0.06); break;
         case 'clue': this.tone(t, 330, 0.5, 'sine', 0.08, 300); this.tone(t + 0.12, 494, 0.7, 'sine', 0.06); break;   // 새 단서
+        case 'flashback':   // 회상에 들어갈 때: 높게 번지는 바람 소리와 내려앉는 두 음
+          this.noise(t, 0.9, 'bandpass', 2600, 0.1, 0.7);
+          this.tone(t, 1320, 1.0, 'sine', 0.05, 660); this.tone(t + 0.04, 990, 1.0, 'sine', 0.04, 495);
+          break;
+        case 'flashback_end': this.tone(t, 330, 0.7, 'sine', 0.05, 165); this.noise(t, 0.5, 'lowpass', 700, 0.08); break;   // 회상에서 나올 때
+        case 'monitor': this.tone(t, 1000, 0.12, 'sine', 0.09); break;   // 수술실 심전도 비프 (회상)
         case 'power': this.tone(t, 90, 0.3, 'sine', 0.3); this.noise(t, 0.12, 'lowpass', 500, 0.3); this.tone(t + 0.2, 120, 1.2, 'sawtooth', 0.03, 240); break;   // 발전기
         case 'battle':
           [110, 116.5, 155.6, 233].forEach(f => this.tone(t, f, 0.9, 'sawtooth', 0.07));

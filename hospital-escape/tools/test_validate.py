@@ -105,6 +105,29 @@ class ValidatorTest(unittest.TestCase):
                                         '앞면 그림 bed(top)의 그림 art/bed-top.png이 없음'])
 
 
+    def test_flashbacks(self):
+        # 회상 컷씬: 장면은 flashbacks에 있고, 같은 목록 안에서 끄며, 켜 둔 사이에 화면을 바꾸지 않는다. 그림이 있으면 파일도
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data'))
+            os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([{'flashback': 'ok'}, {'text': '기억'}, {'flashback': False},
+                           {'if': {'flag': 'power'}, 'then': [{'flashback': 'nope'}, {'text': '?'}]},
+                           {'flashback': 'ok'}, {'teleport': {'floor': 'T', 'at': [0, 0]}}, {'flashback': False},
+                           {'flashback': False}, {'flashback': 3}])
+            sc['flashbacks'] = {'ok': {'desc': '된다'}, 'pic': {'image': 'art/fb.png'}, 'pics': {'image': ['art/fb.png', 'art/fb2.png']}}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(sorted(e for e in g.errors if '회상' in e or 'flashback' in e), sorted([
+                '회상 pic의 그림 art/fb.png이 없음', '회상 pics의 그림 art/fb.png이 없음', '회상 pics의 그림 art/fb2.png이 없음',
+                'T a: 회상 장면 nope이 flashbacks에 없음',
+                'T a: 회상 nope을 끄지 않음 ({"flashback": false})',
+                'T a: 회상 ok 안에서 teleport — 회상을 먼저 끌 것',
+                'T a: 켜지 않은 회상을 끔',
+                'T a: flashback은 장면 이름이나 false여야 함 (3)',
+            ]))
+
     def test_fx_sheets_scale_and_frames(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data'))
