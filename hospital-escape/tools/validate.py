@@ -283,6 +283,7 @@ class Game:
         if 'self' in c: return (fid, letter, c['self']) in st.selfs
         if 'resolved' in c: return 'resolved:' + c['resolved'] in st.flags   # 종류째 해결 (resolve 명령으로만 추적. 전투 속 해결은 모른다고 본다)
         if 'kills' in c: return c['kills'].get('gte') in (None, 0)           # 살생 수는 0으로 본다 (엔딩 문장 분기에만 쓴다)
+        if 'profile' in c: return False                                       # 환자 기록은 적지 않았다고 본다 (대사 분기에만 쓴다)
         if 'door' in c: raise ValueError('door 조건은 items.doneWhen에만 쓴다')
         if 'not' in c: return not self.cond(c['not'], st, fid, letter)
         if 'all' in c: return all(self.cond(x, st, fid, letter) for x in c['all'])
@@ -937,8 +938,17 @@ class Game:
 
     def check_profile(self):
         """환자 기록: { "chart": "patient" }로 이름·성별·나이를 적고, 대사·단서의 {name} {sex} {age}가 그것으로 바뀐다.
-        모르는 자리표시({nmae} 같은)와, chart 명령이 하나도 없는데 자리표시를 쓴 것을 잡는다."""
+        조건 {"profile": "name"}은 그 칸을 적었나. 모르는 자리표시({nmae} 같은)·칸 이름과,
+        chart 명령이 하나도 없는데 자리표시나 profile 조건을 쓴 것을 잡는다."""
         used, charts = [], 0
+        def walk_cond(c, where):
+            if not isinstance(c, dict): return
+            if 'profile' in c:
+                used.append(where)
+                if c['profile'] not in ('name', 'sex', 'age'): self.errors.append(f'{where}: profile 조건은 name·sex·age 중 하나 ({c["profile"]!r})')
+            if 'not' in c: walk_cond(c['not'], where)
+            for k in ('all', 'any'):
+                for x in c.get(k) or []: walk_cond(x, where)
         def walk(cmds, where):
             nonlocal charts
             for c in cmds or []:
@@ -946,6 +956,7 @@ class Game:
                 if 'chart' in c:
                     charts += 1
                     if c['chart'] != 'patient': self.errors.append(f'{where}: chart는 "patient"여야 함 ({c["chart"]!r})')
+                if 'if' in c: walk_cond(c['if'], where)
                 texts = [c.get('text')]
                 if isinstance(c.get('journal'), dict): texts.append(c['journal'].get('text'))
                 for t in texts:
@@ -958,7 +969,7 @@ class Game:
                     for o in c['choice']['options']: walk(o.get('do'), where)
         for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
         if used and not charts:
-            self.errors.append(f'{used[0]}: 환자 기록 자리표시를 쓰지만 chart 명령이 없음 (적기 전에는 \'이름 미상\' 등으로 나온다)')
+            self.errors.append(f'{used[0]}: 환자 기록(자리표시·profile 조건)을 쓰지만 chart 명령이 없음 (적기 전에는 \'이름 미상\' 등으로 나온다)')
 
 
 def main():

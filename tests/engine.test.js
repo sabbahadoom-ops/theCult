@@ -434,10 +434,30 @@ test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex} {age
   assert.equal(game.state.journal.at(-1).text, '이름 칸: 한 유진');
   assert.deepEqual(HE.cleanProfile({ name: '', sex: 'X', age: '200' }), { name: '', sex: null, age: null }, '비운 칸·이상한 값은 미상');
   assert.equal(HE.profileText('{name}, {sex}', { profile: { name: '', sex: 'M', age: null } }), '이름 미상, 남성');
+  // 조건 {"profile": 칸}: 그 칸을 적었나
+  assert.equal(game.rules.cond({ profile: 'name' }), true);
+  game.state.profile = HE.cleanProfile({ name: '', sex: 'M' });
+  assert.deepEqual([game.rules.cond({ profile: 'name' }), game.rules.cond({ profile: 'sex' }), game.rules.cond({ profile: 'age' })], [false, true, false]);
+  game.state.profile = HE.cleanProfile(ui.profile);
   // 저장했다 불러와도 남는다
   const { game: g2 } = newGame();
   g2.setState(game.serialize());
   assert.deepEqual(g2.state.profile, { name: '한 유진', sex: 'F', age: 24 });
+});
+
+test('이름을 되찾은 뒤: 4층 환자 명단의 검게 칠한 칸 아래 이름, 2층 회상 뒤 명단을 떠올림', async () => {
+  const { game, ui } = newGame();
+  await game.runEvent('4F', 'h');
+  assert.ok(!ui.lines.some(t => t.includes('펜 자국')), '이름을 되찾기 전에는 칠한 칸뿐');
+  assert.ok(game.rules.hasFlag('saw_patient_list'));
+  game.state.profile = HE.cleanProfile({ name: '한유진', sex: 'F', age: 24 });
+  ui.lines.length = 0;
+  await game.runEvent('4F', 'h');
+  assert.ok(ui.lines.includes('명단을 비스듬히 기울이자 검은 칠 아래로 눌린 펜 자국이 비친다. …한유진.'), ui.lines.join('\n'));
+  game.state.profile = HE.cleanProfile({ name: '' });
+  ui.lines.length = 0;
+  await game.runEvent('4F', 'h');
+  assert.ok(!ui.lines.some(t => t.includes('펜 자국')), '이름 칸을 비워 두면 나오지 않는다');
 });
 
 test('소지품 칸과 다 쓴 열쇠, 단서 주제와 만나기 전 이름', async () => {

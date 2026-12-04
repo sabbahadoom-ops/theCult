@@ -116,6 +116,9 @@ test('처음부터 엔딩까지 (간호사 동행 + 금고)', async () => {
   const chartAt = ui.lines.findIndex(t => t.includes('"시험. 여성, 29세."'));
   assert.ok(chartAt > ui.lines.findIndex(t => t.includes('해마 바이패스')) && chartAt < recall[1], '차트는 수술 준비 회상 속');
   assert.match(game.state.journal.find(j => j.id === 'recall_procedure').text, /"시험\. 여성, 29세\."/);
+  // 봉인 결말: 412가 지워지고 이름이 돌아온다
+  if (game.rules.hasFlag('baphomet_sealed')) assert.ok(ui.lines.includes('…시험. 그 이름이 다시 떠오른다.'), '봉인 결말의 이름');
+  if (game.rules.hasFlag('saw_patient_list')) assert.ok(ui.lines.includes('4층 환자 명단의 검게 칠한 412번 이름 칸이 떠오른다.'), '회상 뒤 명단을 떠올림');
   assert.equal(game.state.journal.find(j => j.id === 'recall_admission').floor, '3F', '계단을 내려선 뒤의 기록은 도착한 층');
   assert.equal(ui.lines.filter(t => t.includes('응급 입원, 신원 미확인')).length, 1, '4층에 되돌아갔다 와도 한 번만');
   // 결말 뒤 이야기의 복선은 한 줄만, 엔딩 바로 앞에

@@ -1,7 +1,7 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796407097-77d4",
+    "version": "1796427511-af15",
     "publishedAt": "2026-12-04",
     "files": {
       "index.html": {
@@ -21,8 +21,8 @@
         "sha256": "655225aa0e57d9ac5d1fa1d77d35376f314cdd1774e5f25cfb8912df5c938842"
       },
       "src/rules.js": {
-        "bytes": 16757,
-        "sha256": "23fdbef5d281e52cd94908f19878616ced3afa762b9face47f2095b0c5243d8f"
+        "bytes": 16911,
+        "sha256": "11f9ed291301c3c140cb6284f13c7d9a9ad0b934671c4168f100598424909e12"
       },
       "src/script.js": {
         "bytes": 5165,
@@ -85,8 +85,8 @@
         "sha256": "db60e557c1bff589443263016ce4b55bd817bd2d67d506419b89c21129e8c7ee"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 178297,
-        "sha256": "6be75825c937f618aebb97c94af536c2ce7ab172c8fb9df6f441f673954fa6f3"
+        "bytes": 180021,
+        "sha256": "86c5bf9ab5fcba41b8a01aa0915ae605468e98fc5909d2faac97026d0a7935dc"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
