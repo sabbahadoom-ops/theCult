@@ -1,7 +1,7 @@
 # ChatGPT에 부탁한 그림 — 기록
 
 > **새 부탁은 이 파일이 아니라 `requests/<이름>.md`에 한 건씩 따로 만든다.** 이 파일은 지난 부탁과 받은 뒤 처리의 기록이라, 통째로 ChatGPT에 주면 이미 받은 그림까지 다시 그린다.
-> 지금 열린 부탁: `requests/flashback-cutscenes.md` (회상 컷씬 13컷)
+> 지금 열린 부탁: `requests/flashback-anomaly-horns.md` (이상 반응 컷 4·5). 끝난 부탁서는 `requests/done/`으로 옮긴다
 
 
 > **받음 (2026-12-03)**: 시트 F·G·H·I·J·K·L·M 모두 받아 잘라 넣었다 (놓은 자리는 시나리오 README "장식 소품"·"NPC"). 부탁 목록 밖으로 시트 N(협탁 윗면·정면, 손가락 일곱 개인 표본 병)도 받아 3F 협탁과 4F 표본 병에 썼다. 장바구니 더미(L 6번)는 편의점에 빈 칸이 없어, 협탁 소품(I 6번)은 협탁 위에 올려 그리는 기능이 없어 아직 안 쓴다.
@@ -213,9 +213,13 @@ blankly to the side.
 5: a middle-aged man in a padded winter jumper and worn shoes, holding a small paper number ticket.
 ```
 
-## 회상 컷씬 (2026-12-04 부탁 — `requests/flashback-cutscenes.md`)
+## 회상 컷씬 (2026-12-04 부탁 — `requests/done/flashback-cutscenes.md`)
 
-ChatGPT에 주는 부탁서는 `requests/flashback-cutscenes.md` (13컷, STYLE·CAST, 컷마다 대사·화면·프롬프트)와 콘티 판 `storyboard/flashback-*.png` 3장. 지금 수술 기억 세 장면은 엔진이 그린 임시 장면이다 (시나리오 README "회상 컷씬").
+부탁서는 13컷, STYLE·CAST, 컷마다 대사·화면·프롬프트와 콘티 판 `storyboard/flashback-*.png` 3장.
+
+> **받음 (2026-12-04)**: 10칸 시트 한 장(이송 1~3, 수술 준비 1~4, 이상 반응 1~3)과 이상 반응 컷 1~3 큰 그림(1536×1024) 3장. 원본은 받은 그대로 `source/flashback-sheet.webp`·`source/flashback-anomaly-1~3.webp`, `tools/cut_flashbacks.py`가 잘라 `flashback-<장면>-<컷>.png`(높이 480 이하)로 만든다 — 이상 반응 1~3은 큰 그림을 쓴다. 그림체는 보라·남색 망점 반실사.
+> 남은 것: 이상 반응 컷 4·5 (뿔) → `requests/flashback-anomaly-horns.md`. 그때까지 컷 4~6 대사에는 컷 3 그림에 엔진의 붉은 기운·찢김·흰빛이 걸린다.
+> 수술 준비 칸은 정사각형에 가까워(378×336) 화면에서 위아래가 잘린다 (컷 1의 집도의 머리). 3:2 한 장짜리로 받으면 바꾼다.
 
 받은 뒤 (게임 쪽):
 - 자르지 않고 `art/flashback-<장면>-<컷>.png`로 두고 시나리오에 배열로 넣는다 — n번째 대사에 n번째 그림 (모자라면 마지막 것), 한 장을 여러 대사에 쓰려면 같은 이름을 되풀이:

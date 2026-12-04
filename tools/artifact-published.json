@@ -1,7 +1,7 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796370010-b911",
+    "version": "1796374753-6033",
     "publishedAt": "2026-12-04",
     "files": {
       "index.html": {
@@ -85,8 +85,8 @@
         "sha256": "db60e557c1bff589443263016ce4b55bd817bd2d67d506419b89c21129e8c7ee"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 176724,
-        "sha256": "0ea9dc06b527fb846d5e1ab61dbbdbe4388ea38870ba65ca6870deb99ccc25a1"
+        "bytes": 177494,
+        "sha256": "4b25dd8b704b918e55b882d8b8934a519b4ab8d54dec303541764cfdc53b7e15"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
@@ -479,6 +479,46 @@
       "hospital-escape/art/fx/heal.png": {
         "bytes": 29559,
         "sha256": "687348072a2b6e0a197dc658039e6ff8f025e6deb38e8018eb9acb611ad59017"
+      },
+      "hospital-escape/art/flashback-gurney-1.png": {
+        "bytes": 352601,
+        "sha256": "17a53afe1a76ea9442942be425c1007287179d7a4ad76ba02788eda4b3553cb4"
+      },
+      "hospital-escape/art/flashback-gurney-2.png": {
+        "bytes": 349910,
+        "sha256": "29acb477b497ef53e32cd568641b0326b7113a98454e7e437bd792352c6b59b7"
+      },
+      "hospital-escape/art/flashback-gurney-3.png": {
+        "bytes": 357012,
+        "sha256": "13351d20d9571aea83744852b0b4042c4df9aca309f127fa95c87f930f7da717"
+      },
+      "hospital-escape/art/flashback-procedure-1.png": {
+        "bytes": 267507,
+        "sha256": "042680f869e64598540096579f3dba29a5a176d27bb757d21bea7acec7404669"
+      },
+      "hospital-escape/art/flashback-procedure-2.png": {
+        "bytes": 267733,
+        "sha256": "5b3716f394cc2db4c61b4a3e4982df03547e3268ea5788000ae8d8312088e76b"
+      },
+      "hospital-escape/art/flashback-procedure-3.png": {
+        "bytes": 244672,
+        "sha256": "fead18865b2a52fe7be51ac871ee93bad36e8e5b17b516283718d5744259c431"
+      },
+      "hospital-escape/art/flashback-procedure-4.png": {
+        "bytes": 284023,
+        "sha256": "1ac24096d6d4d040ea33734dbb84fd805d70480d2022f5e1f497ff54135918fa"
+      },
+      "hospital-escape/art/flashback-anomaly-1.png": {
+        "bytes": 812226,
+        "sha256": "8f59dc7a4788f7809dec7031d7a6de1a0dc610463e14e2b6ffdbd200ba798e67"
+      },
+      "hospital-escape/art/flashback-anomaly-2.png": {
+        "bytes": 804453,
+        "sha256": "c12a686f5b1f9f540f9d904541e3f33d454d9358b2f45ddc5ed0b93ad58304f0"
+      },
+      "hospital-escape/art/flashback-anomaly-3.png": {
+        "bytes": 807494,
+        "sha256": "9cb1d934b85ba4cb64c6ec85b8a65bbb6fcb7d8a02f20e4a948dbdcf08e22bdd"
       },
       "hospital-escape/data/sfx.json": {
         "bytes": 3,

@@ -1,5 +1,5 @@
 // 회상 컷씬 콘티 판: 지금 엔진이 컷(회상 속 대사)마다 그리는 화면을 대사와 함께 한 장에 붙인다.
-// ChatGPT에 그림을 부탁할 때 구도 참고로 올린다 (부탁서 hospital-escape/art/requests/flashback-cutscenes.md).
+// ChatGPT에 그림을 부탁할 때 구도 참고로 올린다 (부탁서 hospital-escape/art/requests/). 그림을 넣은 뒤에는 컷이 대사와 맞는지 보는 확인 판.
 //   실행: node tools/storyboard.js [출력 폴더]   (기본 hospital-escape/art/storyboard)
 // 대사는 scenario.json에서 {"flashback": "장면"} … {"flashback": false} 사이의 text를 그대로 읽는다.
 // 화면은 엔진 후처리(바랜 색·입자·흰빛)를 입히기 전의 원본 — 그림도 보통 색으로 그리게.

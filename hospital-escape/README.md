@@ -20,6 +20,7 @@ hospital-escape/
    ├─ validate.py          정적 검사 + 진행 시뮬레이션 + 갇힘 검사 (--xref: 교차 참조 표)
    ├─ render_preview.py    preview.png 생성
    ├─ cut_monsters.py, cut_objects.py   ChatGPT 그림 시트를 잘라 art/에
+   ├─ cut_flashbacks.py    회상 컷씬 그림(시트·한 장짜리)을 컷마다 잘라 art/flashback-<장면>-<컷>.png
    ├─ prep_fx.py           PVFX Foundry 팩에서 전투 연출을 골라 art/fx/와 data/fx.json
    ├─ prep_pixelfx.py      PixelFX 효과 코드를 돌려 할퀴기·의례 시트를 구워 art/fx/와 data/fx.json (도우미 pixelfx_frames.mjs)
    └─ prep_sfx.py          itch.io CC0 효과음 팩에서 골라 잘라 sfx/와 data/sfx.json
@@ -629,8 +630,8 @@ hospital-escape/
 스크립트 안에서 `{"flashback": "장면"}`이 회상을 켜고, 같은 명령 목록 안의 `{"flashback": false}`가 끈다. 그 사이의 `text`가 회상 속 대사다.
 ```json
 "flashbacks": {
-  "gurney": { "desc": "이송 — 들것에 누워 올려다본 복도 천장", "image": "art/flashback-gurney.png" },
-  "anomaly": { "desc": "이상 반응", "image": ["art/fb-anomaly-1.png", "art/fb-anomaly-2.png", "art/fb-anomaly-3.png"] }
+  "gurney": { "desc": "이송 — 들것에 누워 올려다본 복도 천장", "image": ["art/flashback-gurney-1.png", "art/flashback-gurney-2.png", "art/flashback-gurney-3.png"] },
+  "anomaly": { "desc": "이상 반응", "image": ["art/flashback-anomaly-1.png", "art/flashback-anomaly-2.png", "art/flashback-anomaly-3.png"] }
 }
 ```
 ```json
@@ -639,8 +640,9 @@ hospital-escape/
 - 켤 때 하얗게 번쩍이며 들어가고(`HE.FLASH_IN_MS`), 끌 때 하얗게 바랜 뒤(`FLASH_OUT_MS`) 원래 화면(계단 장면이 떠 있었으면 계단 장면)으로 돌아온다. 끄지 않고 이벤트가 끝나도(도주·엔딩) 회상은 지워진다
 - 회상 속 대사는 머리가 "기억", 흐린 서체. 한 줄 넘어갈 때마다 장면의 단계(`beat`)가 1씩 오르고 화면이 살짝 밝아진다
 - `image`(선택): 화면을 채우게 잘라 천천히 당겨 보여 준다. 배열이면 회상 속 n번째 대사에 n번째 그림(모자라면 마지막 것). 그림은 바랜 색·가장자리 어둡게·필름 입자를 엔진이 입히므로 원본은 보통 색으로 그린다. `anomaly`의 붉어짐·찢어짐·하얗게 끊김은 그림이 있어도 그대로 걸린다
-- 그림 부탁서(컷마다 대사·화면·프롬프트)는 `art/requests/flashback-cutscenes.md`, 받은 뒤 넣는 법은 `art/REQUESTS.md` "회상 컷씬", 컷별 구도 참고 판은 `node tools/storyboard.js` → `art/storyboard/flashback-<장면>.png` (지금 엔진이 그리는 화면 + 대사)
-- `image`가 없으면 엔진이 그린다 (`src/scenes.js`): `gurney`·`procedure`·`anomaly`는 위 "되찾는 기억" 표대로, 그 밖의 이름은 흰 안개
+- 그림: ChatGPT로 생성 (사용자 제공, 보라·남색 망점 반실사). 이송 3컷·수술 준비 4컷·이상 반응 3컷이 들어 있다 — 원본 `art/source/flashback-*.webp`(받은 그대로) → `python3 -I tools/cut_flashbacks.py` → `art/flashback-<장면>-<컷>.png`. 이상 반응 컷 4·5(뿔)는 아직 없어 컷 3 그림에 엔진의 붉은 기운·찢김·흰빛이 걸린다 (부탁서 `art/requests/flashback-anomaly-horns.md`). 수술 준비 칸은 정사각형에 가까워 위아래가 잘린다
+- 부탁서(컷마다 대사·화면·프롬프트)는 `art/requests/`(끝난 것은 `done/`), 받은 기록은 `art/REQUESTS.md` "회상 컷씬", 컷별 확인 판은 `node tools/storyboard.js` → `art/storyboard/flashback-<장면>.png` (컷마다 지금 화면 + 대사)
+- `image`가 없으면 엔진이 그린다 (`src/scenes.js`, 그림 전에 쓰던 임시 장면): `gurney`·`procedure`·`anomaly`는 위 "되찾는 기억" 표대로, 그 밖의 이름은 흰 안개
 - 검증기: 장면 이름이 `flashbacks`에 있는지, 같은 목록 안에서 끄는지, 켜 둔 사이에 화면을 바꾸는 명령(`teleport`·`elevatorMenu`·`battle`·`ending`)이 없는지, 그림 파일이 있는지
 
 ### 조건
@@ -998,7 +1000,7 @@ hospital-escape/
 - **몬스터 정면 그림**: ~~갓파, 로쿠로쿠비, 온모라키, 바포메트, 경비원~~ (ChatGPT 생성 그림으로 채움, 갓파·바포메트는 상태별 그림까지)
 - **전투 연출**: ~~타격·할퀴기·터짐·의례·봉인·정화·회복~~ (PVFX Foundry CC0, 할퀴기·의례는 PixelFX MIT)
 - **대화 초상화**: 간호사
-- **회상 컷씬**: 이송·수술 준비·이상 반응 (지금은 엔진이 그린 임시 장면 — `art/REQUESTS.md` "회상 컷씬", 받으면 `flashbacks.<장면>.image`)
+- **회상 컷씬**: 이상 반응 컷 4·5 (뿔) — `art/requests/flashback-anomaly-horns.md`. 받으면 `art/source/`에 두고 `cut_flashbacks.py`의 `SINGLES`에 이름을 넣어 자른 뒤 `flashbacks.anomaly.image`에 더한다
 - **소리**: ~~발소리, 문, 셔터, 레버, 전투 시작, 세이브, 타격·주술~~ (itch.io CC0 팩), 엘리베이터, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
 
 ## 아직 정하지 않은 것
