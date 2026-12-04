@@ -963,6 +963,12 @@
           },
           "then": "\"불이 들어왔어요! …그런데 수술실 쪽에서 날갯짓 소리가 더 커졌어요.\""
         },
+        "door:2F:2": {
+          "if": {
+            "flag": "power_on"
+          },
+          "then": "\"문 긁는 소리… 안에 몇이나 있는 거예요? 억지로 열면 한꺼번에 덤벼들 거예요.\""
+        },
         "event:2F:o": {
           "if": {
             "not": {
@@ -1105,7 +1111,11 @@
     },
     "onmoraki_mourned": {
       "scope": "global",
-      "desc": "2층 회복실에서 공양했다 (온모라키 해결, 수술실 문)"
+      "desc": "2층 회복실에서 공양했다 (온모라키 해결, 수술실 문을 여는 두 길 중 하나)"
+    },
+    "surgery_forced": {
+      "scope": "global",
+      "desc": "2층 수술실 자동문을 억지로 열고 안의 온모라키를 물리쳤다 (공양 대신 돌파, 해결은 아님)"
     },
     "know_kappa_pledge": {
       "scope": "global",
@@ -1128,6 +1138,7 @@
       "title": "4층 폐쇄 병동 (비밀 실험 구역)",
       "map": "maps/4F.txt",
       "biome": "hospital",
+      "enemyLevel": 1,
       "lighting": {
         "tint": "#e6c4bc",
         "fogDistance": 4.0,
@@ -1314,6 +1325,38 @@
                       "kappa"
                     ]
                   }
+                },
+                {
+                  "if": {
+                    "all": [
+                      {
+                        "not": {
+                          "resolved": "kappa"
+                        }
+                      },
+                      {
+                        "not": {
+                          "flag": "know_kappa_pledge"
+                        }
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "text": "쓰러진 갓파의 물갈퀴 손에 구겨진 종이 한 장이 쥐여 있다. 비뚤비뚤한 글씨가 몇 자 적히다 말았다."
+                    },
+                    {
+                      "text": "무언가를 써서 내밀려던 것 같다."
+                    },
+                    {
+                      "journal": {
+                        "id": "kappa_paper",
+                        "topic": "kappa",
+                        "title": "갓파가 쥐고 있던 종이",
+                        "text": "실험실에서 쓰러뜨린 갓파가 구겨진 종이를 쥐고 있었다. 무언가를 적어 내밀려다 만 것 같다."
+                      }
+                    }
+                  ]
                 },
                 {
                   "setSelf": "done"
@@ -1762,6 +1805,38 @@
                   "text": "무언가 젖은 것이 이 앞을 오래 서성인 것 같다."
                 },
                 {
+                  "if": {
+                    "flag": "know_kappa_pledge"
+                  },
+                  "then": [
+                    {
+                      "text": "실험실 문에도 소독실에서 본 관리 수칙이 붙어 있다. 아래쪽은 물에 번졌다."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "text": "실험실 문에 코팅된 종이가 반쯤 젖은 채 붙어 있다. '피험체 07 관리 수칙'"
+                    },
+                    {
+                      "text": "'1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것.'"
+                    },
+                    {
+                      "text": "그 아래는 물에 번져 읽을 수 없다. 맨 끝 줄만 남았다. '— 전문은 소독실 게시.'"
+                    },
+                    {
+                      "journal": {
+                        "id": "kappa_rules",
+                        "topic": "kappa",
+                        "title": "피험체 07 관리 수칙 (실험실 문, 일부)",
+                        "text": "1. 머리 접시의 물을 절대 마르지 않게 할 것. 2. 담당자는 07 앞에서 고개를 숙이지 말 것. (그 아래는 물에 번졌다. 전문은 소독실 게시)"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "setFlag": "know_kappa_plate"
+                },
+                {
                   "setSelf": "seen"
                 }
               ]
@@ -1980,6 +2055,7 @@
       "map": "maps/3F.txt",
       "biome": "hospital",
       "look": "corridor",
+      "enemyLevel": 2,
       "lighting": {
         "inkColor": "#14211c",
         "paperColor": "#dfe2d2",
@@ -3271,7 +3347,19 @@
                   ],
                   "else": [
                     {
-                      "text": "\"영감 보면, 나 여기서 기다린다고 전해 줘.\""
+                      "if": {
+                        "flag": "surgery_forced"
+                      },
+                      "then": [
+                        {
+                          "text": "\"아래층에서 새들이 한꺼번에 울다 뚝 그치더라. …그런데 영감은 아직도 날 부르는 것 같아.\""
+                        }
+                      ],
+                      "else": [
+                        {
+                          "text": "\"영감 보면, 나 여기서 기다린다고 전해 줘.\""
+                        }
+                      ]
                     }
                   ]
                 }
@@ -3355,6 +3443,7 @@
       "map": "maps/2F.txt",
       "biome": "hospital",
       "look": "corridor",
+      "enemyLevel": 2,
       "lighting": {
         "inkColor": "#16191e",
         "paperColor": "#d8dad2",
@@ -3375,7 +3464,14 @@
                 "flag": "power_on"
               },
               {
-                "flag": "onmoraki_mourned"
+                "any": [
+                  {
+                    "flag": "onmoraki_mourned"
+                  },
+                  {
+                    "flag": "surgery_forced"
+                  }
+                ]
               }
             ]
           },
@@ -3385,6 +3481,66 @@
             },
             "then": "자동문 센서에 불은 들어왔지만 문이 열리지 않는다. 유리 너머 수술실 안을 새 그림자 여럿이 맴돈다. 안쪽에서 무언가 문을 긁는다.",
             "else": "수술실 자동문이다. 전원이 없어 꿈쩍도 않는다."
+          },
+          "bump": {
+            "when": {
+              "flag": "power_on"
+            },
+            "do": [
+              {
+                "choice": {
+                  "prompt": "문틈을 억지로 벌린다?",
+                  "options": [
+                    {
+                      "label": "억지로 연다",
+                      "do": [
+                        {
+                          "text": "센서 덮개를 뜯고 문틈에 손가락을 밀어 넣었다. 문이 한 뼘 벌어지자 안에 갇혀 있던 울음이 한꺼번에 쏟아져 나온다."
+                        },
+                        {
+                          "battle": {
+                            "enemies": [
+                              "onmoraki",
+                              "onmoraki",
+                              "onmoraki"
+                            ]
+                          }
+                        },
+                        {
+                          "text": "날갯짓이 그쳤다. 벌어진 문틈으로 수술실 불빛이 새어 나온다."
+                        },
+                        {
+                          "setFlag": "surgery_forced"
+                        },
+                        {
+                          "if": {
+                            "all": [
+                              {
+                                "flag": "nurse_joined"
+                              },
+                              {
+                                "not": {
+                                  "resolved": "onmoraki"
+                                }
+                              }
+                            ]
+                          },
+                          "then": [
+                            {
+                              "text": "간호사가 바닥에 흩어진 깃털을 내려다보며 중얼거린다. \"수간호사님이 밤마다 달래던 분들이었는데…\""
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "label": "그만둔다",
+                      "do": []
+                    }
+                  ]
+                }
+              }
+            ]
           }
         }
       },
@@ -4582,6 +4738,7 @@
       "map": "maps/1F.txt",
       "biome": "hospital",
       "look": "corridor",
+      "enemyLevel": 4,
       "lighting": {
         "tint": "#c8d4e6",
         "inkColor": "#111a2c",

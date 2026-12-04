@@ -85,7 +85,7 @@ test('일방통행 셔터는 지정 방향으로만 지나간다', () => {
   assert.equal(e.text, '셔터가 내려와 있다. 이쪽에서는 들어 올릴 수 없다.');
 });
 
-test('전원 문(+공양)·정전 구역·인카운트 구역은 power_on 플래그를 따른다', () => {
+test('전원 문(+공양 또는 돌파)·정전 구역·인카운트 구역은 power_on 플래그를 따른다', () => {
   const { game } = newGame();
   const R = game.rules;
   const st = game.state;
@@ -97,8 +97,12 @@ test('전원 문(+공양)·정전 구역·인카운트 구역은 power_on 플래
   const locked = R.checkMove('W');
   assert.equal(locked.ok, false, '전원이 들어와도 공양 전에는 안 열린다');
   assert.match(locked.text, /새 그림자/);
+  assert.ok(locked.bump, '전원이 들어오면 억지로 열어 볼 수 있다 (돌파)');
   R.setFlag('onmoraki_mourned');
   assert.ok(R.checkMove('W').ok);
+  R.clearFlag('onmoraki_mourned');
+  R.setFlag('surgery_forced');
+  assert.ok(R.checkMove('W').ok, '돌파해도 열린다');
   assert.equal(R.isDark('2F', 2, 7), false);
   assert.equal(R.zonesAt('2F', 2, 7).filter(z => z.type === 'encounter').length, 1);
 });
@@ -525,6 +529,38 @@ test('실험실 앞 물웅덩이는 한 번만 문구가 나온다', async () =>
   await game.perform('back');
   await game.perform('fwd');
   assert.equal(ui.lines.filter(l => l.includes('물웅덩이')).length, 1);
+});
+
+test('첫 갓파: 실험실 문 앞에서 관리 수칙 1·2번을 보게 되고(인사가 처음부터 열림), 증서를 모르고 쓰러뜨리면 종이를 쥐고 있다', async () => {
+  const { game, ui } = newGame(12);
+  const R = game.rules, st = game.state;
+  st.x = 9; st.y = 7; st.dir = 'N';
+  await game.perform('fwd');   // 물웅덩이 (실험실 문 앞)
+  assert.ok(R.hasFlag('know_kappa_plate'));
+  assert.equal(R.hasFlag('know_kappa_pledge'), false, '3번(증서)은 소독실에');
+  assert.match(st.journal.find(j => j.id === 'kappa_rules').title, /일부/);
+  const seen = [];
+  st.hp = st.maxHp = 999;
+  game.ui.battleCommand = async b => { seen.push(b.commands().map(c => c.type)); return HE.autoBattleCommand(b); };
+  await game.perform('left');
+  await game.perform('fwd');   // 실험실 입구 → 첫 전투
+  assert.ok(seen[0].includes('bow'), '인사가 처음부터 열린다');
+  assert.equal(R.isResolved('kappa'), false);
+  assert.ok(ui.lines.some(l => l.includes('구겨진 종이')));
+  assert.ok(R.hasJournal('kappa_paper'));
+  // 소독실에서 전문을 읽으면 같은 단서가 전문으로 바뀐다
+  st.x = 9; st.y = 10; st.dir = 'S';
+  await game.perform('examine');
+  assert.ok(R.hasFlag('know_kappa_pledge'));
+  assert.doesNotMatch(st.journal.find(j => j.id === 'kappa_rules').text, /번졌다/);
+  // 소독실을 먼저 읽었으면 문 앞 종이는 짧게, 단서를 일부로 덮어쓰지 않는다
+  const g2 = newGame(13);
+  g2.st.x = 9; g2.st.y = 10; g2.st.dir = 'S';
+  await g2.game.perform('examine');
+  g2.st.x = 9; g2.st.y = 7; g2.st.dir = 'N';
+  await g2.game.perform('fwd');
+  assert.ok(g2.ui.lines.some(l => l.includes('실험실 문에도')));
+  assert.doesNotMatch(g2.st.journal.find(j => j.id === 'kappa_rules').title, /일부/);
 });
 
 test('소독실 관리 수칙을 읽으면 갓파 규칙을 알게 된다', async () => {
@@ -1032,15 +1068,25 @@ test('실루엣: 저장했다 불러오면 자리와 상태가 그대로, 심볼
 });
 
 // ---------------------------------------------------------------- 종류째 해결 · 살생 · 레벨 비례 · 동료
-test('적은 플레이어 레벨에 비례해 강해진다', () => {
+test('적의 강함은 층의 적 레벨이 정하고, 플레이어 레벨은 따라가지 않는다', () => {
   const { game } = newGame();
-  const b1 = new HE.Battle(game, ['kappa'], false);
-  game.state.lv = 3;
-  const b3 = new HE.Battle(game, ['kappa'], false);
   const base = world.sc.monsters.kappa;
+  assert.equal(world.sc.floors['4F'].enemyLevel, 1);
+  const b1 = new HE.Battle(game, ['kappa'], false);
   assert.equal(b1.enemies[0].maxHp, base.hp);
-  assert.equal(b3.enemies[0].maxHp, Math.round(base.hp * 1.3));
-  assert.equal(b3.enemies[0].def.atk, Math.round(base.atk * 1.24));
+  game.state.lv = 5;
+  assert.equal(new HE.Battle(game, ['kappa'], false).enemies[0].maxHp, base.hp, '레벨을 올려도 그대로');
+  game.state.floor = '1F';   // 적 레벨 4
+  assert.equal(world.sc.floors['1F'].enemyLevel, 4);
+  const b4 = new HE.Battle(game, ['kappa'], false);
+  assert.equal(b4.enemies[0].maxHp, Math.round(base.hp * 1.45));
+  assert.equal(b4.enemies[0].def.atk, Math.round(base.atk * 1.36));
+  // 바포메트도 층(1F)을 따르고, 그 위에 피의 원만 얹는다
+  game.state.kills = { kappa: 2 };
+  const boss = new HE.Battle(game, ['baphomet'], true);
+  assert.equal(boss.enemies[0].maxHp, Math.round(world.sc.monsters.baphomet.hp * 1.45) + 8);
+  game.state.lv = 1;
+  assert.equal(new HE.Battle(game, ['baphomet'], true).enemies[0].maxHp, boss.enemies[0].maxHp, '플레이어 레벨과 상관없다');
   assert.equal(world.sc.monsters.kappa.hp, base.hp, '시나리오 정의는 그대로');
 });
 
@@ -1125,6 +1171,56 @@ test('온모라키 공양: 쪽지를 읽었으면 회복실에서 향을 올려 
   R.setFlag('power_on');
   game.state.floor = '2F'; game.state.x = 3; game.state.y = 7;
   assert.ok(R.checkMove('W').ok);
+});
+
+test('수술실 돌파: 전원이 들어오면 자동문을 억지로 열 수 있다 — 셋과 싸워 이기면 열리고(해결은 아님), 도망치면 그대로', async () => {
+  const { game, ui } = newGame(10);
+  const R = game.rules, st = game.state;
+  st.floor = '2F'; st.x = 3; st.y = 7; st.dir = 'W';
+  // 전원이 없으면 문구만
+  await game.perform('fwd');
+  assert.equal(ui.battles.length, 0);
+  assert.ok(!ui.lines.some(l => l.startsWith('? 문틈')));
+  R.setFlag('power_on');
+  // 그만둔다: 전투 없음
+  await game.perform('fwd');
+  assert.ok(ui.lines.some(l => l.startsWith('? 문틈을 억지로')));
+  assert.equal(ui.battles.length, 0);
+  // 억지로 열고 도망친다: 문은 그대로
+  game.ui.battleCommand = async () => ({ type: 'flee' });
+  for (let i = 0; i < 8 && !ui.lines.includes('  [전투] 간신히 도망쳤다.'); i++) { ui.want.push('억지로 연다'); await game.perform('fwd'); }
+  assert.equal(ui.battles[0], 'onmoraki+onmoraki+onmoraki');
+  assert.equal(R.hasFlag('surgery_forced'), false);
+  assert.equal(R.checkMove('W').ok, false);
+  // 억지로 열고 이긴다: 문이 열리고, 죽인 수가 남고, 온모라키는 해결되지 않는다
+  st.hp = st.maxHp = 999; st.atk = 99;
+  game.ui.battleCommand = async b => ({ type: 'attack', target: b.enemies.findIndex(e => e.hp > 0) });
+  ui.want.push('억지로 연다');
+  await game.perform('fwd');
+  assert.ok(R.hasFlag('surgery_forced'));
+  assert.ok(R.checkMove('W').ok);
+  assert.equal(R.isResolved('onmoraki'), false);
+  assert.equal(R.totalKills(), 3);
+  // 나중에라도 공양하면 종류째 해결할 수 있다
+  R.setFlag('know_onmoraki');
+  ui.want.push('향을 올린다');
+  await game.runEvent('2F', 'o');
+  assert.ok(R.isResolved('onmoraki'));
+});
+
+test('수술실 돌파: 선향을 피워 보내면 죽이지 않고도 문이 열린다, 동료는 문 앞에서 한마디', async () => {
+  const { game, ui } = newGame(11);
+  const R = game.rules, st = game.state;
+  R.setFlag('power_on'); R.setFlag('nurse_joined'); R.give('incense', 1);
+  st.floor = '2F'; st.x = 3; st.y = 7; st.dir = 'W';
+  game.ui.battleCommand = async () => ({ type: 'pacify' });
+  ui.want.push('억지로 연다');
+  await game.perform('examine');   // 조사해도 같다
+  assert.ok(ui.lines.some(l => l.includes('억지로 열면 한꺼번에')), '동료가 먼저 경고');
+  assert.ok(R.hasFlag('surgery_forced'));
+  assert.equal(R.totalKills(), 0);
+  assert.equal(R.count('incense'), 0);
+  assert.ok(ui.lines.some(l => l.includes('수간호사님이 밤마다 달래던')));
 });
 
 test('간호사 동행: 조사·층·전투에 한마디씩 (한 번만), 전투 뒤 확률로 회복, 같이 안 오면 조용', async () => {

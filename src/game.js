@@ -306,6 +306,7 @@
         await this.bump(d);
         if (r.reason === 'glass') this.toast('두꺼운 유리에 막혔다.');
         if (r.text) await this.say(r.text);
+        if (r.bump) await this.doorBump(r.door, r.bump);
         return;
       }
       // 떠도는 것이 있는 칸으로는 들어가지 못하고 그 자리에서 부딪힌다 (뒤를 잡았으면 선제)
@@ -393,7 +394,12 @@
       if (ch !== '#' && ch !== '.' && ch !== 'D' && !this.rules.edgePassable(fl, ch, d)) {
         const r = this.rules.checkMove(d);
         if (r.unlock) return this.unlockDoor(r.unlock, r.text);
-        if (r.text) { this.sfx('locked'); return this.say(r.text); }
+        if (r.text || r.bump) {
+          this.sfx('locked');
+          if (r.text) await this.say(r.text);
+          if (r.bump) await this.doorBump(r.door, r.bump);
+          return;
+        }
       }
       if (ch === 'G') { this.toast('유리 너머로 바깥이 보인다.'); return; }
       if (ch !== '#') {
@@ -492,6 +498,13 @@
       const o = this.rules.eventAt(st.floor, st.x + dx, st.y + dy);
       if (o && o.ev.trigger === 'examine' && this.rules.objectState(st.floor, o.letter) !== 'hidden' && this.rules.examineAllowed(st.floor, st.x + dx, st.y + dy, d)) return 'object';
       return null;
+    }
+
+    // 닫힌 문에 부딪혔을 때(또는 조사했을 때)의 스크립트 (doors.<번호>.bump). 동료가 먼저 한마디 (door:층:번호)
+    async doorBump(ch, bump) {
+      const fid = this.state.floor;
+      await this.companionSay(`door:${fid}:${ch}`);
+      await HE.runScript(this, bump.do, { floor: fid, letter: `door:${ch}` });
     }
 
     async runEvent(fid, letter) {

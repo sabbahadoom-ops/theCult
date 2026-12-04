@@ -239,6 +239,14 @@ class Game:
             for L, ev in fl.d['events'].items():
                 o = ev.get('object')
                 if o and o.get('blocking'): self.blocking_objs.add((fid, L))
+        # 닫힌 문에 부딪힐 때 도는 스크립트 (doors.<번호>.bump): 그 문을 마주 보는 칸들 [(x, y, 방향)]
+        self.bumps = []
+        for fid, fl in self.floors.items():
+            for did, door in sorted((fl.d.get('doors') or {}).items()):
+                if not isinstance(door, dict) or 'bump' not in door: continue
+                sides = [(x, y, d) for y in range(fl.h) for x in range(fl.w) for d in DIRS
+                         if fl.cell(x, y) != 'X' and fl.edge(x, y, d) == did]
+                self.bumps.append((fid, did, door, sides))
         self._regions, self._spots = {}, {}
 
     # ---------------------------------------------------------------- 통행 상태별 캐시
@@ -410,6 +418,26 @@ class Game:
                     spots.append((fl.id, nx, ny))
         return spots
 
+    def scripts(self):
+        """정적 검사용: 모든 스크립트 [(층, 이름, 명령들)] — 이벤트의 do와 문의 bump.do"""
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items():
+                yield fid, L, ev.get('do', [])
+        for fid, did, door, _ in self.bumps:
+            yield fid, f'문{did}', door['bump'].get('do', [])
+
+    def actions(self, st):
+        """이 상태에서 일으킬 수 있는 것 [(층, 이름, 서 있어야 하는 칸들, 명령들)].
+        이벤트, 그리고 닫힌 문에 부딪힐 때의 스크립트(bump — when이 맞고 그 방향으로 지나갈 수 없을 때)"""
+        for fid, fl in self.floors.items():
+            for L, ev in fl.d['events'].items():
+                yield fid, L, self.event_spots(fl, L, ev, st), ev.get('do', [])
+        for fid, did, door, sides in self.bumps:
+            fl, b = self.floors[fid], door['bump']
+            if b.get('when') and not self.cond(b['when'], st, fid, None): continue
+            spots = [(fid, x, y) for x, y, d in sides if not self.edge_ok(fl, x, y, d, st)]
+            if spots: yield fid, f'door:{did}', spots, b.get('do', [])
+
     # ---------------------------------------------------------------- progression
     def closure(self, st, pos, path):
         """갔다가 돌아올 수 있는 범위(현재 위치와 서로 오갈 수 있는 칸)의, 갈래가 없는 이벤트를 차례로 적용."""
@@ -417,17 +445,15 @@ class Game:
         while changed:
             changed = False
             mutual = self.mutual(pos, st)
-            for fid, fl in self.floors.items():
-                for L, ev in fl.d['events'].items():
-                    if not any(c in mutual for c in self.event_spots(fl, L, ev, st)): continue
-                    outs = self.outcomes(ev.get('do', []), st, fid, L)
-                    if len(outs) != 1: continue
-                    s2, tp, ended = outs[0]
-                    if tp or ended or s2.key() == st.key(): continue
-                    path = path + [(fid, L, st, s2)]
-                    st, changed = s2, True
-                    break
-                if changed: break
+            for fid, L, spots, cmds in self.actions(st):
+                if not any(c in mutual for c in spots): continue
+                outs = self.outcomes(cmds, st, fid, L)
+                if len(outs) != 1: continue
+                s2, tp, ended = outs[0]
+                if tp or ended or s2.key() == st.key(): continue
+                path = path + [(fid, L, st, s2)]
+                st, changed = s2, True
+                break
         return st, path
 
     def search(self, pos, st, limit=50000):
@@ -444,17 +470,16 @@ class Game:
             if key in seen: continue
             seen.add(key)
             nodes.append((s, reach))
-            for fid, fl in self.floors.items():
-                for L, ev in fl.d['events'].items():
-                    spots = [c for c in self.event_spots(fl, L, ev, s) if c in reach]
-                    if not spots: continue
-                    for s2, tp, ended in self.outcomes(ev.get('do', []), s, fid, L):
-                        step = path + [(fid, L, s, s2)]
-                        if ended: return True, step, nodes
-                        if tp:
-                            if tp[1] is not None: frontier.append((s2, tp, step))
-                        elif s2.key() != s.key() or spots[0] not in mutual:
-                            frontier.append((s2, spots[0], step))
+            for fid, L, spots, cmds in self.actions(s):
+                spots = [c for c in spots if c in reach]
+                if not spots: continue
+                for s2, tp, ended in self.outcomes(cmds, s, fid, L):
+                    step = path + [(fid, L, s, s2)]
+                    if ended: return True, step, nodes
+                    if tp:
+                        if tp[1] is not None: frontier.append((s2, tp, step))
+                    elif s2.key() != s.key() or spots[0] not in mutual:
+                        frontier.append((s2, spots[0], step))
         return False, None, nodes
 
     # ---------------------------------------------------------------- static checks
@@ -476,9 +501,8 @@ class Game:
                 walk(c.get('else'), where)
                 if 'choice' in c:
                     for opt in c['choice']['options']: walk(opt.get('do'), where)
-        for fid, fl in self.floors.items():
-            for L, ev in fl.d['events'].items():
-                walk(ev.get('do', []), f'{fid} {L}')
+        for fid, name, cmds in self.scripts():
+            walk(cmds, f'{fid} {name}')
 
     def static_checks(self):
         for fl in self.floors.values():
@@ -494,6 +518,16 @@ class Game:
                             self.errors.append(f'{fid}: 맵에 특수 문 {ch}가 있는데 doors에 정의가 없음')
             for k in fl.d['doors']:
                 if k not in used_doors: self.errors.append(f'{fid}: doors의 {k}가 맵에 없음')
+            lv = fl.d.get('enemyLevel')
+            if lv is not None and (isinstance(lv, bool) or not isinstance(lv, int) or lv < 1):
+                self.errors.append(f'{fid}: enemyLevel은 1 이상의 정수여야 함 ({lv!r})')
+            for k, door in fl.d['doors'].items():
+                b = door.get('bump') if isinstance(door, dict) else None
+                if b is None: continue
+                if door.get('type') not in ('locked', 'powered', 'shutter'):
+                    self.errors.append(f'{fid}: 문 {k}의 bump는 locked·powered·shutter 문에만 쓴다')
+                if not isinstance(b, dict) or not isinstance(b.get('do'), list):
+                    self.errors.append(f'{fid}: 문 {k}의 bump에 do 목록이 없음')
             for L in fl.anchors:
                 if L not in fl.d['events']: self.errors.append(f'{fid}: 맵의 {L}에 이벤트 정의가 없음')
             for L in fl.d['events']:
@@ -679,8 +713,7 @@ class Game:
                 if 'if' in c: walk(c['then'], where); walk(c.get('else', []), where)
                 if 'choice' in c:
                     for o in c['choice']['options']: walk(o['do'], where)
-        for fid, fl in self.floors.items():
-            for L, ev in fl.d['events'].items(): walk(ev.get('do', []), f'{fid} {L}')
+        for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
 
     def check_fx(self):
         # 전투 연출 스프라이트 (data/fx.json, 없어도 된다): 시트가 있고, scale은 양수, 프레임 [x, y, w, h, ms]가 시트 안에 있어야 한다
@@ -726,7 +759,7 @@ class Game:
                 door = self.floors.get(fid) and self.floors[fid].d['doors'].get(key)
                 if not door or door.get('type') != 'locked':
                     self.errors.append(f'아이템 {iid}: doneWhen의 문 {ref}가 잠긴 문이 아님')
-        # 동료 대사의 키: event:층:글자 / floor:층 / battle:몬스터 / resolve:몬스터
+        # 동료 대사의 키: event:층:글자 / door:층:번호(bump 있는 문) / floor:층 / battle:몬스터 / resolve:몬스터
         for cid, comp in self.sc.get('companions', {}).items():
             for key in comp.get('lines', {}):
                 kind, _, rest = key.partition(':')
@@ -734,6 +767,9 @@ class Game:
                 if kind == 'event':
                     fid, _, L = rest.partition(':')
                     ok = fid in self.floors and L in self.floors[fid].d['events']
+                elif kind == 'door':
+                    fid, _, did = rest.partition(':')
+                    ok = fid in self.floors and 'bump' in (self.floors[fid].d['doors'].get(did) or {})
                 elif kind == 'floor': ok = rest in self.floors
                 elif kind in ('battle', 'resolve'): ok = rest in mons
                 if not ok: self.errors.append(f'동료 {cid}: 대사 키 {key}가 가리키는 것이 없음')
@@ -744,10 +780,9 @@ class Game:
                 if 'if' in c: yield from resolves(c['then']); yield from resolves(c.get('else', []))
                 if 'choice' in c:
                     for o in c['choice']['options']: yield from resolves(o['do'])
-        for fid, fl in self.floors.items():
-            for L, ev in fl.d['events'].items():
-                for m in resolves(ev.get('do', [])):
-                    if m not in mons: self.errors.append(f'{fid} {L}: resolve의 몬스터 {m} 정의가 없음')
+        for fid, name, cmds in self.scripts():
+            for m in resolves(cmds):
+                if m not in mons: self.errors.append(f'{fid} {name}: resolve의 몬스터 {m} 정의가 없음')
         topics = {t.get('id') for t in self.sc.get('journalTopics', [])}
         for t in self.sc.get('journalTopics', []):
             if t.get('monster') and t['monster'] not in mons:
@@ -760,8 +795,7 @@ class Game:
                 if 'if' in c: walk(c['then'], where); walk(c.get('else', []), where)
                 if 'choice' in c:
                     for o in c['choice']['options']: walk(o['do'], where)
-        for fid, fl in self.floors.items():
-            for L, ev in fl.d['events'].items(): walk(ev.get('do', []), f'{fid} {L}')
+        for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
 
     def check_wanderers(self):
         """떠도는 악마(floors.<id>.wanderers): 몬스터·표, 나타나는 칸, 범위, 순찰 지점 (src/wander.js)"""
@@ -842,12 +876,14 @@ class Game:
         for cid, comp in self.sc.get('companions', {}).items():
             if 'when' in comp: walk_cond(comp['when'], f'동료 {cid}')
             walk_any(comp.get('lines', {}), f'동료 {cid} 대사')
+        for fid, name, cmds in self.scripts():
+            walk(cmds, f'{fid} {name}')
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
-                walk(ev.get('do', []), f'{fid} {L}')
                 if 'scene' in ev: walk_any(ev['scene'], f'{fid} {L} 장면')
             for k, door in fl.d['doors'].items():
                 if 'requires' in door: walk_cond(door['requires'], f'{fid} 문{k}')
+                if 'bump' in door and door['bump'].get('when'): walk_cond(door['bump']['when'], f'{fid} 문{k}')
             for z in fl.d.get('zones', []):
                 if 'until' in z: walk_cond(z['until'], f'{fid} 구역({z["type"]})')
             for w in fl.d.get('wanderers', []):

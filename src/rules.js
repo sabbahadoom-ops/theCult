@@ -249,9 +249,16 @@
       }
     }
 
+    // 닫힌 문에 부딪혔을 때 돌릴 스크립트 (doors.<번호>.bump: { when?, do }) — when이 맞을 때만
+    doorBump(door) {
+      const b = door && door.bump;
+      return b && (!b.when || this.cond(b.when)) ? b : null;
+    }
+
     // 이동 시도 결과. 실제로 상태를 바꾸지는 않는다.
     //   { ok:true, nx, ny, edge, passText? }
-    //   { ok:false, reason:'wall'|'solid'|'object'|'door', text?, unlock? }
+    //   { ok:false, reason:'wall'|'solid'|'object'|'door', text?, unlock?, door?, bump? }
+    //   닫힌 문이면 door(문 번호)와, 그 문에 부딪힐 때 돌릴 스크립트가 있으면 bump
     checkMove(d) {
       const st = this.state, fl = this.floor;
       const [dx, dy] = HE.DV[d];
@@ -273,12 +280,12 @@
           case 'locked':
             if (!this.doorUnlocked(fl.id, ch)) {
               if (this.cond(door.requires)) return { ok: false, reason: 'door', unlock: ch, text: door.openText };
-              return { ok: false, reason: 'door', text: door.lockedText };
+              return { ok: false, reason: 'door', text: this.sceneValue(door.lockedText), door: ch, bump: this.doorBump(door) };
             }
             break;
           case 'powered':
           case 'shutter':
-            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: this.sceneValue(door.lockedText) };
+            if (!this.cond(door.requires)) return { ok: false, reason: 'door', text: this.sceneValue(door.lockedText), door: ch, bump: this.doorBump(door) };
             break;
           default:
             return { ok: false, reason: 'wall' };
