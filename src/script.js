@@ -48,8 +48,8 @@
       R.clearFlag(c.clearFlag, ctx.floor);
       game.onStateChange && game.onStateChange('flag', c.clearFlag);
     } else if ('journal' in c) {
-      // 단서 기록: { id, title, text }. 같은 id면 내용만 고친다.
-      const added = R.addJournal(c.journal, ctx.floor);
+      // 단서 기록: { id, title, text }. 같은 id면 내용만 고친다. 층 표시는 지금 서 있는 층 (계단 이벤트가 순간이동한 뒤 남기는 기록은 도착한 층)
+      const added = R.addJournal(c.journal, (game.state && game.state.floor) || ctx.floor);
       game.onJournal && game.onJournal(c.journal, added);
     } else if ('setSelf' in c) {
       R.setSelf(ctx.floor, ctx.letter, c.setSelf);
