@@ -4,6 +4,7 @@
 - `README.md` — 실행, 조작, 구현된 것, 테스트 방법
 - `ARCHITECTURE.md` — 모듈 구조, 임시 규칙, 렌더링·전투·떠도는 적 사양
 - `hospital-escape/README.md` — 시나리오(412호 병원 탈출) 설계, scenario.json 사양, 그림·연출·효과음 만드는 법
+- `docs/narrative_design_v0.1.md` — 세계관·주인공·프롤로그(ADMISSION) 내러티브 초안 (사용자가 ChatGPT와 정리, 2026-12-04). 지금 게임과 어긋나는 곳·정할 것은 `docs/narrative_design_v0.1_source_check.md`
 
 ## 대화
 - 한국어로 답한다.
