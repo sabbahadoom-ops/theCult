@@ -475,15 +475,15 @@
         top: topImg, mat: Math.max(0.05, 1 - sRow / h), depth,
       };
     },
-    // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
-    //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
-    //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
     // 회상 컷씬 그림 (scenario flashbacks.<장면>.image). 배열이면 회상 속 n번째 대사에 n번째 그림 (모자라면 마지막 것).
     // 없으면 null — scenes.js가 직접 그린다
     flashback(shot, beat) {
       const list = cache['fb:' + shot];
       return list ? list[Math.max(0, Math.min(list.length - 1, (beat || 1) - 1))] || null : null;
     },
+    // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
+    //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
+    //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
     silhouette(id) {
       const src = this.monster(id);
       const key = 'sil:' + id, old = cache[key];

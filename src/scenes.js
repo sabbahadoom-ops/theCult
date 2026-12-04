@@ -383,7 +383,7 @@
     if (!fbc.g) {
       const c = root.document.createElement('canvas');
       c.width = W; c.height = H;
-      fbc.g = c.getContext('2d');
+      fbc.g = c.getContext('2d', { willReadFrequently: true });   // 프레임마다 getImageData로 읽는다
     }
     return fbc.g;
   }
@@ -471,7 +471,7 @@
       spill += Math.max(0, 1 - Math.abs(cy - 110) / 150) * 0.16;
     }
     if (spill > 0) { g.fillStyle = `rgba(255,252,236,${Math.min(0.16, spill)})`; g.fillRect(-20, -20, W + 40, H + 40); }
-    // 링거 팩 (왼쪽 위, 흔들린다)
+    // 링거 팩 (오른쪽 위, 흔들린다)
     g.save(); g.translate(234, -10); g.rotate(Math.sin(T * 1.9) * 0.08);
     g.fillStyle = 'rgba(214,224,226,0.6)'; rrect(g, -14, 18, 28, 40, 6); g.fill();
     g.strokeStyle = 'rgba(56,66,68,0.9)'; g.lineWidth = 1.5;
@@ -569,15 +569,15 @@
       const x = fx + dx * pull + Math.sin(T * 0.8 + ph) * 2, y = fy + dy * pull + Math.cos(T * 0.7 + ph) * 2;
       maskFace(g, x, y, r * (0.9 + 0.1 * lean), Math.atan2(dx, -dy), show, lvl >= 3);
     }
-    if (lvl >= 4) {   // 등 위로 휘어 돋는 뿔 그림자 — 붉은 테를 두르고 자란다 (얼굴들보다 앞에)
+    if (lvl >= 4) {   // 등 테두리 위쪽에서 솟아 바깥으로 휘어 내려가는 뿔 그림자 — 붉은 테를 두르고 k만큼 자란다 (얼굴들보다 앞에)
       const k = lvl >= 5 ? 1 : ease(sb / 1400);
-      for (const sx of [-1, 1]) {   // 등 테두리 위쪽에서 솟아 바깥으로 휘어 내려가는 뿔 — k만큼 자란다
-        const P0 = [LX + sx * 50, LY - 50], C = [LX + sx * 112, LY - 124], P1 = [LX + sx * 150, LY - 26];
+      for (const sx of [-1, 1]) {
+        const P0 = [LX + sx * 50, LY - 50], Q = [LX + sx * 112, LY - 124], P1 = [LX + sx * 150, LY - 26];
         const n = 24, tm = 0.25 + 0.75 * k, L = [], Rr = [];
         for (let i = 0; i <= n; i++) {
           const u = tm * i / n, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
-          const x = a * P0[0] + b * C[0] + c * P1[0], y = a * P0[1] + b * C[1] + c * P1[1];
-          const dx = 2 * (1 - u) * (C[0] - P0[0]) + 2 * u * (P1[0] - C[0]), dy = 2 * (1 - u) * (C[1] - P0[1]) + 2 * u * (P1[1] - C[1]);
+          const x = a * P0[0] + b * Q[0] + c * P1[0], y = a * P0[1] + b * Q[1] + c * P1[1];
+          const dx = 2 * (1 - u) * (Q[0] - P0[0]) + 2 * u * (P1[0] - Q[0]), dy = 2 * (1 - u) * (Q[1] - P0[1]) + 2 * u * (P1[1] - Q[1]);
           const len = Math.hypot(dx, dy) || 1, w = 15 * (1 - u * 0.93);
           L.push([x - dy / len * w, y + dx / len * w]); Rr.push([x + dy / len * w, y - dx / len * w]);
         }
