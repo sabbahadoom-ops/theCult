@@ -2,6 +2,7 @@
 // 타이틀부터 엔딩 화면까지 간다.  실행: node tests/e2e/playthrough.e2e.js [--build | --artifact]
 //   --build 를 주면 dist/hospital-escape.html(단일 파일 빌드)을 file://로 연다.
 //   --artifact 를 주면 dist/hospital-escape.artifact/(아티팩트에 올리는 폴더)를 로컬 서버로 연다.
+//   --url <주소> 를 주면 그 주소를 연다 (예: 테스터 링크 https://sabbahadoom-ops.github.io/theCult/).
 //   --anim 을 주면 이동·회전·문 애니메이션을 켠다.
 //   --touch 를 주면 휴대폰 화면에서 조작 패드와 터치로만 조작한다.
 const http = require('http');
@@ -142,8 +143,10 @@ function installBot(touch) {
 
 async function main() {
   const useBuild = process.argv.includes('--build');
+  const urlAt = process.argv.indexOf('--url');
   let srv = null, url;
-  if (useBuild) url = 'file://' + path.join(ROOT, 'dist', 'hospital-escape.html');
+  if (urlAt >= 0) url = process.argv[urlAt + 1];
+  else if (useBuild) url = 'file://' + path.join(ROOT, 'dist', 'hospital-escape.html');
   else {
     const dir = process.argv.includes('--artifact') ? path.join(ROOT, 'dist', 'hospital-escape.artifact') : ROOT;
     srv = await serve(dir); url = `http://127.0.0.1:${srv.address().port}/index.html`;

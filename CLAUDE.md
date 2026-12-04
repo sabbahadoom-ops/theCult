@@ -17,7 +17,7 @@
   3. `node tools/build.js` (dist/ 단일 파일)
   4. `npm run e2e`, `node tests/e2e/playthrough.e2e.js --build`, `node tests/e2e/playthrough.e2e.js --artifact` (브라우저로 처음부터 엔딩까지 — 개발 폴더, 단일 파일, 아티팩트 폴더)
   5. 화면이 바뀌면 Playwright로 캔버스를 `toDataURL`로 찍어 확인 (요소 스크린샷은 흔들림 CSS를 기다려서 연출이 안 찍힌다)
-- 테스터 링크: GitHub Pages https://sabbahadoom-ops.github.io/theCult/ — 원본은 `main` 브랜치 (2026-12-04에 예전 `claude/funny-hypatia-434nes`에서 바꿈). 로그인 없이 열리고 효과음 샘플·플레이 기록 파일 받기가 된다. `main`에 합쳐야 갱신된다. 세션 네트워크 허용 목록에 `sabbahadoom-ops.github.io`가 있어 curl·Playwright로 확인할 수 있다
+- 테스터 링크: GitHub Pages https://sabbahadoom-ops.github.io/theCult/ — 원본은 `main` 브랜치 (2026-12-04에 예전 `claude/funny-hypatia-434nes`에서 바꿈). 로그인 없이 열리고 효과음 샘플·플레이 기록 파일 받기가 된다. `main`에 합쳐야 갱신된다. 세션 네트워크 허용 목록에 `sabbahadoom-ops.github.io`가 있어 curl·Playwright로 확인할 수 있다 — `node tests/e2e/playthrough.e2e.js --url https://sabbahadoom-ops.github.io/theCult/` (실제 링크로 처음부터 엔딩까지)
 - 끝나면 커밋·푸시하고 아티팩트를 **같은 주소로** 다시 올린다: https://claude.ai/artifact/9TrMpJ9SpoyVArhAJGXvDW (slug `4488dda4-b9ca-4d29-a31d-1146f7d306c9`)
   - 아티팩트는 여러 파일이다. `node tools/build.js`가 `dist/hospital-escape.artifact/`(index.html, style.css, src/*.js, 시나리오 데이터·지도·그림 — 파일 120개)를 만든다. 효과음은 빠진다(소리 파일은 읽을 수 없어 게시 불가 → 합성음).
   - 게시할 파일은 통째로 읽어야 한다. 바뀐 파일만 올려서 읽을 양을 줄인다:
