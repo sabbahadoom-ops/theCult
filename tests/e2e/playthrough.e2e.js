@@ -54,6 +54,21 @@ function installBot(touch) {
   async function pump() {
     for (;;) {
       await sleep(40);
+      // 환자 기록 차트 (수술 준비 회상): 이름을 치고 성별을 고르고 나이는 비운 채 기록한다
+      const chart = document.querySelector('#overlay form.chart');
+      if (chart) {
+        await sleep(350);
+        const name = chart.elements.name;
+        if (touch) name.focus();
+        name.value = '시험';
+        const sex = chart.querySelector('button.sex[data-sex="M"]');
+        if (touch) sex.click(); else { sex.focus(); press('Space'); }
+        await sleep(60);
+        const ok = chart.querySelector('button[type=submit]');
+        if (touch) ok.click(); else { ok.focus(); press('Enter'); }
+        await sleep(100);
+        continue;
+      }
       if (ui.overlayKey || !ui.modal) continue;
       const list = ui.el.choices;
       await sleep(170); // UI의 오입력 방지 시간보다 길게
@@ -224,10 +239,14 @@ async function main() {
   // 되찾는 기억 셋이 컷씬으로 나왔는지 (이송 → 수술 준비 → 이상 반응), 끝난 뒤에는 장면이 남지 않았는지
   const fb = await page.evaluate(() => ({ seen: window.__fb, scene: window.__he.game.scene && window.__he.game.scene.type }));
   console.log('회상 컷씬:', JSON.stringify(fb.seen));
-  const want = { gurney: 3, procedure: 4, anomaly: 6 };
+  const want = { gurney: 3, procedure: 6, anomaly: 6 };
   if (Object.entries(want).some(([k, n]) => !fb.seen[k] || fb.seen[k].beats < n || !fb.seen[k].memoryHead) || fb.scene === 'flashback') {
     console.error('회상 컷씬이 다 나오지 않았다'); process.exit(1);
   }
+  // 수술 준비 회상의 차트에 적은 환자 기록이 남고, 화면 전체를 덮는 막은 걷혀 있다
+  const prof = await page.evaluate(() => ({ p: window.__he.game.state.profile, veil: document.getElementById('veil').classList.contains('on') }));
+  console.log('환자 기록:', JSON.stringify(prof.p));
+  if (!prof.p || prof.p.name !== '시험' || prof.p.sex !== 'M' || prof.p.age !== null || prof.veil) { console.error('환자 기록 차트가 제대로 적히지 않았다'); process.exit(1); }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

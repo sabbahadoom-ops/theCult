@@ -621,7 +621,8 @@
 
   // 시나리오가 준 그림: 화면을 채우고 천천히 당긴다 (대사마다 조금 더)
   function shotImage(g, art, s, t) {
-    const k = 1.04 + 0.05 * Math.min(1, (t - s.t0) / 14000) + 0.012 * s.beat;
+    // 컷이 떠오른 때부터 천천히 당긴다 (같은 그림에 대사가 넘어가면 조금 더)
+    const k = 1.04 + 0.05 * Math.min(1, (t - (s.tCut || s.t0)) / 14000) + 0.012 * s.beat;
     const sc = Math.max(W / art.w, H / art.h) * k, w = art.w * sc, h = art.h * sc;
     g.drawImage(art.canvas, (W - w) / 2 + Math.sin(t / 2000) * 2, (H - h) / 2, w, h);
   }
@@ -678,6 +679,12 @@
       if (s.shot === 'anomaly' && s.beat >= 4) { tint = [1.07, 0.9, 0.88]; sat = 0.6; }
       if (s.shot === 'anomaly' && s.beat >= 6) white = ease(since(s, t) / 1000);
       return { data: fbc.data, tint, sat, white };
+    },
+    // 회상 속 n번째 대사의 컷. 앞 줄과 다르면 화면 전체가 꺼졌다 켜지며 넘어간다 (Game.sayMemory).
+    //   그림이 있으면 그림이 같은지(같은 파일은 같은 그림), 없으면 엔진이 줄마다 다르게 그리므로 줄마다 다른 컷
+    cutKey(shot, beat) {
+      const art = HE.Art && HE.Art.flashback ? HE.Art.flashback(shot, beat) : null;
+      return art || `${shot}#${Math.max(1, beat)}`;
     },
     // 회상 속 대사가 넘어갈 때 내는 소리 (수술실 장면은 심전도 비프)
     beatSfx(s) {

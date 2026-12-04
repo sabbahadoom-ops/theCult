@@ -25,10 +25,26 @@
     ENCOUNTER_COOLDOWN: 4, // 전투 직후 이만큼 걷는 동안은 랜덤 인카운트 없음
   };
 
-  // 회상 컷씬(flashback 명령)에 하얗게 번쩍이며 들어가는 시간, 하얗게 바래며 나오는 시간 (ms)
-  HE.FLASH_IN_MS = 520;
-  HE.FLASH_OUT_MS = 650;
-  HE.FLASH_AFTER_MS = 380;   // 나온 뒤 1인칭 화면에 남은 흰빛이 걷히는 시간
+  // 회상 컷씬(flashback 명령)의 장면 전환: 화면 전체가 천천히 검게 꺼지고(FADE_OUT) 잠깐 머문 뒤(HOLD) 다음 화면이 떠오른다(FADE_IN).
+  //   회상에 들어갈 때, 회상 속 그림이 바뀔 때, 회상에서 나올 때. 건너뛸 수 없다 (ms)
+  HE.FLASH_FADE_OUT_MS = 900;
+  HE.FLASH_HOLD_MS = 350;
+  HE.FLASH_FADE_IN_MS = 1100;
+
+  // 환자 기록 (chart 명령으로 적는 이름·성별·나이, state.profile). 대사의 {name} {sex} {age}가 이것으로 바뀐다
+  HE.SEX_KO = { M: '남성', F: '여성' };
+  HE.cleanProfile = function (p) {
+    p = p || {};
+    const name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    const age = Math.floor(Number(p.age));
+    return { name, sex: HE.SEX_KO[p.sex] ? p.sex : null, age: age >= 1 && age <= 120 ? age : null };
+  };
+  HE.profileText = function (text, st) {
+    if (typeof text !== 'string' || text.indexOf('{') < 0) return text;
+    const p = (st && st.profile) || {};
+    return text.replace(/\{(name|sex|age)\}/g, (_, k) =>
+      k === 'name' ? (p.name || '이름 미상') : k === 'sex' ? (HE.SEX_KO[p.sex] || '성별 미상') : (p.age ? `${p.age}세` : '나이 미상'));
+  };
 
   // 플레이어 기본 능력치. 전투 사양 확정 전 임시값.
   HE.PLAYER = {

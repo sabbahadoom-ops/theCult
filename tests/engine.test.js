@@ -403,6 +403,43 @@ test('flashback 명령: 회상 장면을 켜고 대사마다 한 단계씩 넘�
   } finally { delete evs.__fb; }
 });
 
+test('회상 컷씬 전환: 들고 날 때와 그림이 바뀌는 줄에서만 화면 전체가 꺼졌다 켜지고, 바뀐 줄은 꺼진 동안 미리 뜬다', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = newGame();
+  const veils = [], said = [];
+  ui.veil = on => veils.push(on ? '꺼짐' : '켜짐');
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push([text, veils.length, game.scene.beat, !!game.scene.cut]); return say(text); };
+  const pics = [{ p: 1 }, { p: 2 }, { p: 3 }];
+  const A = HE.Art;
+  HE.Art = { flashback: (shot, beat) => [pics[0], pics[1], pics[1], pics[2]][Math.max(0, Math.min(3, (beat || 1) - 1))] };   // 컷 1, 2, 2, 3
+  try {
+    await HE.runScript(game, [{ flashback: 'gurney' }, { text: '1' }, { text: '2' }, { text: '3' }, { text: '4' }, { flashback: false }], { floor: '4F', letter: 'a' });
+  } finally { HE.Art = A; }
+  assert.deepEqual(veils, ['꺼짐', '켜짐', '꺼짐', '켜짐', '꺼짐', '켜짐', '꺼짐', '켜짐'], '들 때, 컷 2, 컷 3, 날 때');
+  assert.deepEqual(said, [['1', 2, 1, false], ['2', 3, 2, true], ['3', 4, 3, false], ['4', 5, 4, true]]);
+  assert.equal(game.scene, null);
+});
+
+test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex} {age}가 바뀐다', async () => {
+  const { game, ui } = newGame();
+  assert.equal(game.state.profile, null);
+  assert.equal(HE.profileText('{name} · {sex} · {age}', game.state), '이름 미상 · 성별 미상 · 나이 미상', '적기 전');
+  ui.profile = { name: '  한  유진 ', sex: 'F', age: '24' };
+  await HE.runScript(game, [
+    { chart: 'patient' }, { text: '"{name}. {sex}, {age}."' }, { journal: { id: 'p', title: '차트', text: '이름 칸: {name}' } },
+  ], { floor: '4F', letter: 'a' });
+  assert.deepEqual(game.state.profile, { name: '한 유진', sex: 'F', age: 24 });
+  assert.equal(ui.lines.at(-1), '"한 유진. 여성, 24세."');
+  assert.equal(game.state.journal.at(-1).text, '이름 칸: 한 유진');
+  assert.deepEqual(HE.cleanProfile({ name: '', sex: 'X', age: '200' }), { name: '', sex: null, age: null }, '비운 칸·이상한 값은 미상');
+  assert.equal(HE.profileText('{name}, {sex}', { profile: { name: '', sex: 'M', age: null } }), '이름 미상, 남성');
+  // 저장했다 불러와도 남는다
+  const { game: g2 } = newGame();
+  g2.setState(game.serialize());
+  assert.deepEqual(g2.state.profile, { name: '한 유진', sex: 'F', age: 24 });
+});
+
 test('소지품 칸과 다 쓴 열쇠, 단서 주제와 만나기 전 이름', async () => {
   const { game } = newGame();
   const R = game.rules, sc = world.sc;

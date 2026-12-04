@@ -412,12 +412,10 @@
         const fb = game.scene.type === 'flashback';
         if (fb) this.drawFlashback(game.scene, t);
         else this.drawScene(game.scene, R.isDark(fl.id, game.state.x, game.state.y));
-        this.wasFlashback = fb;
         this.postProcess();
         this.ctx.putImageData(this.img, 0, 0);
         return;
       }
-      if (this.wasFlashback) { this.wasFlashback = false; this.flashAfter = t; }   // 회상에서 막 나왔다: 흰빛이 걷히며 돌아온다
       this.castAll(fl, cam);
       if (this.mode === 'wire') this.drawWire(fl, cam);
       else {
@@ -427,24 +425,13 @@
       }
       if (game.inBattle) { this.drawEnemies(game.inBattle, t); this.drawBattleFx(t); }
       if (this.screenFx.length) this.drawScreenFx(t);
-      if (this.flashAfter) {
-        const k = 1 - (t - this.flashAfter) / HE.FLASH_AFTER_MS;
-        if (k > 0) this.whiteOver(k); else this.flashAfter = 0;
-      }
       this.postProcess();
       this.ctx.putImageData(this.img, 0, 0);
     }
 
-    // 화면 전체를 흰색 쪽으로 k(0~1)만큼
-    whiteOver(k) {
-      const px = this.px;
-      for (let i = 0; i < px.length; i += 4) {
-        px[i] += (250 - px[i]) * k; px[i + 1] += (250 - px[i + 1]) * k; px[i + 2] += (246 - px[i + 2]) * k;
-      }
-    }
-
     // 회상 컷씬: 장면 그림(HE.Scenes.flashback)을 바랜 기억처럼 — 채도를 빼고 차가운 쪽으로, 가장자리는 어둡게, 필름 입자.
-    //   들어올 때는 흰빛에서 떠오르고, 나갈 때(tOut)는 흰빛으로 바랜다. 대사가 넘어갈 때(tBeat)마다 살짝 밝아진다.
+    //   들고 나는 것과 컷이 바뀌는 것은 화면 전체의 검은 막이 맡는다 (Game.fadeCut, UI.veil).
+    //   같은 그림에서 대사가 넘어갈 때(tBeat)만 살짝 밝아진다.
     drawFlashback(scene, t) {
       const fr = HE.Scenes.flashback(scene, t);
       const src = fr.data, tint = fr.tint || [0.9, 0.98, 1.02], px = this.px;
@@ -455,10 +442,8 @@
           this.fbVignette[y * W + x] = Math.max(0.3, 1 - (dx * dx + dy * dy) * 0.6);
         }
       }
-      const inK = Math.min(1, (t - scene.t0) / HE.FLASH_IN_MS);
-      const outK = scene.tOut ? Math.min(1, (t - scene.tOut) / HE.FLASH_OUT_MS) : 0;
-      const pulse = scene.tBeat ? Math.max(0, 1 - (t - scene.tBeat) / 300) * 0.22 : 0;
-      const white = Math.min(1, Math.max((1 - inK) * (1 - inK), outK, fr.white || 0) + pulse);
+      const pulse = scene.tBeat && !scene.cut ? Math.max(0, 1 - (t - scene.tBeat) / 300) * 0.22 : 0;
+      const white = Math.min(1, (fr.white || 0) + pulse);
       const sat = fr.sat != null ? fr.sat : 0.45;
       let seed = ((t / 50) | 0) * 2654435761 >>> 0;
       const V = this.fbVignette;

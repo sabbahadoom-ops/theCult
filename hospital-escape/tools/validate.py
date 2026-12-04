@@ -584,6 +584,7 @@ class Game:
         self.check_fx()
         self.check_sfx()
         self.check_flashbacks()
+        self.check_profile()
         self.check_decor()
         self.check_blockers()
 
@@ -933,6 +934,31 @@ class Game:
                     for o in c['choice']['options']: walk(o.get('do'), where)
             if on is not None: self.errors.append(f'{where}: 회상 {on}을 끄지 않음 ({{"flashback": false}})')
         for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
+
+    def check_profile(self):
+        """환자 기록: { "chart": "patient" }로 이름·성별·나이를 적고, 대사·단서의 {name} {sex} {age}가 그것으로 바뀐다.
+        모르는 자리표시({nmae} 같은)와, chart 명령이 하나도 없는데 자리표시를 쓴 것을 잡는다."""
+        used, charts = [], 0
+        def walk(cmds, where):
+            nonlocal charts
+            for c in cmds or []:
+                if not isinstance(c, dict): continue
+                if 'chart' in c:
+                    charts += 1
+                    if c['chart'] != 'patient': self.errors.append(f'{where}: chart는 "patient"여야 함 ({c["chart"]!r})')
+                texts = [c.get('text')]
+                if isinstance(c.get('journal'), dict): texts.append(c['journal'].get('text'))
+                for t in texts:
+                    for k in re.findall(r'\{(\w+)\}', t if isinstance(t, str) else ''):
+                        if k not in ('name', 'sex', 'age'): self.errors.append(f'{where}: 모르는 자리표시 {{{k}}} (name·sex·age만)')
+                        else: used.append(where)
+                walk(c.get('then'), where)
+                walk(c.get('else'), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o.get('do'), where)
+        for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
+        if used and not charts:
+            self.errors.append(f'{used[0]}: 환자 기록 자리표시를 쓰지만 chart 명령이 없음 (적기 전에는 \'이름 미상\' 등으로 나온다)')
 
 
 def main():

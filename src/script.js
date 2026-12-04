@@ -49,8 +49,9 @@
       game.onStateChange && game.onStateChange('flag', c.clearFlag);
     } else if ('journal' in c) {
       // 단서 기록: { id, title, text }. 같은 id면 내용만 고친다. 층 표시는 지금 서 있는 층 (계단 이벤트가 순간이동한 뒤 남기는 기록은 도착한 층)
-      const added = R.addJournal(c.journal, (game.state && game.state.floor) || ctx.floor);
-      game.onJournal && game.onJournal(c.journal, added);
+      const entry = game.state && c.journal.text ? Object.assign({}, c.journal, { text: HE.profileText(c.journal.text, game.state) }) : c.journal;   // {name} 등 — 환자 기록
+      const added = R.addJournal(entry, (game.state && game.state.floor) || ctx.floor);
+      game.onJournal && game.onJournal(entry, added);
     } else if ('setSelf' in c) {
       R.setSelf(ctx.floor, ctx.letter, c.setSelf);
     } else if ('setObjectState' in c) {
@@ -78,6 +79,9 @@
       // 회상 컷씬: { "flashback": "장면" }이 1인칭 화면 대신 회상 장면을 켜고, { "flashback": false }가 끈다.
       //   그 사이의 대사는 '기억'으로 뜨고, 한 줄 넘어갈 때마다 장면이 한 단계씩 바뀐다 (scenes.js)
       if (game.flashback) await game.flashback(c.flashback);
+    } else if ('chart' in c) {
+      // 환자 기록 차트: 이름·성별·나이를 적는다 (회상 속 수술 준비). 그 뒤 대사의 {name} {sex} {age}가 이것으로 바뀐다
+      if (game.chart) await game.chart(c.chart);
     } else if ('sfx' in c) {
       // 효과음 하나 (data/sfx.json의 이름, 없으면 합성음): 발전기 "power" 등
       game.sfx(c.sfx);

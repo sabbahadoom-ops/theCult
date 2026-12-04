@@ -564,13 +564,14 @@
         add('s:' + model, sp.image, SPRITE_H, { worldH: sp.worldH || (proc && proc.worldH) || 0.9 });
       }
       // 회상 컷씬 그림: 화면(320×220)을 덮고 천천히 당기므로 두 배 남짓 높이로
+      //   같은 파일을 여러 줄에 쓰면 한 번만 읽어 같은 그림을 쓴다 (같은 컷 — 화면이 꺼졌다 켜지지 않는다)
       for (const [shot, fb] of Object.entries(sc.flashbacks || {})) {
         if (!fb || !fb.image) continue;
         const paths = [].concat(fb.image);
-        paths.forEach((p, i) => add(`fb:${shot}#${i}`, p, FLASH_H));
+        new Set(paths).forEach(p => add(`fb:${shot}@${p}`, p, FLASH_H));
         flickers.push(() => {   // 다 읽은 뒤 순서대로 모은다 (못 읽은 것은 앞의 그림으로)
           const list = [];
-          paths.forEach((p, i) => { const a = cache[`fb:${shot}#${i}`] || list[i - 1]; if (a) list[i] = a; });
+          paths.forEach((p, i) => { const a = cache[`fb:${shot}@${p}`] || list[i - 1]; if (a) list[i] = a; });
           if (list.length) cache['fb:' + shot] = list.map(a => a || list.find(Boolean));
         });
       }

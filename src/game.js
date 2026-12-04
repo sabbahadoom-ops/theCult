@@ -54,7 +54,7 @@
       this.busy = false;
       this.queued = null;
       this.inBattle = null;
-      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만), 회상 컷씬 { type: 'flashback', shot, t0, beat, tBeat, tOut }
+      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만), 회상 컷씬 { type: 'flashback', shot, t0, tCut, beat, tBeat, cut }
       this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
       this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt, door } (화면 연출용)
       this.wfx = {};          // 떠도는 실루엣의 움직임·사라짐 연출 (화면 연출용, 저장하지 않음)
@@ -72,6 +72,7 @@
         st.statPoints = st.lv - 1;
       }
       st.statPoints = st.statPoints || 0;
+      st.profile = st.profile || null;   // 환자 기록이 생기기 전 세이브
       st.equip = st.equip || { melee: null, gun: null };
       st.wanderers = st.wanderers || {};
       st.met = st.met || {};
@@ -517,30 +518,75 @@
         await HE.runScript(this, ev.do, { floor: fid, letter });
       } finally {
         if (scene && this.scene === scene) this.scene = null;
-        if (this.scene && this.scene.type === 'flashback') this.scene = null;   // 끄지 않고 끝난 회상 (도주·엔딩으로 멈춤)
+        if (this.scene && this.scene.type === 'flashback') { this.scene = null; this.ui.veil && this.ui.veil(false, 0); }   // 끄지 않고 끝난 회상 (도주·엔딩으로 멈춤)
         this.notify();
       }
     }
 
     // 회상 컷씬 (스크립트의 flashback 명령). spec: "장면" | { shot } 이면 켜고, false면 끈다.
-    //   켤 때 하얗게 번쩍이며 들어가고(FLASH_IN_MS), 끌 때 하얗게 바랜 뒤(FLASH_OUT_MS) 원래 화면으로 돌아온다.
-    //   그 사이의 대사 한 줄마다 beat가 오르고 장면이 한 단계씩 바뀐다 (HE.Scenes.flashback)
+    //   켤 때도 끌 때도 화면 전체가 천천히 검게 꺼졌다가 다음 화면이 떠오른다 (fadeCut).
+    //   그 사이의 대사 한 줄마다 beat가 오르고 장면이 한 단계씩 바뀐다 (HE.Scenes.flashback, sayMemory)
     async flashback(spec) {
       const cur = this.scene && this.scene.type === 'flashback' ? this.scene : null;
       if (!spec) {
         if (!cur) return;
-        cur.tOut = now();
         this.sfx('flashback_end');
-        await this.wait(HE.FLASH_OUT_MS);
-        if (this.scene === cur) this.scene = cur.prev || null;
-        this.notify();
+        await this.fadeCut(() => { if (this.scene === cur) this.scene = cur.prev || null; });
         return;
       }
       const shot = typeof spec === 'string' ? spec : spec.shot;
-      this.scene = { type: 'flashback', shot, t0: now(), beat: 0, tBeat: 0, tOut: 0, prev: cur ? cur.prev : this.scene };
       this.sfx('flashback');
+      await this.fadeCut(() => {
+        const t = now();
+        this.scene = { type: 'flashback', shot, t0: t, tCut: t, beat: 0, tBeat: 0, cut: false, prev: cur ? cur.prev : this.scene };
+      });
+    }
+
+    // 화면 전체를 천천히 검게 덮고(FLASH_FADE_OUT_MS) 그 사이에 swap()으로 화면을 바꾼 뒤, 잠깐 머물렀다(FLASH_HOLD_MS) 걷는다.
+    //   swap 뒤 lift()가 있으면 걷기 직전에 부른다 (다음 대사를 검은 화면 아래에 미리 띄운다). 입력으로 건너뛸 수 없다
+    async fadeCut(swap, lift) {
+      await this.veil(true);
+      swap();
       this.notify();
-      await this.wait(HE.FLASH_IN_MS);
+      await this.pause(HE.FLASH_HOLD_MS);
+      const r = lift ? lift() : undefined;
+      await this.veil(false);
+      return r;
+    }
+    veil(on) {
+      const ms = on ? HE.FLASH_FADE_OUT_MS : HE.FLASH_FADE_IN_MS;
+      if (this.ui.veil) this.ui.veil(on, this.animate ? ms : 0);
+      return this.pause(ms);
+    }
+    pause(ms) { return this.animate && ms > 0 ? new Promise(res => setTimeout(res, ms)) : Promise.resolve(); }
+
+    // 회상 속 대사: 장면을 한 단계 넘기고 '기억'으로 띄운다. 그림(컷)이 바뀌는 줄이면 화면 전체가 꺼졌다 켜진 뒤에 뜬다
+    sayMemory(fb, text, o) {
+      o = Object.assign({ head: '기억', memory: true }, o);
+      const next = fb.beat + 1;
+      const S = HE.Scenes;
+      const cut = fb.beat > 0 && !!S && !!S.cutKey && S.cutKey(fb.shot, fb.beat) !== S.cutKey(fb.shot, next);
+      const step = () => {
+        const t = now();
+        fb.beat = next; fb.tBeat = t; fb.cut = cut;
+        if (cut) fb.tCut = t;
+        const snd = S && S.beatSfx ? S.beatSfx(fb) : null;
+        if (snd) this.sfx(snd);
+      };
+      if (!cut) { step(); this.notify(); return this.ui.say(text, o); }
+      // 대사는 검은 화면 아래에서 미리 띄우고, 화면이 다 걷힐 때까지 넘기지 못하게 한다
+      let said;
+      return this.fadeCut(step, () => { said = this.ui.say(text, Object.assign({ lockMs: this.animate ? HE.FLASH_FADE_IN_MS : 0 }, o)); })
+        .then(() => said);
+    }
+
+    // 환자 기록 차트 (스크립트의 chart 명령): 이름·성별·나이를 적어 state.profile에 둔다.
+    //   UI에 차트가 없으면(테스트) 지금 기록을 그대로 둔다
+    async chart(kind) {
+      const st = this.state;
+      const got = this.ui.chart ? await this.ui.chart(kind || 'patient', st.profile || {}) : st.profile;
+      st.profile = HE.cleanProfile(got);
+      this.notify();
     }
 
     resolveScene(spec, fid) {
@@ -557,13 +603,9 @@
     // ---------------------------------------------------------------- 스크립트 훅
     say(text, o) {
       this.queued = null;
+      text = HE.profileText(text, this.state);   // {name} {sex} {age} — 환자 기록
       const fb = this.scene && this.scene.type === 'flashback' ? this.scene : null;
-      if (fb) {   // 회상 속 대사: 장면을 한 단계 넘기고 '기억'으로 띄운다
-        fb.beat++; fb.tBeat = now();
-        const snd = HE.Scenes && HE.Scenes.beatSfx ? HE.Scenes.beatSfx(fb) : null;
-        if (snd) this.sfx(snd);
-        o = Object.assign({ head: '기억', memory: true }, o);
-      }
+      if (fb) return this.sayMemory(fb, text, o);
       return this.ui.say(text, o);
     }
     choose(prompt, options, o) { this.queued = null; return this.ui.choose(prompt, options, o || {}); }

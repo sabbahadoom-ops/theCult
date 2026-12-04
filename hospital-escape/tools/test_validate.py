@@ -128,6 +128,24 @@ class ValidatorTest(unittest.TestCase):
                 'T a: flashback은 장면 이름이나 false여야 함 (3)',
             ]))
 
+    def test_profile(self):
+        # 환자 기록: chart는 "patient"만, 자리표시는 {name} {sex} {age}만, 자리표시를 쓰면 chart 명령이 어딘가 있어야 한다
+        def errs(do):
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, 'data'))
+                os.makedirs(os.path.join(root, 'maps'))
+                with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(scenario(do), f)
+                with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+                g = V.Game(root)
+                g.static_checks()
+                return sorted(e for e in g.errors if '자리표시' in e or 'chart' in e)
+        self.assertEqual(errs([{'chart': 'patient'}, {'text': '"{name}, {sex}, {age}."'},
+                               {'journal': {'id': 'j', 'title': 't', 'text': '{name}'}}]), [])
+        self.assertEqual(errs([{'chart': 'form'}, {'text': '{nmae}'}]), sorted([
+            'T a: chart는 "patient"여야 함 (\'form\')', 'T a: 모르는 자리표시 {nmae} (name·sex·age만)']))
+        self.assertEqual(errs([{'if': {'flag': 'power'}, 'then': [{'text': '{name}'}]}]),
+                         ["T a: 환자 기록 자리표시를 쓰지만 chart 명령이 없음 (적기 전에는 '이름 미상' 등으로 나온다)"])
+
     def test_fx_sheets_scale_and_frames(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data'))

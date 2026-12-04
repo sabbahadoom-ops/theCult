@@ -73,7 +73,7 @@ function serve(dir) {
       // 컷마다 엔진 원본 화면 (대사가 뜬 뒤 1.4초 — 움직임이 자리 잡은 때)
       const frames = said.map((_, i) => {
         const n = performance.now();
-        const s = { type: 'flashback', shot, t0: n - 5000, beat: i + 1, tBeat: n - 1400, tOut: 0 };
+        const s = { type: 'flashback', shot, t0: n - 5000, tCut: n - 1400, beat: i + 1, tBeat: n - 1400, cut: false };
         const fr = HE.Scenes.flashback(s, n);
         const c = document.createElement('canvas'); c.width = 320; c.height = 220;
         c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fr.data), 320, 220), 0, 0);

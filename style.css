@@ -124,6 +124,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .flash.heal { background: var(--exit); opacity: 0.22; transition: none; }
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 230ms ease; }
 .fade.on { opacity: 1; }
+/* 회상 컷씬: 화면 전체(대사창·상태 줄까지)를 덮는 검은 막. 들고 나고 컷이 바뀔 때 천천히 (Game.fadeCut — 길이는 스크립트가 정한다) */
+.veil { position: fixed; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; transition: opacity 1s ease-in-out; }
+.veil.on { opacity: 1; }
 
 .banner {
   position: absolute; left: 0; right: 0; top: 30%; margin: 0;
@@ -313,6 +316,29 @@ kbd {
   font-family: var(--font-mono); font-size: 11px; color: var(--bone);
   border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; margin-right: 2px;
 }
+
+/* ---------------------------------------------------------------- 환자 기록 차트 (chart 명령 — 회상 속 간호사의 클립보드) */
+.overlay.chart-on { background: rgb(0 0 0 / 0.38); }
+.chart {
+  width: min(22em, 100%); display: grid; gap: 0.45em; padding: 0.9em 1.1em 1em;
+  background: var(--bone); color: var(--paper-ink); text-align: left;
+  font-size: clamp(12px, 2.4cqw, 17px); border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.6);
+  transform: rotate(-1deg);
+}
+.chart-head { display: flex; justify-content: space-between; margin: 0 0 0.2em; padding-bottom: 0.35em; border-bottom: 2px solid var(--paper-ink);
+  font-family: var(--font-mono); font-size: 0.82em; letter-spacing: 0.12em; font-weight: 700; }
+.chart-row { display: grid; grid-template-columns: 3.2em 1fr 1fr; align-items: center; gap: 0.4em; margin: 0; }
+.chart-row > span:first-child { font-family: var(--font-mono); font-size: 0.8em; color: #5d574b; letter-spacing: 0.1em; }
+.chart-row input { grid-column: 2 / -1; min-width: 0; font: inherit; font-size: max(16px, 1em); color: var(--paper-ink);
+  background: transparent; border: 0; border-bottom: 1px dashed #8a8270; border-radius: 0; padding: 0.1em; }
+.chart-row input::placeholder { color: #9a927f; }
+.chart-row button.sex { border: 1px solid var(--paper-ink); background: transparent; padding: 0.15em 0; border-radius: 2px; cursor: pointer; }
+.chart-row button.sex[aria-checked="true"] { background: var(--paper-ink); color: var(--bone); }
+.chart-row.fixed { grid-template-columns: 3.2em auto 1fr; font-size: 0.92em; }
+.chart .stamp { justify-self: end; font-family: var(--font-mono); font-size: 0.72em; color: var(--alarm); border: 1px solid var(--alarm); padding: 0 0.4em; transform: rotate(-4deg); }
+.chart .btn { justify-self: end; margin-top: 0.2em; }
+.chart .btn.primary { background: var(--paper-ink); color: var(--bone); }
 
 /* ---------------------------------------------------------------- 메뉴 (진료 차트) */
 .menu {

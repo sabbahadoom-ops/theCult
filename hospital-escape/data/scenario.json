@@ -919,10 +919,12 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_flashbacks.py로 잘라 냄"
     },
     "procedure": {
-      "desc": "수술 준비 — 수술대에서 올려다본 수술등과 둘러선 마스크 쓴 얼굴들, 심전도, 검체 용기를 든 손",
+      "desc": "수술 준비 — 수술대에서 올려다본 수술등과 둘러선 마스크 쓴 얼굴들, 차트를 확인하는 간호사, 심전도, 검체 용기를 든 손",
       "image": [
         "art/flashback-procedure-1.png",
         "art/flashback-procedure-2.png",
+        "art/flashback-procedure-3.png",
+        "art/flashback-procedure-3.png",
         "art/flashback-procedure-3.png",
         "art/flashback-procedure-4.png"
       ],
@@ -3939,6 +3941,15 @@
                             "text": "\"해마 바이패스 완료.\""
                           },
                           {
+                            "text": "간호사가 차트를 넘긴다. \"수술 전 환자 기록, 확인하겠습니다.\""
+                          },
+                          {
+                            "chart": "patient"
+                          },
+                          {
+                            "text": "\"{name}. {sex}, {age}.\" 펜이 종이를 긁는다. \"기록과 일치합니다.\""
+                          },
+                          {
                             "text": "\"인격 잔존율, 허용 범위 이내.\""
                           },
                           {
@@ -3951,10 +3962,13 @@
                             "text": "…삑, 삑. 다시 발전기 소리만 남는다."
                           },
                           {
+                            "text": "차트 맨 위 이름 칸이 아직 눈앞에 남아 있다. …{name}."
+                          },
+                          {
                             "journal": {
                               "id": "recall_procedure",
                               "title": "되찾은 기억 — 수술 준비",
-                              "text": "눈부신 등, 마스크 쓴 얼굴들, 일정하게 울리는 기계음. \"해마 바이패스 완료.\" \"인격 잔존율, 허용 범위 이내.\" \"B형 검체 준비됐습니다.\"",
+                              "text": "눈부신 등, 마스크 쓴 얼굴들, 일정하게 울리는 기계음. \"해마 바이패스 완료.\" 간호사가 읽은 차트: \"{name}. {sex}, {age}.\" \"인격 잔존율, 허용 범위 이내.\" \"B형 검체 준비됐습니다.\"",
                               "topic": "memory"
                             }
                           },

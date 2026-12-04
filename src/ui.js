@@ -19,7 +19,7 @@
       const $ = id => doc.getElementById(id);
       this.el = {
         stage: $('stage'), dialog: $('dialog'), head: $('dialog-head'), text: $('dialog-text'), choices: $('choices'), more: $('more'),
-        overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), flash: $('flash'), fade: $('fade'),
+        overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), flash: $('flash'), fade: $('fade'), veil: $('veil'),
         enemies: $('enemies'), map: $('map'), floorId: $('floor-id'), floorTitle: $('floor-title'), compass: $('compass'),
         hpBar: $('hp-bar'), hpMeter: $('hp-meter'), hpNum: $('hp-num'), lv: $('lv'), exp: $('exp'), keyitems: $('keyitems'),
         menu: $('menu'), menuBody: $('menu-body'), menuTabs: $('menu-tabs'), menuClose: $('menu-close'), plate: $('doorplate'),
@@ -80,16 +80,17 @@
     }
 
     // o.head: 말하는 사람 (동료 대사면 이름), o.voice: 동료 목소리 서체, o.memory: 회상 속 대사 (흐린 서체)
+    // o.lockMs: 이만큼 지나야 넘길 수 있다 (회상 컷이 바뀌며 화면이 걷히는 동안)
     say(text, o = {}) {
       return new Promise(res => {
         this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
         this.setText(text, o.voice ? 'voice' : o.memory ? 'memory' : null);
         this.el.choices.hidden = true;
         this.el.more.hidden = false;
-        const shown = now();
+        const shown = now(), lock = Math.max(120, o.lockMs || 0);
         const m = {
-          key: code => { if (CONFIRM.has(code) && now() - shown > 120) done(); return true; },
-          click: () => { if (now() - shown > 120) done(); },
+          key: code => { if (CONFIRM.has(code) && now() - shown > lock) done(); return true; },
+          click: () => { if (now() - shown > lock) done(); },
         };
         const done = () => { if (this.modal !== m) return; this.modal = null; this.hideDialogSoon(); res(); };
         this.modal = m;
@@ -369,6 +370,66 @@
     fade(on) {
       this.el.fade.classList.toggle('on', on);
       return wait(this.options && !this.options.anim ? 30 : 240);
+    }
+
+    // 화면 전체(대사창·상태 줄까지)를 덮는 검은 막 — 회상 컷씬이 들고 나고 컷이 바뀔 때 (Game.fadeCut). ms 동안 천천히
+    veil(on, ms) {
+      const v = this.el.veil;
+      if (!v) return;
+      v.style.transitionDuration = `${Math.max(0, ms || 0)}ms`;
+      v.classList.toggle('on', !!on);
+    }
+
+    // 환자 기록 차트 (스크립트의 chart 명령 — 회상 속 수술 준비에서 간호사가 넘기는 차트).
+    //   이름·성별·나이를 적는다. 비워 두면 '미상'. cur: 지금 기록 (state.profile)
+    chart(kind, cur = {}) {
+      return new Promise(res => {
+        const o = this.el.overlay;
+        o.hidden = false;
+        o.classList.add('chart-on');
+        this.el.banner.hidden = true;
+        this.showDialog('기억');
+        this.setText('차트에 적혀 있던 것을 떠올린다.', 'memory');
+        this.el.choices.hidden = true;
+        this.el.more.hidden = true;
+        o.innerHTML = `<form class="chart" autocomplete="off" novalidate>
+          <p class="chart-head"><span>수술 전 환자 기록</span><span>No. 0412</span></p>
+          <label class="chart-row"><span>이름</span><input name="name" maxlength="12" placeholder="이름" value="${esc(cur.name || '')}"></label>
+          <div class="chart-row" role="radiogroup" aria-label="성별"><span>성별</span>
+            <button type="button" class="sex" data-sex="M" role="radio">남</button><button type="button" class="sex" data-sex="F" role="radio">여</button></div>
+          <label class="chart-row"><span>나이</span><input name="age" inputmode="numeric" maxlength="3" placeholder="모르면 비워 둔다" value="${cur.age ? esc(cur.age) : ''}"></label>
+          <p class="chart-row fixed"><span>의식</span>저하 <span class="stamp">바이패스 완료</span></p>
+          <button type="submit" class="btn primary">기록한다</button>
+        </form>`;
+        const f = o.querySelector('form');
+        const name = f.elements.name, age = f.elements.age;
+        const sexBtns = [...f.querySelectorAll('button.sex')];
+        let sex = HE.SEX_KO[cur.sex] ? cur.sex : null;
+        const paint = () => sexBtns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.sex === sex)));
+        paint();
+        sexBtns.forEach(b => b.addEventListener('click', () => { sex = b.dataset.sex; paint(); this.audio && this.audio.play('cursor'); }));
+        age.addEventListener('input', () => { age.value = age.value.replace(/\D/g, ''); });
+        const shown = now();
+        f.addEventListener('submit', e => {
+          e.preventDefault();
+          if (now() - shown < 300) return;
+          this.overlayKey = null;
+          o.hidden = true;
+          o.classList.remove('chart-on');
+          o.innerHTML = '';
+          this.setIdle();
+          res({ name: name.value, sex, age: age.value });
+        });
+        // 입력 칸 밖(성별·기록한다 버튼)에서 받은 키. 글자는 입력 칸이 직접 받는다 (input.js)
+        this.overlayKey = code => {
+          const a = this.doc.activeElement;
+          if (code === 'Tab') return false;   // 브라우저가 다음 칸으로
+          if (code === 'Enter' || code === 'Space' || code === 'NumpadEnter') { if (a && a.tagName === 'BUTTON' && f.contains(a)) a.click(); else f.requestSubmit(); }
+          else if ((code === 'ArrowLeft' || code === 'ArrowRight') && sexBtns.includes(a)) { const b = sexBtns[code === 'ArrowLeft' ? 0 : 1]; b.focus({ preventScroll: true }); b.click(); }
+          return true;
+        };
+        setTimeout(() => name.focus({ preventScroll: true }), 30);
+      });
     }
 
     onFloorChange(game) {
@@ -746,6 +807,7 @@
       const fl = g.world.floors[st.floor];
       return `<dl>
         <dt>환자 번호</dt><dd>412</dd>
+        ${st.profile ? `<dt>환자 기록</dt><dd>${esc(HE.profileText('{name} · {sex} · {age}', st))}</dd>` : ''}
         <dt>레벨</dt><dd>${st.lv}</dd>
         <dt>HP</dt><dd>${st.hp} / ${st.maxHp}</dd>
         <dt>경험치</dt><dd>${st.exp}${next != null ? ` (다음 레벨까지 ${next - st.exp})` : ''}</dd>
