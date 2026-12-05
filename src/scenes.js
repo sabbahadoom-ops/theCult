@@ -626,6 +626,12 @@
     const sc = Math.max(W / art.w, H / art.h) * k, w = art.w * sc, h = art.h * sc;
     g.drawImage(art.canvas, (W - w) / 2 + Math.sin(t / 2000) * 2, (H - h) / 2, w, h);
   }
+  // 경보·흰빛이 드는 줄: 시나리오 flashbacks.<장면>.alarm·white (Game.flashback이 장면에 옮긴다).
+  //   없으면 엔진 그림의 이상 반응 순서 (4줄부터 경보, 6줄에 흰빛), 다른 장면은 없음
+  function fxBeats(s) {
+    const anomaly = s.shot === 'anomaly';
+    return { alarm: s.alarm || (anomaly ? 4 : Infinity), white: s.white || (anomaly ? 6 : Infinity) };
+  }
   // 그림도 그리는 법도 없는 장면: 흰 안개
   function shotBlank(g, s, t) {
     g.fillStyle = 'rgb(150,154,150)'; g.fillRect(0, 0, W, H);
@@ -672,12 +678,15 @@
         else if (s.shot === 'anomaly') shotSurgery(g, s, t, true);
         else shotBlank(g, s, t);
         const img = g.getImageData(0, 0, W, H);
-        if (s.shot === 'anomaly' && s.beat >= 4) tear(img.data, t, s.beat >= 5 ? 34 : 12);
+        const { alarm, white: wb } = fxBeats(s);
+        // 찢김: 그림이 있으면 경보 줄은 살짝, 실패 줄은 조금 더, 흰빛 줄은 크게 (엔진 그림은 예전대로)
+        if (s.beat >= alarm) tear(img.data, t, art ? (s.beat >= wb ? 34 : s.beat >= wb - 1 ? 16 : 8) : s.beat >= wb - 1 ? 34 : 12);
         fbc.key = key; fbc.data = img.data;
       }
+      const { alarm, white: wb } = fxBeats(s);
       let tint = [0.9, 0.98, 1.03], sat = 0.45, white = 0;
-      if (s.shot === 'anomaly' && s.beat >= 4) { tint = [1.07, 0.9, 0.88]; sat = 0.6; }
-      if (s.shot === 'anomaly' && s.beat >= 6) white = ease(since(s, t) / 1000);
+      if (s.beat >= alarm) { tint = [1.07, 0.9, 0.88]; sat = 0.6; }
+      if (s.beat >= wb) white = ease(since(s, t) / 1000);
       return { data: fbc.data, tint, sat, white };
     },
     // 회상 속 n번째 대사의 컷. 앞 줄과 다르면 화면 전체가 꺼졌다 켜지며 넘어간다 (Game.sayMemory).
@@ -689,7 +698,7 @@
     // 회상 속 대사가 넘어갈 때 내는 소리 (수술실 장면은 심전도 비프)
     beatSfx(s) {
       if (s.shot === 'procedure') return 'monitor';
-      if (s.shot === 'anomaly') return s.beat <= 3 ? 'monitor' : null;
+      if (s.shot === 'anomaly') return s.beat < fxBeats(s).alarm ? 'monitor' : null;
       return null;
     },
   };

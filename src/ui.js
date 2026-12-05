@@ -100,7 +100,7 @@
     choose(prompt, options, o = {}) {
       return new Promise(res => {
         this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
-        this.setText(prompt);
+        this.setText(prompt, o.memory ? 'memory' : undefined);
         this.el.more.hidden = true;
         const list = this.el.choices;
         list.hidden = false;

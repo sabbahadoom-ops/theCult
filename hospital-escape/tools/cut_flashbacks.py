@@ -21,7 +21,7 @@ OUT_H = 480        # src/art.js FLASH_H — 게임이 읽을 때 이 높이로 �
 DARK = 40          # 칸 사이 틈: 가장 밝은 채널이 이보다 어두운 점
 GAP_RATIO = 0.9    # 한 줄(세로줄)의 이만큼이 어두우면 틈
 
-# 2026-12-04 받음: 시트 한 장(10칸) + 이상 반응 컷 1~3 큰 그림
+# 2026-12-04 받음: 시트 한 장(10칸) + 이상 반응 컷 1~3 큰 그림, 2026-12-05 컷 4~7
 SHEETS = {
     'flashback-sheet.webp': [
         'gurney-1', 'gurney-2', 'gurney-3',
@@ -33,6 +33,11 @@ SINGLES = {
     'flashback-anomaly-1.webp': 'anomaly-1',
     'flashback-anomaly-2.webp': 'anomaly-2',
     'flashback-anomaly-3.webp': 'anomaly-3',
+    # 2026-12-05 받음 (부탁서 art/requests/done/flashback-anomaly-horns.md, 받은 PNG를 webp로): 뿔이 자라는 순서
+    'flashback-anomaly-4.webp': 'anomaly-4',   # 경보, 등빛이 등 안에서 뿔 모양으로 휜다
+    'flashback-anomaly-5.webp': 'anomaly-5',   # 빛의 뿔이 등 위로 솟는다
+    'flashback-anomaly-6.webp': 'anomaly-6',   # 뿔이 굳고 전구 둘이 붉은 눈, 사람들은 실루엣
+    'flashback-anomaly-7.webp': 'anomaly-7',   # 등 자체가 염소 얼굴 — 그릇 밖으로 밀려난 것
 }
 
 

@@ -908,7 +908,10 @@ class Game:
         장면은 flashbacks에 있어야 하고, 켜 둔 사이에 화면을 바꾸는 명령(순간이동·엘리베이터·전투·엔딩)은 둘 수 없다."""
         defs = self.sc.get('flashbacks') or {}
         for shot, d in defs.items():
-            if not isinstance(d, dict): self.errors.append(f'회상 {shot}의 정의는 객체여야 함')
+            if not isinstance(d, dict): self.errors.append(f'회상 {shot}의 정의는 객체여야 함'); continue
+            for k in ('alarm', 'white'):   # 경보·흰빛이 드는 줄 (회상 속 몇 번째 대사)
+                if k in d and not (isinstance(d[k], int) and not isinstance(d[k], bool) and d[k] >= 1):
+                    self.errors.append(f'회상 {shot}의 {k}는 1 이상의 줄 번호여야 함 ({d[k]!r})')
         cuts = ('teleport', 'elevatorMenu', 'battle', 'ending')
         def walk(cmds, where):
             on = None

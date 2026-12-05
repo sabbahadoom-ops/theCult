@@ -114,13 +114,14 @@ class ValidatorTest(unittest.TestCase):
                            {'if': {'flag': 'power'}, 'then': [{'flashback': 'nope'}, {'text': '?'}]},
                            {'flashback': 'ok'}, {'teleport': {'floor': 'T', 'at': [0, 0]}}, {'flashback': False},
                            {'flashback': False}, {'flashback': 3}])
-            sc['flashbacks'] = {'ok': {'desc': '된다'}, 'pic': {'image': 'art/fb.png'}, 'pics': {'image': ['art/fb.png', 'art/fb2.png']}}
+            sc['flashbacks'] = {'ok': {'desc': '된다', 'alarm': 2, 'white': 3}, 'pic': {'image': 'art/fb.png', 'alarm': 0}, 'pics': {'image': ['art/fb.png', 'art/fb2.png'], 'white': '끝'}}
             with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
             with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
             g = V.Game(root)
             g.static_checks()
             self.assertEqual(sorted(e for e in g.errors if '회상' in e or 'flashback' in e), sorted([
                 '회상 pic의 그림 art/fb.png이 없음', '회상 pics의 그림 art/fb.png이 없음', '회상 pics의 그림 art/fb2.png이 없음',
+                '회상 pic의 alarm는 1 이상의 줄 번호여야 함 (0)', "회상 pics의 white는 1 이상의 줄 번호여야 함 ('끝')",
                 'T a: 회상 장면 nope이 flashbacks에 없음',
                 'T a: 회상 nope을 끄지 않음 ({"flashback": false})',
                 'T a: 회상 ok 안에서 teleport — 회상을 먼저 끌 것',

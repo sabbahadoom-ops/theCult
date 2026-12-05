@@ -393,6 +393,19 @@ test('flashback 명령: 회상 장면을 켜고 대사마다 한 단계씩 넘�
   assert.ok(seen[1].o.memory && !seen[3].o.memory);
   assert.equal(game.scene, stairs, '끄면 계단 장면으로 돌아온다');
   assert.deepEqual(sfx, ['flashback', 'monitor', 'monitor', 'flashback_end'], '수술실 회상은 줄마다 심전도 비프');
+  // 이상 반응: 시나리오의 alarm·white 줄이 장면에 옮겨지고, 경보 줄부터 심전도가 멎는다
+  const fbDef = world.sc.flashbacks.anomaly;
+  await HE.runScript(game, [{ flashback: 'anomaly' }], { floor: '4F', letter: 'a' });
+  assert.deepEqual([game.scene.alarm, game.scene.white], [fbDef.alarm, fbDef.white]);
+  const beeps = [1, fbDef.alarm - 1, fbDef.alarm].map(beat => HE.Scenes.beatSfx(Object.assign({}, game.scene, { beat })));
+  assert.deepEqual(beeps, ['monitor', 'monitor', null]);
+  // 회상 속 선택지(플레이어의 개입)도 머리 "기억"·흐린 글씨
+  const choose = ui.choose.bind(ui); let chosenWith = null;
+  ui.choose = (p, opts, o) => { chosenWith = o; return choose(p, opts, o); };
+  await HE.runScript(game, [{ choice: { prompt: '손끝', options: [{ label: '움직인다', do: [{ text: '움직인다' }] }] } }], { floor: '4F', letter: 'a' });
+  assert.deepEqual([chosenWith.head, chosenWith.memory], ['기억', true]);
+  ui.choose = choose;
+  await HE.runScript(game, [{ flashback: false }], { floor: '4F', letter: 'a' });
   // 끄지 않고 이벤트가 끝나도 (도주·엔딩) 회상이 남지 않는다
   const evs = world.floors['4F'].def.events;
   evs.__fb = { trigger: 'examine', do: [{ flashback: 'gurney' }, { text: '기억' }] };

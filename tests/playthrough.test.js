@@ -111,6 +111,11 @@ test('처음부터 엔딩까지 (간호사 동행 + 금고)', async () => {
   const recall = ['응급 입원, 신원 미확인', 'B형 검체 준비됐습니다', '원인을 확인할 수 없습니다'].map(s => ui.lines.findIndex(t => t.includes(s)));
   assert.ok(recall.every((i, k) => i >= 0 && (k === 0 || i > recall[k - 1])), `기억 회상 순서 ${recall}`);
   assert.ok(['recall_admission', 'recall_procedure', 'recall_anomaly'].every(id => game.rules.hasJournal(id)));
+  // 수술대 회상: 치환이 시작되고 → 플레이어가 손가락을 움직이고(개입, 회상 속 선택) → 치환이 실패한다
+  const fail = ['인격 치환, 개시합니다', '? 그때 — 아주 먼 곳에서', '> 손가락을 움직인다', '손가락이 — 움직인다', '운동 반응이 있습니다',
+    '치환 실패', '수술은 실패했다'].map(s => ui.lines.findIndex(t => t.includes(s)));
+  assert.ok(fail.every((i, k) => i >= 0 && (k === 0 || i > fail[k - 1])), `개입 → 치환 실패 순서 ${fail}`);
+  assert.match(game.state.journal.find(j => j.id === 'recall_anomaly').text, /손가락이 움직였다.*치환 실패.*수술은 실패했다/);
   // 수술 준비 회상에서 간호사의 차트에 환자 기록을 적고(봇은 MockUI.chart), 그 이름을 다시 읽는다
   assert.deepEqual(game.state.profile, { name: '시험', sex: 'F' });
   const chartAt = ui.lines.findIndex(t => t.includes('"시험. 여성."'));

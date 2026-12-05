@@ -240,7 +240,7 @@ async function main() {
   // 되찾는 기억 셋이 컷씬으로 나왔는지 (이송 → 수술 준비 → 이상 반응), 끝난 뒤에는 장면이 남지 않았는지
   const fb = await page.evaluate(() => ({ seen: window.__fb, scene: window.__he.game.scene && window.__he.game.scene.type }));
   console.log('회상 컷씬:', JSON.stringify(fb.seen));
-  const want = { gurney: 3, procedure: 6, anomaly: 6 };
+  const want = { gurney: 3, procedure: 6, anomaly: 11 };
   if (Object.entries(want).some(([k, n]) => !fb.seen[k] || fb.seen[k].beats < n || !fb.seen[k].memoryHead) || fb.scene === 'flashback') {
     console.error('회상 컷씬이 다 나오지 않았다'); process.exit(1);
   }

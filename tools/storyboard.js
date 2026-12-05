@@ -17,9 +17,9 @@ const NAMES = { gurney: '이송', procedure: '수술 준비', anomaly: '이상 �
 // 장면마다 회상 속 대사 (처음 나오는 곳)
 function flashbackLines(sc) {
   const found = {};
-  const walk = cmds => {
+  // 회상 안의 선택지는 첫 선택지의 대사를 이어 받고, 그 대사 앞에 [고름: …]을 붙인다 (플레이어의 개입 같은)
+  const walk = (cmds, cur = null) => {
     if (!Array.isArray(cmds)) return;
-    let cur = null;
     for (const c of cmds) {
       if (!c || typeof c !== 'object') continue;
       if ('flashback' in c) {
@@ -28,8 +28,12 @@ function flashbackLines(sc) {
         continue;
       }
       if (cur && typeof c.text === 'string') cur.push(c.text);
-      for (const k of ['then', 'else', 'do']) walk(c[k]);
-      if (c.choice) for (const o of c.choice.options || []) walk(o.do);
+      for (const k of ['then', 'else', 'do']) walk(c[k], cur);
+      if (c.choice) {
+        const opts = c.choice.options || [];
+        if (cur && opts[0]) { const n = cur.length; walk(opts[0].do, cur); if (cur.length > n) cur[n] = `[고름: ${opts[0].label}] ${cur[n]}`; }
+        else for (const o of opts) walk(o.do);
+      }
     }
   };
   for (const fl of Object.values(sc.floors || {})) {
@@ -69,11 +73,14 @@ function serve(dir) {
     const said = lines[shot] || [];
     if (!said.length) { console.warn(`${shot}: 회상 속 대사가 없다 — 건너뜀`); continue; }
     const title = `회상 컷씬 — ${NAMES[shot] || shot} (${shot})`;
-    const png = await page.evaluate(async ({ shot, said, title, desc }) => {
+    const def = sc.flashbacks[shot];
+    const png = await page.evaluate(async ({ shot, said, title, desc, alarm, white: wb }) => {
       // 컷마다 엔진 원본 화면 (대사가 뜬 뒤 1.4초 — 움직임이 자리 잡은 때)
       const frames = said.map((_, i) => {
         const n = performance.now();
         const s = { type: 'flashback', shot, t0: n - 5000, tCut: n - 1400, beat: i + 1, tBeat: n - 1400, cut: false };
+        if (alarm) s.alarm = alarm;
+        if (wb) s.white = wb;
         const fr = HE.Scenes.flashback(s, n);
         const c = document.createElement('canvas'); c.width = 320; c.height = 220;
         c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fr.data), 320, 220), 0, 0);
@@ -105,11 +112,11 @@ function serve(dir) {
         g.fillStyle = '#d9a441'; g.font = `bold 20px ${FONT}`;
         g.fillText(`컷 ${i + 1}`, x, y + ph + 10);
         g.fillStyle = '#e8e4d8'; g.font = `18px ${FONT}`;
-        const white = shot === 'anomaly' && i + 1 >= 6 ? '  (엔진이 이 화면을 하얗게 바래게 한다)' : '';
+        const white = i + 1 >= (wb || (shot === 'anomaly' ? 6 : Infinity)) ? '  (엔진이 이 화면을 하얗게 바래게 한다)' : '';
         wrap(said[i] + white, x + 62, y + ph + 11, pw - 62, 26);
       });
       return c.toDataURL('image/png');
-    }, { shot, said, title, desc: (sc.flashbacks[shot].desc || '').split(' — ').slice(1).join(' — ') });
+    }, { shot, said, title, desc: (def.desc || '').split(' — ').slice(1).join(' — '), alarm: def.alarm || 0, white: def.white || 0 });
     const file = path.join(OUT, `flashback-${shot}.png`);
     fs.writeFileSync(file, Buffer.from(png.split(',')[1], 'base64'));
     console.log(`${path.relative(ROOT, file)}: 컷 ${said.length}개`);

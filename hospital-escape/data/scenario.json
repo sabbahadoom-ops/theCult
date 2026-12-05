@@ -931,12 +931,22 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_flashbacks.py로 잘라 냄"
     },
     "anomaly": {
-      "desc": "이상 반응 — 같은 자리. 사슬에 묶인 손이 움찔하고, 경보 속에 등불이 뿔 모양으로 번지고, 하얗게 끊긴다",
+      "desc": "이상 반응 — 치환 시작 → 손가락을 움직임(플레이어의 개입) → 등빛이 뿔·염소 얼굴로 자라 그릇 밖으로 밀려남 → 치환 실패, 하얗게 끊김",
       "image": [
         "art/flashback-anomaly-1.png",
+        "art/flashback-anomaly-1.png",
+        "art/flashback-anomaly-1.png",
         "art/flashback-anomaly-2.png",
-        "art/flashback-anomaly-3.png"
+        "art/flashback-anomaly-2.png",
+        "art/flashback-anomaly-3.png",
+        "art/flashback-anomaly-4.png",
+        "art/flashback-anomaly-5.png",
+        "art/flashback-anomaly-6.png",
+        "art/flashback-anomaly-7.png",
+        "art/flashback-anomaly-7.png"
       ],
+      "alarm": 7,
+      "white": 11,
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_flashbacks.py로 잘라 냄"
     }
   },
@@ -4220,7 +4230,28 @@
                   "flashback": "anomaly"
                 },
                 {
-                  "text": "\"이식체 반응 확인.\""
+                  "text": "\"이식체 반응 확인. 동조율 상승 중.\""
+                },
+                {
+                  "text": "\"인격 치환, 개시합니다.\""
+                },
+                {
+                  "text": "의식이 가라앉는다. 비워진 자리로, 내 것이 아닌 무언가가 스며든다."
+                },
+                {
+                  "choice": {
+                    "prompt": "그때 — 아주 먼 곳에서, 손끝에 감각이 닿는다.",
+                    "options": [
+                      {
+                        "label": "손가락을 움직인다",
+                        "do": [
+                          {
+                            "text": "사슬에 묶인 손가락이 — 움직인다."
+                          }
+                        ]
+                      }
+                    ]
+                  }
                 },
                 {
                   "text": "\"…운동 반응이 있습니다.\""
@@ -4232,7 +4263,13 @@
                   "text": "\"아직 활성화하지 않았는데요.\""
                 },
                 {
+                  "text": "\"동조율 급락. 이식체가 자리를 잡지 못합니다.\""
+                },
+                {
                   "text": "\"원인을 확인할 수 없습니다.\""
+                },
+                {
+                  "text": "\"치환 실패— 이식체가 밀려납니다. 차단해!\""
                 },
                 {
                   "text": "…그 뒤는 하얗게 비어 있다."
@@ -4241,10 +4278,16 @@
                   "flashback": false
                 },
                 {
+                  "text": "수술은 실패했다. 그래서 아직, 나는 나로 남아 있다."
+                },
+                {
+                  "text": "…그런데 그때 손가락을 움직인 것은 — 정말 나였을까."
+                },
+                {
                   "journal": {
                     "id": "recall_anomaly",
                     "title": "되찾은 기억 — 수술대",
-                    "text": "이 수술대였던 것 같다. \"이식체 반응 확인.\" \"…운동 반응이 있습니다.\" \"자발적 반응입니까?\" \"아직 활성화하지 않았는데요.\" \"원인을 확인할 수 없습니다.\"",
+                    "text": "이 수술대였던 것 같다. \"인격 치환, 개시합니다.\" 비워진 자리로 무언가 스며들 때, 손끝에 감각이 닿았고 — 손가락이 움직였다. \"자발적 반응입니까?\" \"아직 활성화하지 않았는데요.\" \"동조율 급락. 이식체가 자리를 잡지 못합니다.\" \"치환 실패.\" 수술은 실패했다. 그 손가락을 움직인 것은 누구였을까.",
                     "topic": "memory"
                   }
                 },

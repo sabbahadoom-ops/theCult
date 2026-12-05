@@ -536,9 +536,12 @@
       }
       const shot = typeof spec === 'string' ? spec : spec.shot;
       this.sfx('flashback');
+      const def = (this.world.sc.flashbacks || {})[shot] || {};
       await this.fadeCut(() => {
         const t = now();
         this.scene = { type: 'flashback', shot, t0: t, tCut: t, beat: 0, tBeat: 0, cut: false, prev: cur ? cur.prev : this.scene };
+        if (def.alarm) this.scene.alarm = def.alarm;   // 이 줄부터 경보 (붉은 색·찢김, 심전도 멎음)
+        if (def.white) this.scene.white = def.white;   // 이 줄에서 하얗게 바랜다
       });
     }
 
@@ -608,7 +611,12 @@
       if (fb) return this.sayMemory(fb, text, o);
       return this.ui.say(text, o);
     }
-    choose(prompt, options, o) { this.queued = null; return this.ui.choose(prompt, options, o || {}); }
+    choose(prompt, options, o) {
+      this.queued = null;
+      // 회상 속 선택지(수술대 회상의 "손가락을 움직인다" 같은)도 머리 "기억"·흐린 글씨로
+      if (this.scene && this.scene.type === 'flashback') o = Object.assign({ head: '기억', memory: true }, o);
+      return this.ui.choose(HE.profileText(prompt, this.state), options, o || {});
+    }
 
     onGive(id, n) {
       const def = this.world.sc.items[id];
