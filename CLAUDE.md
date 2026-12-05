@@ -39,6 +39,28 @@
 - 렌더러: 320×220 레이캐스터. 빌보드는 화면이 아니라 내가 선 칸 중심을 향한 판이고, 물건은 앞면 자리로 당겨 세운다 (`Renderer.drawBillboard`, `drawFaceSprite`). 서 있는 물건은 모두 칸에 고정된 그림 입힌 상자 (`faces.<model>.box`, `Renderer.drawArtBox`·`artColumn`, `HE.Art.box`) — 긴 물건(침대·수술대)은 옆면·끝면·윗면 그림, 정면 물건은 정면 그림 하나로 옆·뒷면을 만든다. 그리는 방향만 바꾸려면 `object.orient` (`facing`은 조사 방향도 막는다).
 - 벽은 그림에서만 두껍다: 벽 면을 `CONFIG.WALL_HALF`(0.08칸)만큼 칸 안쪽에 그리고 꼭짓점에 기둥을 세운다 (`Renderer.thickHit`). 이동·충돌·지도는 경계선 그대로.
 
+## GitHub Actions·저장 공간 원칙 (2026-12-05~, 모든 저장소 공통)
+
+계정 `sabbahadoom-ops`는 GitHub Free다. 비공개 저장소의 Actions Artifact는 GitHub Packages와 합쳐 **계정 전체에서 월 0.5GB**까지 무료이고, 저장량은 매시간 GB-시간으로 쌓인다 — 3.5GB를 하루 두면 그것만으로 월 한도의 약 1/4을 쓴다. 이미 쌓인 양은 Artifact를 지워도 줄지 않는다(지운 뒤부터 덜 쌓일 뿐). 실행 시간도 월 2,000분이고 macOS는 10배, Windows는 2배로 센다. Billing 예산은 모두 $0 + Usage blocked라 한도를 넘으면 과금 대신 막힌다. **예산을 올리거나 차단을 풀지 않는다.**
+
+1. 불필요한 Artifact를 올리지 않는다. 푸시·PR마다 설치 파일이나 빌드 결과를 올리지 않는다.
+2. 일시적인 테스트 Artifact는 `retention-days: 1`.
+3. 테스트가 통과하면 스크린샷·영상·trace를 남기지 않는다 (Playwright는 `--trace off`, 영상·스크린샷은 실패 때만).
+4. 실패했을 때만(`if: failure()`) 디버깅에 필요한 최소 자료를 올린다.
+5. 같은 커밋이 두 번 돌지 않게 한다 — push와 pull_request 트리거가 겹치는 브랜치를 빼고, `concurrency` + `cancel-in-progress`.
+6. 문서·비코드 변경에는 빌드가 돌지 않게 `paths-ignore`(또는 paths-filter)를 건다.
+7. 테스트는 로컬이나 Claude Code 환경에서 먼저 돌린다. CI는 확인용이다.
+8. 캐시는 빌드 시간을 실제로 줄일 때만 쓴다 (Actions 캐시는 저장소당 10GB로 Artifact 한도와 따로 센다).
+9. 정식 배포 파일은 태그 → GitHub Release로 낸다 (Release 첨부 파일은 Actions 저장 한도에 안 들어간다). CI Artifact는 확인용 임시 파일이다.
+10. 저장 비용을 이유로 테스트·검증을 줄이지 않는다 — 줄이는 것은 업로드와 보관 기간이지 검사가 아니다.
+
+워크플로를 새로 만들거나 고칠 때 위를 지키고, Artifact가 생기는 변경이면 크기 × 보관 시간을 셈해 본다.
+
+### 이 저장소
+- 공개 저장소다. GitHub 문서상 무료 사용량(분·Artifact 저장)은 비공개 저장소에 대한 것이고, 공개 저장소의 표준 러너 사용은 무료다 (확정은 Billing의 저장소별 사용량에서).
+- 워크플로 파일이 없다. 도는 것은 GitHub Pages 자동 배포(`pages build and deployment`, `main` 푸시마다, `github-pages` Artifact 약 54MB·1일 보관)뿐이고, 작업 브랜치 푸시는 아무것도 돌리지 않는다.
+- 단위·봇·e2e 테스트는 Claude Code 환경에서 돌린다(위 "바꾼 뒤 확인 순서"). CI 워크플로가 필요해지면 위 원칙대로 만들고, 저장소가 비공개로 바뀌면 바로 한도에 들어간다는 것을 기억한다.
+
 ## 남은 일 (최근 대화에서)
 - PixelFX: 실제 전투 화면 비교 끝에 할퀴기(claw-swipe)·의례(hex-sigil)만 바꿨다. 급소(crit-hit)는 비슷해서 보류, 타격(blunt-hit)은 회색 몬스터 위에서 흐려 안 씀. 쓰러짐(dissolve-burn·soul-rise)은 몬스터 그림 모양을 넘겨야 해서 게임 안에서 직접 그리는 연동이 필요 (안 함)
 - 배경 반복음: 공포 팩의 형광등 웅웅·낮은 드론을 밝은 층/어두운 구역에 (낮은 HP 심장 박동은 지금 합성음 — 팩 샘플을 쓰려면 `data/sfx.json`에 `heartbeat`)
