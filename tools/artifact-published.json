@@ -1,16 +1,16 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796436455-b75c",
+    "version": "1796438552-6153",
     "publishedAt": "2026-12-05",
     "files": {
       "index.html": {
-        "bytes": 5295,
-        "sha256": "6937b51e4631de7709fe46d23eed0f80cb7dcf4370e44c8d080b12a72eccc94d"
+        "bytes": 5319,
+        "sha256": "588933faa6384fd09b77b474d67aada60adaf09b49e15f80f552826fc60de7f0"
       },
       "style.css": {
-        "bytes": 26905,
-        "sha256": "1c4b4c10df4f56aff8055363a575a92ca11ca663f327316599a213008e8f3f29"
+        "bytes": 28700,
+        "sha256": "24402a2cb096e1a697cee97c17b481680cf24278ae7f704d13516cc12e15e365"
       },
       "src/core.js": {
         "bytes": 10408,
@@ -73,8 +73,8 @@
         "sha256": "2e7cad3d43c817908c111a98942860d5443dc34db66175bfbcb1acc9b19350a9"
       },
       "src/ui.js": {
-        "bytes": 52972,
-        "sha256": "dc3a42f6391c029cd40bdd3a463657044b89f5610e251354136c564c3931cb8c"
+        "bytes": 52966,
+        "sha256": "a6a72fdcb544410a0821b19752bc1d133f1ae021dfba358640db57a122a0552a"
       },
       "src/input.js": {
         "bytes": 2725,
@@ -85,8 +85,8 @@
         "sha256": "db60e557c1bff589443263016ce4b55bd817bd2d67d506419b89c21129e8c7ee"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 180007,
-        "sha256": "b66305184dd6c0bed47ae012c8ca29fbca691230118d890b0a4a0b23cf4adf50"
+        "bytes": 180169,
+        "sha256": "4e3d842009eaec64051080862f81743ee4290df890ec4127c6b8e50158821783"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
@@ -496,13 +496,13 @@
         "bytes": 267507,
         "sha256": "042680f869e64598540096579f3dba29a5a176d27bb757d21bea7acec7404669"
       },
-      "hospital-escape/art/flashback-procedure-2.png": {
-        "bytes": 267733,
-        "sha256": "5b3716f394cc2db4c61b4a3e4982df03547e3268ea5788000ae8d8312088e76b"
-      },
       "hospital-escape/art/flashback-procedure-3.png": {
         "bytes": 244672,
         "sha256": "fead18865b2a52fe7be51ac871ee93bad36e8e5b17b516283718d5744259c431"
+      },
+      "hospital-escape/art/flashback-procedure-2.png": {
+        "bytes": 267733,
+        "sha256": "5b3716f394cc2db4c61b4a3e4982df03547e3268ea5788000ae8d8312088e76b"
       },
       "hospital-escape/art/flashback-procedure-4.png": {
         "bytes": 284023,
