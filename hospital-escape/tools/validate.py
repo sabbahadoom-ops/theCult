@@ -938,7 +938,7 @@ class Game:
 
     def check_profile(self):
         """환자 기록: { "chart": "patient" }로 이름·성별을 적고, 대사·단서의 {name} {sex}가 그것으로 바뀐다.
-        조건 {"profile": "name"}은 그 칸을 적었나. 모르는 자리표시({nmae} 같은)·칸 이름과,
+        조건 {"profile": "name"}은 그 칸을 적었나, {"profile": "sex", "is": "M"|"F"|"U"}는 성별이 그것인가. 모르는 자리표시({nmae} 같은)·칸 이름과,
         chart 명령이 하나도 없는데 자리표시나 profile 조건을 쓴 것을 잡는다."""
         used, charts = [], 0
         def walk_cond(c, where):
@@ -946,6 +946,8 @@ class Game:
             if 'profile' in c:
                 used.append(where)
                 if c['profile'] not in ('name', 'sex'): self.errors.append(f'{where}: profile 조건은 name·sex 중 하나 ({c["profile"]!r})')
+                if 'is' in c and (c['profile'] != 'sex' or c['is'] not in ('M', 'F', 'U')):
+                    self.errors.append(f'{where}: profile 조건의 is는 성별에만, "M"·"F"·"U" 중 하나 ({c["profile"]!r}, {c["is"]!r})')
             if 'not' in c: walk_cond(c['not'], where)
             for k in ('all', 'any'):
                 for x in c.get(k) or []: walk_cond(x, where)

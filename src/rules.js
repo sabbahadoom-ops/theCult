@@ -171,7 +171,11 @@
         const n = this.totalKills();
         return (c.kills.gte == null || n >= c.kills.gte) && (c.kills.lte == null || n <= c.kills.lte);
       }
-      if ('profile' in c) { const p = this.state.profile; return !!(p && p[c.profile]); }        // 환자 기록에 그 칸(name·sex)을 적었나
+      if ('profile' in c) {   // 환자 기록: {"profile": "name"|"sex"} 그 칸을 적었나 (성별은 남·여일 때만), {"profile": "sex", "is": "M"|"F"|"U"} 성별이 그것인가 (적기 전은 U)
+        const v = (this.state.profile || {})[c.profile];
+        if (c.profile === 'sex') return 'is' in c ? (v || 'U') === c.is : v === 'M' || v === 'F';
+        return !!v;
+      }
       if ('not' in c) return !this.cond(c.not, ctx);
       if ('all' in c) return c.all.every(x => this.cond(x, ctx));
       if ('any' in c) return c.any.some(x => this.cond(x, ctx));

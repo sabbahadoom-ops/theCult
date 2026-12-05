@@ -32,7 +32,7 @@
   HE.FLASH_FADE_IN_MS = 1100;
 
   // 환자 기록 (chart 명령으로 적는 이름·성별, state.profile). 대사의 {name} {sex}가 이것으로 바뀐다
-  HE.SEX_KO = { M: '남성', F: '여성' };
+  HE.SEX_KO = { M: '남성', F: '여성', U: '성별 미상' };   // 차트의 성별: 남·여·미상 (고르지 않고 적어도 미상)
   HE.cleanProfile = function (p) {
     p = p || {};
     const name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 12);

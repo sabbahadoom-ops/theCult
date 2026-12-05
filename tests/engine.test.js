@@ -438,6 +438,15 @@ test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex}가 �
   assert.equal(game.rules.cond({ profile: 'name' }), true);
   game.state.profile = HE.cleanProfile({ name: '', sex: 'M' });
   assert.deepEqual([game.rules.cond({ profile: 'name' }), game.rules.cond({ profile: 'sex' })], [false, true]);
+  // 성별은 셋: 남·여·미상. 미상은 '적었나'에 들지 않고, is로 가른다 (적기 전도 미상)
+  assert.deepEqual(HE.cleanProfile({ name: 'a', sex: 'U' }), { name: 'a', sex: 'U' });
+  assert.equal(HE.profileText('{sex}', { profile: { name: '', sex: 'U' } }), '성별 미상');
+  const isSex = s => ['M', 'F', 'U'].filter(v => game.rules.cond({ profile: 'sex', is: v })).join('') + (game.rules.cond({ profile: 'sex' }) ? '+' : '');
+  assert.equal(isSex(), 'M+');
+  game.state.profile = HE.cleanProfile({ name: '', sex: 'U' });
+  assert.equal(isSex(), 'U');
+  game.state.profile = null;
+  assert.equal(isSex(), 'U', '적기 전');
   game.state.profile = HE.cleanProfile(ui.profile);
   // 저장했다 불러와도 남는다
   const { game: g2 } = newGame();

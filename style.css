@@ -340,7 +340,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) { .chart { animation: none; } }
 .chart-head { display: flex; justify-content: space-between; margin: 0 0 0.2em; padding-bottom: 0.35em; border-bottom: 1px solid rgb(62 66 88 / 0.55);
   font-family: var(--font-mono); font-size: 0.82em; letter-spacing: 0.12em; font-weight: 700; color: var(--mem-ink); }
-.chart-row { display: grid; grid-template-columns: 3.2em 1fr 1fr; align-items: center; gap: 0.4em; margin: 0; }
+.chart-row { display: grid; grid-template-columns: 3.2em repeat(3, 1fr); align-items: center; gap: 0.4em; margin: 0; }
 .chart-row > span:first-child { font-family: var(--font-mono); font-size: 0.8em; color: var(--mem-faint); letter-spacing: 0.1em; }
 .chart-row input { grid-column: 2 / -1; min-width: 0; font-family: var(--font-pen); font-size: max(20px, 1.45em); line-height: 1.1; color: var(--mem-pen);
   background: transparent; border: 0; border-bottom: 1px dashed rgb(62 66 88 / 0.45); border-radius: 0; padding: 0 0.1em; caret-color: var(--mem-pen); }

@@ -61,8 +61,9 @@ function installBot(touch) {
         const name = chart.elements.name;
         if (touch) name.focus();
         name.value = '시험';
-        const sex = chart.querySelector('button.sex[data-sex="M"]');
-        if (touch) sex.click(); else { sex.focus(); press('Space'); }
+        // 성별은 셋 (남·여·미상): 터치는 미상을 누르고, 키보드는 남에서 오른쪽 화살표 두 번
+        if (touch) chart.querySelector('button.sex[data-sex="U"]').click();
+        else { chart.querySelector('button.sex[data-sex="M"]').focus(); press('Space'); press('ArrowRight'); press('ArrowRight'); }
         await sleep(60);
         const ok = chart.querySelector('button[type=submit]');
         if (touch) ok.click(); else { ok.focus(); press('Enter'); }
@@ -246,7 +247,7 @@ async function main() {
   // 수술 준비 회상의 차트에 적은 환자 기록이 남고, 화면 전체를 덮는 막은 걷혀 있다
   const prof = await page.evaluate(() => ({ p: window.__he.game.state.profile, veil: document.getElementById('veil').classList.contains('on') }));
   console.log('환자 기록:', JSON.stringify(prof.p));
-  if (!prof.p || prof.p.name !== '시험' || prof.p.sex !== 'M' || 'age' in prof.p || prof.veil) { console.error('환자 기록 차트가 제대로 적히지 않았다'); process.exit(1); }
+  if (!prof.p || prof.p.name !== '시험' || prof.p.sex !== 'U' || 'age' in prof.p || prof.veil) { console.error('환자 기록 차트가 제대로 적히지 않았다'); process.exit(1); }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

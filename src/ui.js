@@ -381,7 +381,7 @@
     }
 
     // 환자 기록 차트 (스크립트의 chart 명령 — 회상 속 수술 준비에서 간호사가 넘기는 차트).
-    //   이름·성별을 적는다. 비워 두면 '미상'. cur: 지금 기록 (state.profile)
+    //   이름·성별(남·여·미상)을 적는다. 비워 두면 '미상'. cur: 지금 기록 (state.profile)
     chart(kind, cur = {}) {
       return new Promise(res => {
         const o = this.el.overlay;
@@ -396,7 +396,7 @@
           <p class="chart-head"><span>수술 전 환자 기록</span><span>No. 0412</span></p>
           <label class="chart-row"><span>이름</span><input name="name" maxlength="12" placeholder="이름" value="${esc(cur.name || '')}"></label>
           <div class="chart-row" role="radiogroup" aria-label="성별"><span>성별</span>
-            <button type="button" class="sex" data-sex="M" role="radio">남</button><button type="button" class="sex" data-sex="F" role="radio">여</button></div>
+            <button type="button" class="sex" data-sex="M" role="radio">남</button><button type="button" class="sex" data-sex="F" role="radio">여</button><button type="button" class="sex" data-sex="U" role="radio">미상</button></div>
           <p class="chart-row fixed"><span>의식</span>저하 <span class="stamp">적합 판정</span></p>
           <button type="submit" class="btn primary">기록한다</button>
         </form>`;
@@ -416,14 +416,14 @@
           o.classList.remove('chart-on');
           o.innerHTML = '';
           this.setIdle();
-          res({ name: name.value, sex });
+          res({ name: name.value, sex: sex || 'U' });   // 성별을 고르지 않으면 미상
         });
         // 입력 칸 밖(성별·기록한다 버튼)에서 받은 키. 글자는 입력 칸이 직접 받는다 (input.js)
         this.overlayKey = code => {
           const a = this.doc.activeElement;
           if (code === 'Tab') return false;   // 브라우저가 다음 칸으로
           if (code === 'Enter' || code === 'Space' || code === 'NumpadEnter') { if (a && a.tagName === 'BUTTON' && f.contains(a)) a.click(); else f.requestSubmit(); }
-          else if ((code === 'ArrowLeft' || code === 'ArrowRight') && sexBtns.includes(a)) { const b = sexBtns[code === 'ArrowLeft' ? 0 : 1]; b.focus({ preventScroll: true }); b.click(); }
+          else if ((code === 'ArrowLeft' || code === 'ArrowRight') && sexBtns.includes(a)) { const i = sexBtns.indexOf(a) + (code === 'ArrowLeft' ? -1 : 1), b = sexBtns[Math.max(0, Math.min(sexBtns.length - 1, i))]; b.focus({ preventScroll: true }); b.click(); }
           return true;
         };
         setTimeout(() => name.focus({ preventScroll: true }), 30);
