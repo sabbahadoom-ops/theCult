@@ -397,7 +397,7 @@
           <label class="chart-row"><span>이름</span><input name="name" maxlength="12" placeholder="이름" value="${esc(cur.name || '')}"></label>
           <div class="chart-row" role="radiogroup" aria-label="성별"><span>성별</span>
             <button type="button" class="sex" data-sex="M" role="radio">남</button><button type="button" class="sex" data-sex="F" role="radio">여</button></div>
-          <p class="chart-row fixed"><span>의식</span>저하 <span class="stamp">바이패스 완료</span></p>
+          <p class="chart-row fixed"><span>의식</span>저하 <span class="stamp">적합 판정</span></p>
           <button type="submit" class="btn primary">기록한다</button>
         </form>`;
         const f = o.querySelector('form');

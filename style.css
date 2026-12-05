@@ -15,6 +15,7 @@
   --font-display: "Song Myung", "Nanum Myeongjo", "Batang", serif;
   --font-body: "Gowun Batang", "Nanum Myeongjo", "Batang", "Noto Serif KR", serif;
   --font-mono: "Nanum Gothic Coding", "D2Coding", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-pen: "Nanum Pen Script", "Gowun Batang", cursive;   /* 회상 속 차트의 손글씨 */
   --font-sans: "Nanum Gothic", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Gulim", sans-serif;   /* 표지판 (문패) */
   --chrome: 360px;   /* 화면(뷰파인더) 말고 나머지가 차지하는 높이: 위 팔찌, 메시지 칸, 상태줄, 조작 */
 }
@@ -317,28 +318,45 @@ kbd {
   border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; margin-right: 2px;
 }
 
-/* ---------------------------------------------------------------- 환자 기록 차트 (chart 명령 — 회상 속 간호사의 클립보드) */
-.overlay.chart-on { background: rgb(0 0 0 / 0.38); }
+/* ---------------------------------------------------------------- 환자 기록 차트 (chart 명령 — 회상 속 간호사의 클립보드)
+   회상 그림과 같은 바랜 기억의 톤: 차갑게 바랜 종이, 흐린 잉크, 가장자리가 장면에 번진다.
+   적는 글자는 볼펜 손글씨(Nanum Pen Script), 성별은 펜으로 동그라미. 흐릿하게 떠올랐다가 맺힌다 */
+.overlay.chart-on { background: radial-gradient(ellipse at 50% 50%, rgb(24 22 46 / 0.18), rgb(10 10 24 / 0.55)); }
 .chart {
+  --mem-paper: #c3c1ce; --mem-ink: #3e4258; --mem-faint: #74768b; --mem-pen: #2c3561; --mem-red: #93606c;
   width: min(22em, 100%); display: grid; gap: 0.45em; padding: 0.9em 1.1em 1em;
-  background: var(--bone); color: var(--paper-ink); text-align: left;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 1.55em, rgb(62 66 88 / 0.07) 1.55em calc(1.55em + 1px)),
+    radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 0.16), transparent 60%),
+    var(--mem-paper);
+  color: var(--mem-ink); text-align: left;
   font-size: clamp(12px, 2.4cqw, 17px); border-radius: 2px;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.6);
+  box-shadow: 0 0 1.1em 0.55em rgb(195 193 206 / 0.42), 0 0 3em 1em rgb(120 118 160 / 0.18);   /* 가장자리가 장면에 번진다 */
+  opacity: 0.93;
   transform: rotate(-1deg);
+  animation: chart-surface 900ms ease-out both;
 }
-.chart-head { display: flex; justify-content: space-between; margin: 0 0 0.2em; padding-bottom: 0.35em; border-bottom: 2px solid var(--paper-ink);
-  font-family: var(--font-mono); font-size: 0.82em; letter-spacing: 0.12em; font-weight: 700; }
+@keyframes chart-surface { from { opacity: 0; filter: blur(4px); transform: rotate(-1deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .chart { animation: none; } }
+.chart-head { display: flex; justify-content: space-between; margin: 0 0 0.2em; padding-bottom: 0.35em; border-bottom: 1px solid rgb(62 66 88 / 0.55);
+  font-family: var(--font-mono); font-size: 0.82em; letter-spacing: 0.12em; font-weight: 700; color: var(--mem-ink); }
 .chart-row { display: grid; grid-template-columns: 3.2em 1fr 1fr; align-items: center; gap: 0.4em; margin: 0; }
-.chart-row > span:first-child { font-family: var(--font-mono); font-size: 0.8em; color: #5d574b; letter-spacing: 0.1em; }
-.chart-row input { grid-column: 2 / -1; min-width: 0; font: inherit; font-size: max(16px, 1em); color: var(--paper-ink);
-  background: transparent; border: 0; border-bottom: 1px dashed #8a8270; border-radius: 0; padding: 0.1em; }
-.chart-row input::placeholder { color: #9a927f; }
-.chart-row button.sex { border: 1px solid var(--paper-ink); background: transparent; padding: 0.15em 0; border-radius: 2px; cursor: pointer; }
-.chart-row button.sex[aria-checked="true"] { background: var(--paper-ink); color: var(--bone); }
+.chart-row > span:first-child { font-family: var(--font-mono); font-size: 0.8em; color: var(--mem-faint); letter-spacing: 0.1em; }
+.chart-row input { grid-column: 2 / -1; min-width: 0; font-family: var(--font-pen); font-size: max(20px, 1.45em); line-height: 1.1; color: var(--mem-pen);
+  background: transparent; border: 0; border-bottom: 1px dashed rgb(62 66 88 / 0.45); border-radius: 0; padding: 0 0.1em; caret-color: var(--mem-pen); }
+.chart-row input::placeholder { color: rgb(62 66 88 / 0.35); }
+.chart-row input:focus-visible { outline: none; border-bottom: 1px solid var(--mem-pen); box-shadow: 0 6px 8px -6px rgb(44 53 97 / 0.45); }
+.chart-row button.sex { font-family: var(--font-mono); color: var(--mem-ink); border: 1px dashed rgb(62 66 88 / 0.4); background: transparent;
+  padding: 0.15em 0; border-radius: 2px; cursor: pointer; }
+.chart-row button.sex[aria-checked="true"] { color: var(--mem-pen); font-weight: 700; border: 2px solid var(--mem-pen); border-radius: 50%; transform: rotate(-3deg); }   /* 펜으로 동그라미 */
+.chart-row button.sex:focus-visible { outline: 1px dotted var(--mem-ink); outline-offset: 3px; }
 .chart-row.fixed { grid-template-columns: 3.2em auto 1fr; font-size: 0.92em; }
-.chart .stamp { justify-self: end; font-family: var(--font-mono); font-size: 0.72em; color: var(--alarm); border: 1px solid var(--alarm); padding: 0 0.4em; transform: rotate(-4deg); }
+.chart .stamp { justify-self: end; font-family: var(--font-mono); font-size: 0.72em; color: var(--mem-red); border: 1px solid var(--mem-red); padding: 0 0.4em;
+  transform: rotate(-4deg); opacity: 0.75; }
 .chart .btn { justify-self: end; margin-top: 0.2em; }
-.chart .btn.primary { background: var(--paper-ink); color: var(--bone); }
+.chart .btn.primary { background: transparent; color: var(--mem-ink); border: 1px solid rgb(62 66 88 / 0.6); }
+.chart .btn.primary:hover { background: rgb(62 66 88 / 0.1); border-color: var(--mem-ink); }
+.chart .btn:focus-visible { outline: 1px dotted var(--mem-ink); outline-offset: 3px; }
 
 /* ---------------------------------------------------------------- 메뉴 (진료 차트) */
 .menu {

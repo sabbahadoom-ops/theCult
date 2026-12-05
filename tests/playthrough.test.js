@@ -114,7 +114,9 @@ test('처음부터 엔딩까지 (간호사 동행 + 금고)', async () => {
   // 수술 준비 회상에서 간호사의 차트에 환자 기록을 적고(봇은 MockUI.chart), 그 이름을 다시 읽는다
   assert.deepEqual(game.state.profile, { name: '시험', sex: 'F' });
   const chartAt = ui.lines.findIndex(t => t.includes('"시험. 여성."'));
-  assert.ok(chartAt > ui.lines.findIndex(t => t.includes('해마 바이패스')) && chartAt < recall[1], '차트는 수술 준비 회상 속');
+  // 수술 순서: 환자 확인(차트) → 해마 바이패스 → 인격 잔존율 → 검체
+  const order = ['수술 전 환자 기록, 확인하겠습니다', '"시험. 여성."', '해마 바이패스 완료', '인격 잔존율', 'B형 검체 준비됐습니다'].map(s => ui.lines.findIndex(t => t.includes(s)));
+  assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])) && chartAt === order[1], `수술 준비 회상 순서 ${order}`);
   assert.match(game.state.journal.find(j => j.id === 'recall_procedure').text, /"시험\. 여성\."/);
   // 봉인 결말: 412가 지워지고 이름이 돌아온다
   if (game.rules.hasFlag('baphomet_sealed')) assert.ok(ui.lines.includes('…시험. 그 이름이 다시 떠오른다.'), '봉인 결말의 이름');

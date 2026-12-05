@@ -919,12 +919,12 @@
       "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_flashbacks.py로 잘라 냄"
     },
     "procedure": {
-      "desc": "수술 준비 — 수술대에서 올려다본 수술등과 둘러선 마스크 쓴 얼굴들, 차트를 확인하는 간호사, 심전도, 검체 용기를 든 손",
+      "desc": "수술 준비 — 수술대에서 올려다본 수술등과 둘러선 마스크 쓴 얼굴들, 차트로 환자를 확인하는 간호사, 기구를 든 집도의, 심전도, 검체 용기를 든 손",
       "image": [
         "art/flashback-procedure-1.png",
+        "art/flashback-procedure-3.png",
+        "art/flashback-procedure-3.png",
         "art/flashback-procedure-2.png",
-        "art/flashback-procedure-3.png",
-        "art/flashback-procedure-3.png",
         "art/flashback-procedure-3.png",
         "art/flashback-procedure-4.png"
       ],
@@ -3958,9 +3958,6 @@
                             "text": "같은 소리. 눈부신 등 아래로 마스크를 쓴 얼굴들이 내려다본다."
                           },
                           {
-                            "text": "\"해마 바이패스 완료.\""
-                          },
-                          {
                             "text": "간호사가 차트를 넘긴다. \"수술 전 환자 기록, 확인하겠습니다.\""
                           },
                           {
@@ -3968,6 +3965,9 @@
                           },
                           {
                             "text": "\"{name}. {sex}.\" 펜이 종이를 긁는다. \"기록과 일치합니다.\""
+                          },
+                          {
+                            "text": "집도의가 메스를 든다. 등빛이 하얗게 번지고 — 시간이 끊긴다. \"해마 바이패스 완료.\""
                           },
                           {
                             "text": "\"인격 잔존율, 허용 범위 이내.\""
@@ -4005,7 +4005,7 @@
                             "journal": {
                               "id": "recall_procedure",
                               "title": "되찾은 기억 — 수술 준비",
-                              "text": "눈부신 등, 마스크 쓴 얼굴들, 일정하게 울리는 기계음. \"해마 바이패스 완료.\" 간호사가 읽은 차트: \"{name}. {sex}.\" \"인격 잔존율, 허용 범위 이내.\" \"B형 검체 준비됐습니다.\"",
+                              "text": "눈부신 등, 마스크 쓴 얼굴들, 일정하게 울리는 기계음. 간호사가 읽은 차트: \"{name}. {sex}.\" \"기록과 일치합니다.\" 그리고 \"해마 바이패스 완료.\" \"인격 잔존율, 허용 범위 이내.\" \"B형 검체 준비됐습니다.\"",
                               "topic": "memory"
                             }
                           },

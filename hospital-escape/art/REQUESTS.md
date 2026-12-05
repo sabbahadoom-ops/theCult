@@ -220,12 +220,12 @@ blankly to the side.
 > **받음 (2026-12-04)**: 10칸 시트 한 장(이송 1~3, 수술 준비 1~4, 이상 반응 1~3)과 이상 반응 컷 1~3 큰 그림(1536×1024) 3장. 원본은 받은 그대로 `source/flashback-sheet.webp`·`source/flashback-anomaly-1~3.webp`, `tools/cut_flashbacks.py`가 잘라 `flashback-<장면>-<컷>.png`(높이 480 이하)로 만든다 — 이상 반응 1~3은 큰 그림을 쓴다. 그림체는 보라·남색 망점 반실사.
 > 남은 것: 이상 반응 컷 4·5 (뿔) → `requests/flashback-anomaly-horns.md`. 그때까지 컷 4~6 대사에는 컷 3 그림에 엔진의 붉은 기운·찢김·흰빛이 걸린다.
 > 수술 준비 칸은 정사각형에 가까워(378×336) 화면에서 위아래가 잘린다 (컷 1의 집도의 머리). 3:2 한 장짜리로 받으면 바꾼다.
-> 2026-12-04: 수술 준비 회상에 간호사의 차트 확인(환자 기록 입력)을 넣어 대사가 6줄이 됐다 — 클립보드 컷 3을 3~5줄에 되풀이한다 (같은 파일을 되풀이하면 같은 컷).
+> 2026-12-04: 수술 준비 회상에 간호사의 차트 확인(환자 기록 입력)을 넣어 대사가 6줄이 됐다. 2026-12-05: 실제 수술처럼 환자 확인을 먼저 — 순서는 컷 1 → 3(차트) → 3(읽어 줌) → 2(해마 바이패스) → 3(인격 잔존율) → 4 (같은 파일이 이어지면 같은 컷).
 
 받은 뒤 (게임 쪽):
 - 자르지 않고 `art/flashback-<장면>-<컷>.png`로 두고 시나리오에 배열로 넣는다 — n번째 대사에 n번째 그림 (모자라면 마지막 것), 한 장을 여러 대사에 쓰려면 같은 이름을 되풀이:
   ```json
-  "procedure": { "desc": "…", "image": ["art/flashback-procedure-1.png", "art/flashback-procedure-2.png", "art/flashback-procedure-3.png", "art/flashback-procedure-3.png", "art/flashback-procedure-3.png", "art/flashback-procedure-4.png"] }
+  "procedure": { "desc": "…", "image": ["art/flashback-procedure-1.png", "art/flashback-procedure-3.png", "art/flashback-procedure-3.png", "art/flashback-procedure-2.png", "art/flashback-procedure-3.png", "art/flashback-procedure-4.png"] }
   ```
 - 다 못 받으면 최소 세트: 이송 컷 1, 수술 준비 컷 1·4 → `[1, 1, 1, 4]`, 이상 반응 컷 1·4·5 → `[1, 1, 1, 4, 5]`. 이상 반응 컷 6은 없어도 엔진이 컷 5를 하얗게 바래게 한다.
 - 엔진이 입히는 것 (원본에 없어야 한다): 채도 빼기·차가운 색·필름 입자·가장자리 어둠, 컷이 바뀔 때 흰 번쩍임, 천천히 당겨 들어가기 (가장자리 10%쯤 잘린다), 이상 반응 컷 4부터 붉은 기운과 가로 찢김, 마지막 줄의 흰 끊김.
