@@ -80,7 +80,7 @@
       //   그 사이의 대사는 '기억'으로 뜨고, 한 줄 넘어갈 때마다 장면이 한 단계씩 바뀐다 (scenes.js)
       if (game.flashback) await game.flashback(c.flashback);
     } else if ('chart' in c) {
-      // 환자 기록 차트: 이름·성별·나이를 적는다 (회상 속 수술 준비). 그 뒤 대사의 {name} {sex} {age}가 이것으로 바뀐다
+      // 환자 기록 차트: 이름·성별을 적는다 (회상 속 수술 준비). 그 뒤 대사의 {name} {sex}가 이것으로 바뀐다
       if (game.chart) await game.chart(c.chart);
     } else if ('sfx' in c) {
       // 효과음 하나 (data/sfx.json의 이름, 없으면 합성음): 발전기 "power" 등

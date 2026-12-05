@@ -43,7 +43,7 @@ class MockUI {
     this.toasts = [];
   }
   async say(text) { this.lines.push(text); }
-  async chart(kind, cur) { return this.profile || { name: '시험', sex: 'F', age: '29' }; }   // 환자 기록 차트 (chart 명령)
+  async chart(kind, cur) { return this.profile || { name: '시험', sex: 'F' }; }   // 환자 기록 차트 (chart 명령)
   cluePop(text) { (this.tips = this.tips || []).push(text); }
   async choose(prompt, options, o = {}) {
     this.lines.push(`? ${prompt}`);

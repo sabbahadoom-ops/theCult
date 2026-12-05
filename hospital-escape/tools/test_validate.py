@@ -129,7 +129,7 @@ class ValidatorTest(unittest.TestCase):
             ]))
 
     def test_profile(self):
-        # 환자 기록: chart는 "patient"만, 자리표시는 {name} {sex} {age}만, 자리표시를 쓰면 chart 명령이 어딘가 있어야 한다
+        # 환자 기록: chart는 "patient"만, 자리표시는 {name} {sex}만, 자리표시를 쓰면 chart 명령이 어딘가 있어야 한다
         def errs(do):
             with tempfile.TemporaryDirectory() as root:
                 os.makedirs(os.path.join(root, 'data'))
@@ -139,11 +139,11 @@ class ValidatorTest(unittest.TestCase):
                 g = V.Game(root)
                 g.static_checks()
                 return sorted(e for e in g.errors if '자리표시' in e or 'chart' in e or 'profile' in e)
-        self.assertEqual(errs([{'chart': 'patient'}, {'text': '"{name}, {sex}, {age}."'},
+        self.assertEqual(errs([{'chart': 'patient'}, {'text': '"{name}, {sex}."'},
                                {'journal': {'id': 'j', 'title': 't', 'text': '{name}'}}]), [])
-        self.assertEqual(errs([{'chart': 'form'}, {'text': '{nmae}'}, {'if': {'not': {'profile': 'nick'}}, 'then': []}]), sorted([
-            'T a: chart는 "patient"여야 함 (\'form\')', 'T a: 모르는 자리표시 {nmae} (name·sex·age만)',
-            "T a: profile 조건은 name·sex·age 중 하나 ('nick')"]))
+        self.assertEqual(errs([{'chart': 'form'}, {'text': '{nmae} {age}'}, {'if': {'not': {'profile': 'age'}}, 'then': []}]), sorted([
+            'T a: chart는 "patient"여야 함 (\'form\')', 'T a: 모르는 자리표시 {nmae} (name·sex만)', 'T a: 모르는 자리표시 {age} (name·sex만)',
+            "T a: profile 조건은 name·sex 중 하나 ('age')"]))
         self.assertEqual(errs([{'if': {'flag': 'power'}, 'then': [{'text': '{name}'}]}]),
                          ["T a: 환자 기록(자리표시·profile 조건)을 쓰지만 chart 명령이 없음 (적기 전에는 '이름 미상' 등으로 나온다)"])
         self.assertEqual(errs([{'if': {'profile': 'name'}, 'then': [{'text': '이름'}]}]),

@@ -72,7 +72,7 @@
         st.statPoints = st.lv - 1;
       }
       st.statPoints = st.statPoints || 0;
-      st.profile = st.profile || null;   // 환자 기록이 생기기 전 세이브
+      st.profile = st.profile ? HE.cleanProfile(st.profile) : null;   // 환자 기록이 생기기 전 세이브, 나이 칸이 있던 세이브
       st.equip = st.equip || { melee: null, gun: null };
       st.wanderers = st.wanderers || {};
       st.met = st.met || {};
@@ -580,7 +580,7 @@
         .then(() => said);
     }
 
-    // 환자 기록 차트 (스크립트의 chart 명령): 이름·성별·나이를 적어 state.profile에 둔다.
+    // 환자 기록 차트 (스크립트의 chart 명령): 이름·성별을 적어 state.profile에 둔다.
     //   UI에 차트가 없으면(테스트) 지금 기록을 그대로 둔다
     async chart(kind) {
       const st = this.state;
@@ -603,7 +603,7 @@
     // ---------------------------------------------------------------- 스크립트 훅
     say(text, o) {
       this.queued = null;
-      text = HE.profileText(text, this.state);   // {name} {sex} {age} — 환자 기록
+      text = HE.profileText(text, this.state);   // {name} {sex} — 환자 기록
       const fb = this.scene && this.scene.type === 'flashback' ? this.scene : null;
       if (fb) return this.sayMemory(fb, text, o);
       return this.ui.say(text, o);

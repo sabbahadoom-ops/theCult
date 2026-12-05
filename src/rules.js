@@ -12,7 +12,7 @@
       floor: s.floor, x: s.x, y: s.y, dir: s.dir,
       lv: 1, exp: 0, maxHp: P.baseHp, hp: P.baseHp, atk: P.baseAtk,
       stats: HE.newStats(), statPoints: 0,   // 능력치와 아직 안 쓴 점수
-      profile: null,   // 환자 기록 { name, sex, age } — 회상 속 차트(chart 명령)에서 적기 전에는 null
+      profile: null,   // 환자 기록 { name, sex } — 회상 속 차트(chart 명령)에서 적기 전에는 null
       equip: { melee: null, gun: null },     // 든 무기 (아이템 id)
       items: {},     // id → 개수
       flags: {},     // 범위가 붙은 키 → true   ('power_on', '2F/warned_leak')
@@ -171,7 +171,7 @@
         const n = this.totalKills();
         return (c.kills.gte == null || n >= c.kills.gte) && (c.kills.lte == null || n <= c.kills.lte);
       }
-      if ('profile' in c) { const p = this.state.profile; return !!(p && p[c.profile]); }        // 환자 기록에 그 칸(name·sex·age)을 적었나
+      if ('profile' in c) { const p = this.state.profile; return !!(p && p[c.profile]); }        // 환자 기록에 그 칸(name·sex)을 적었나
       if ('not' in c) return !this.cond(c.not, ctx);
       if ('all' in c) return c.all.every(x => this.cond(x, ctx));
       if ('any' in c) return c.any.some(x => this.cond(x, ctx));

@@ -31,19 +31,17 @@
   HE.FLASH_HOLD_MS = 350;
   HE.FLASH_FADE_IN_MS = 1100;
 
-  // 환자 기록 (chart 명령으로 적는 이름·성별·나이, state.profile). 대사의 {name} {sex} {age}가 이것으로 바뀐다
+  // 환자 기록 (chart 명령으로 적는 이름·성별, state.profile). 대사의 {name} {sex}가 이것으로 바뀐다
   HE.SEX_KO = { M: '남성', F: '여성' };
   HE.cleanProfile = function (p) {
     p = p || {};
     const name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 12);
-    const age = Math.floor(Number(p.age));
-    return { name, sex: HE.SEX_KO[p.sex] ? p.sex : null, age: age >= 1 && age <= 120 ? age : null };
+    return { name, sex: HE.SEX_KO[p.sex] ? p.sex : null };
   };
   HE.profileText = function (text, st) {
     if (typeof text !== 'string' || text.indexOf('{') < 0) return text;
     const p = (st && st.profile) || {};
-    return text.replace(/\{(name|sex|age)\}/g, (_, k) =>
-      k === 'name' ? (p.name || '이름 미상') : k === 'sex' ? (HE.SEX_KO[p.sex] || '성별 미상') : (p.age ? `${p.age}세` : '나이 미상'));
+    return text.replace(/\{(name|sex)\}/g, (_, k) => k === 'name' ? (p.name || '이름 미상') : (HE.SEX_KO[p.sex] || '성별 미상'));
   };
 
   // 플레이어 기본 능력치. 전투 사양 확정 전 임시값.

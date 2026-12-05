@@ -54,7 +54,7 @@ function installBot(touch) {
   async function pump() {
     for (;;) {
       await sleep(40);
-      // 환자 기록 차트 (수술 준비 회상): 이름을 치고 성별을 고르고 나이는 비운 채 기록한다
+      // 환자 기록 차트 (수술 준비 회상): 이름을 치고 성별을 고르고 기록한다
       const chart = document.querySelector('#overlay form.chart');
       if (chart) {
         await sleep(350);
@@ -246,7 +246,7 @@ async function main() {
   // 수술 준비 회상의 차트에 적은 환자 기록이 남고, 화면 전체를 덮는 막은 걷혀 있다
   const prof = await page.evaluate(() => ({ p: window.__he.game.state.profile, veil: document.getElementById('veil').classList.contains('on') }));
   console.log('환자 기록:', JSON.stringify(prof.p));
-  if (!prof.p || prof.p.name !== '시험' || prof.p.sex !== 'M' || prof.p.age !== null || prof.veil) { console.error('환자 기록 차트가 제대로 적히지 않았다'); process.exit(1); }
+  if (!prof.p || prof.p.name !== '시험' || prof.p.sex !== 'M' || 'age' in prof.p || prof.veil) { console.error('환자 기록 차트가 제대로 적히지 않았다'); process.exit(1); }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

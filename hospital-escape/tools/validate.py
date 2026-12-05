@@ -937,7 +937,7 @@ class Game:
         for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
 
     def check_profile(self):
-        """환자 기록: { "chart": "patient" }로 이름·성별·나이를 적고, 대사·단서의 {name} {sex} {age}가 그것으로 바뀐다.
+        """환자 기록: { "chart": "patient" }로 이름·성별을 적고, 대사·단서의 {name} {sex}가 그것으로 바뀐다.
         조건 {"profile": "name"}은 그 칸을 적었나. 모르는 자리표시({nmae} 같은)·칸 이름과,
         chart 명령이 하나도 없는데 자리표시나 profile 조건을 쓴 것을 잡는다."""
         used, charts = [], 0
@@ -945,7 +945,7 @@ class Game:
             if not isinstance(c, dict): return
             if 'profile' in c:
                 used.append(where)
-                if c['profile'] not in ('name', 'sex', 'age'): self.errors.append(f'{where}: profile 조건은 name·sex·age 중 하나 ({c["profile"]!r})')
+                if c['profile'] not in ('name', 'sex'): self.errors.append(f'{where}: profile 조건은 name·sex 중 하나 ({c["profile"]!r})')
             if 'not' in c: walk_cond(c['not'], where)
             for k in ('all', 'any'):
                 for x in c.get(k) or []: walk_cond(x, where)
@@ -961,7 +961,7 @@ class Game:
                 if isinstance(c.get('journal'), dict): texts.append(c['journal'].get('text'))
                 for t in texts:
                     for k in re.findall(r'\{(\w+)\}', t if isinstance(t, str) else ''):
-                        if k not in ('name', 'sex', 'age'): self.errors.append(f'{where}: 모르는 자리표시 {{{k}}} (name·sex·age만)')
+                        if k not in ('name', 'sex'): self.errors.append(f'{where}: 모르는 자리표시 {{{k}}} (name·sex만)')
                         else: used.append(where)
                 walk(c.get('then'), where)
                 walk(c.get('else'), where)
