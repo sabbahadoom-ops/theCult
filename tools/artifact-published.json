@@ -1,7 +1,7 @@
 {
   "hospital-escape": {
     "slug": "4488dda4-b9ca-4d29-a31d-1146f7d306c9",
-    "version": "1796536991-3e6f",
+    "version": "1796543214-2be7",
     "publishedAt": "2026-12-06",
     "files": {
       "index.html": {
@@ -85,8 +85,8 @@
         "sha256": "92ed8786bc5fa3d6ef403957ca88c87fd8681309e302bf05eada6c43063e8700"
       },
       "hospital-escape/data/scenario.json": {
-        "bytes": 185701,
-        "sha256": "86bc70fe4824278252f995dcfa47ec0315ab995a96561c3b981786bdfad82332"
+        "bytes": 186302,
+        "sha256": "f8a27306b1e4978aa4d479d8f26b481489e5ca9c685725baa48b8205e7c14b2a"
       },
       "hospital-escape/data/fx.json": {
         "bytes": 7372,
@@ -479,6 +479,26 @@
       "hospital-escape/art/fx/heal.png": {
         "bytes": 29559,
         "sha256": "687348072a2b6e0a197dc658039e6ff8f025e6deb38e8018eb9acb611ad59017"
+      },
+      "hospital-escape/art/flashback-prologue-1.png": {
+        "bytes": 683789,
+        "sha256": "f0f84e043c5c6b0fca779da54dae5ee6c714544d1234c08b60f7db3e2db3bf2b"
+      },
+      "hospital-escape/art/flashback-prologue-2.png": {
+        "bytes": 459554,
+        "sha256": "eacf2894f13114cb612658443cf4f0214f1a22a93f4b7d03a7ddd2921724ac09"
+      },
+      "hospital-escape/art/flashback-prologue-3.png": {
+        "bytes": 628446,
+        "sha256": "88510818d14b75170748b4fab4f9eb8cdd196a14d3fc07f2a23eb0968da39856"
+      },
+      "hospital-escape/art/flashback-prologue-4.png": {
+        "bytes": 521640,
+        "sha256": "c1cf09a1d893f117da5c8d17b00ede9d6d557502362283b4328f0de4a1e33204"
+      },
+      "hospital-escape/art/flashback-prologue-5.png": {
+        "bytes": 528274,
+        "sha256": "fd60113589785996f338297807f66c531d4f5688956b502426b7cd67285104a4"
       },
       "hospital-escape/art/flashback-gurney-1.png": {
         "bytes": 352601,
