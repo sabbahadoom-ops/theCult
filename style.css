@@ -323,7 +323,7 @@ kbd {
    적는 글자는 볼펜 손글씨(Nanum Pen Script), 성별은 펜으로 동그라미. 흐릿하게 떠올랐다가 맺힌다 */
 .overlay.chart-on { background: radial-gradient(ellipse at 50% 50%, rgb(24 22 46 / 0.18), rgb(10 10 24 / 0.55)); }
 .chart {
-  --mem-paper: #c3c1ce; --mem-ink: #3e4258; --mem-faint: #74768b; --mem-pen: #2c3561; --mem-red: #93606c;
+  --mem-paper: #b9b7c6; --mem-ink: #3e4258; --mem-faint: #6f7186; --mem-pen: #2c3561; --mem-red: #93606c;
   width: min(22em, 100%); display: grid; gap: 0.45em; padding: 0.9em 1.1em 1em;
   background:
     repeating-linear-gradient(180deg, transparent 0 1.55em, rgb(62 66 88 / 0.07) 1.55em calc(1.55em + 1px)),
@@ -331,8 +331,8 @@ kbd {
     var(--mem-paper);
   color: var(--mem-ink); text-align: left;
   font-size: clamp(12px, 2.4cqw, 17px); border-radius: 2px;
-  box-shadow: 0 0 1.1em 0.55em rgb(195 193 206 / 0.42), 0 0 3em 1em rgb(120 118 160 / 0.18);   /* 가장자리가 장면에 번진다 */
-  opacity: 0.93;
+  box-shadow: 0 0 1.1em 0.55em rgb(185 183 198 / 0.4), 0 0 3em 1em rgb(120 118 160 / 0.16);   /* 가장자리가 장면에 번진다 */
+  opacity: 0.9;
   transform: rotate(-1deg);
   animation: chart-surface 900ms ease-out both;
 }
@@ -342,7 +342,7 @@ kbd {
   font-family: var(--font-mono); font-size: 0.82em; letter-spacing: 0.12em; font-weight: 700; color: var(--mem-ink); }
 .chart-row { display: grid; grid-template-columns: 3.2em repeat(3, 1fr); align-items: center; gap: 0.4em; margin: 0; }
 .chart-row > span:first-child { font-family: var(--font-mono); font-size: 0.8em; color: var(--mem-faint); letter-spacing: 0.1em; }
-.chart-row input { grid-column: 2 / -1; min-width: 0; font-family: var(--font-pen); font-size: max(20px, 1.45em); line-height: 1.1; color: var(--mem-pen);
+.chart-row input { grid-column: 2 / -1; min-width: 0; font-family: var(--font-pen); font-size: max(22px, 1.7em); line-height: 1.05; color: var(--mem-pen); text-shadow: 0 0 1px rgb(44 53 97 / 0.45);   /* 볼펜 잉크가 살짝 번진다 */
   background: transparent; border: 0; border-bottom: 1px dashed rgb(62 66 88 / 0.45); border-radius: 0; padding: 0 0.1em; caret-color: var(--mem-pen); }
 .chart-row input::placeholder { color: rgb(62 66 88 / 0.35); }
 .chart-row input:focus-visible { outline: none; border-bottom: 1px solid var(--mem-pen); box-shadow: 0 6px 8px -6px rgb(44 53 97 / 0.45); }

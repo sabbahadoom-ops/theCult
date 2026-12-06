@@ -116,6 +116,9 @@ test('처음부터 엔딩까지 (간호사 동행 + 금고)', async () => {
     '치환 실패', '수술은 실패했다'].map(s => ui.lines.findIndex(t => t.includes(s)));
   assert.ok(fail.every((i, k) => i >= 0 && (k === 0 || i > fail[k - 1])), `개입 → 치환 실패 순서 ${fail}`);
   assert.match(game.state.journal.find(j => j.id === 'recall_anomaly').text, /손가락이 움직였다.*치환 실패.*수술은 실패했다/);
+  // 성별(봇은 여): 바포메트가 차트의 성별로 그릇을 부른다
+  const bossAt = ui.lines.findIndex(t => t.includes('너는 아직 완성되지 않았다'));
+  assert.ok(bossAt >= 0 && ui.lines[bossAt + 1] === '"여자의 몸이라. …반쪽짜리 그릇이로군."', ui.lines[bossAt + 1]);
   // 수술 준비 회상에서 간호사의 차트에 환자 기록을 적고(봇은 MockUI.chart), 그 이름을 다시 읽는다
   assert.deepEqual(game.state.profile, { name: '시험', sex: 'F' });
   const chartAt = ui.lines.findIndex(t => t.includes('"시험. 여성."'));

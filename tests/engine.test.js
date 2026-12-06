@@ -467,6 +467,22 @@ test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex}가 �
   assert.deepEqual(g2.state.profile, { name: '한 유진', sex: 'F' });
 });
 
+test('성별: 1층 화장실 거울과 바포메트가 차트의 성별(남·여·미상)을 쓴다', async () => {
+  const { game, ui } = newGame();
+  const mirror = async sex => { game.state.profile = sex === null ? null : HE.cleanProfile({ name: '', sex }); ui.lines.length = 0; await game.runEvent('1F', 'b'); return ui.lines.at(-1); };
+  assert.match(await mirror('M'), /차트에 적힌 대로의 남성/);
+  assert.match(await mirror('F'), /차트에 적힌 대로의 여성/);
+  assert.match(await mirror('U'), /아무것도 정해지지 않은 얼굴/);
+  assert.match(await mirror(null), /아무것도 정해지지 않은 얼굴/, '적기 전도 미상');
+  // 바포메트: 정문 앞 대사 다음 줄 (전투 전까지만 돌린다)
+  const r = world.sc.floors['1F'].events.r.do[0].then;
+  const at = r.findIndex(c => c.text === '"412번. 너는 아직 완성되지 않았다."');
+  const boss = async sex => { game.state.profile = HE.cleanProfile({ name: '', sex }); ui.lines.length = 0; await HE.runScript(game, [r[at + 1]], { floor: '1F', letter: 'r' }); return ui.lines.join(' '); };
+  assert.match(await boss('M'), /남자의 몸이라. …반쪽짜리 그릇/);
+  assert.match(await boss('F'), /여자의 몸이라. …반쪽짜리 그릇/);
+  assert.match(await boss('U'), /몸의 이름조차 적지 않았구나/);
+});
+
 test('이름을 되찾은 뒤: 4층 환자 명단의 검게 칠한 칸 아래 이름, 2층 회상 뒤 명단을 떠올림', async () => {
   const { game, ui } = newGame();
   await game.runEvent('4F', 'h');
