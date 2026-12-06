@@ -76,7 +76,7 @@ function serve(dir) {
     if (!said.length) { console.warn(`${shot}: 회상 속 대사가 없다 — 건너뜀`); continue; }
     const def = sc.flashbacks[shot];
     const title = `${def.memory === false ? '이벤트 화면' : '회상 컷씬'} — ${NAMES[shot] || shot} (${shot})`;
-    const png = await page.evaluate(async ({ shot, said, title, desc, alarm, white: wb, dark, cuts, memory }) => {
+    const png = await page.evaluate(async ({ shot, said, title, desc, alarm, white: wb, dark, cuts, memory, art }) => {
       // 칸: 대사마다 한 칸, cuts가 있으면 같은 컷 번호의 대사끼리 한 칸 [{ cut, first, lines: [[줄 번호, 대사]] }]
       const panels = [];
       said.forEach((text, i) => {
@@ -108,7 +108,7 @@ function serve(dir) {
       g.fillStyle = '#e8e4d8'; g.font = `bold 26px ${FONT}`; g.textBaseline = 'top';
       g.fillText(title, gap, 16);
       g.fillStyle = '#9a9d96'; g.font = `16px ${FONT}`;
-      g.fillText((desc.length > 64 ? desc.slice(0, 63) + '…' : desc) + '  ·  구도 참고용 임시 화면 (엔진이 그림)', gap, 48);
+      g.fillText((desc.length > 64 ? desc.slice(0, 63) + '…' : desc) + (art ? '  ·  넣은 그림 (엔진 후처리 전)' : '  ·  구도 참고용 임시 화면 (엔진이 그림)'), gap, 48);
       const wrap = (text, x, y, w, lh) => {
         let line = '';
         for (const ch of text) {
@@ -134,7 +134,7 @@ function serve(dir) {
         }
       });
       return c.toDataURL('image/png');
-    }, { shot, said, title, desc: (def.desc || '').split(' — ').slice(1).join(' — '), alarm: def.alarm || 0, white: def.white || 0, dark: def.dark || 0, cuts: def.cuts || null, memory: def.memory });
+    }, { shot, said, title, desc: (def.desc || '').split(' — ').slice(1).join(' — '), alarm: def.alarm || 0, white: def.white || 0, dark: def.dark || 0, cuts: def.cuts || null, memory: def.memory, art: !!def.image });
     const file = path.join(OUT, `flashback-${shot}.png`);
     fs.writeFileSync(file, Buffer.from(png.split(',')[1], 'base64'));
     console.log(`${path.relative(ROOT, file)}: 대사 ${said.length}줄${def.cuts ? `, 컷 ${new Set(def.cuts).size}개` : ''}`);

@@ -654,7 +654,8 @@ hospital-escape/
 ```json
 "prologue": [ { "flashback": "prologue" }, { "text": "퇴근길 지하철. …" }, …, { "flashback": false } ],
 "flashbacks": {
-  "prologue": { "desc": "프롤로그 — …", "memory": false, "auto": true, "cuts": [1, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5], "dark": 12,
+  "prologue": { "desc": "프롤로그 — …", "image": ["art/flashback-prologue-1.png", "art/flashback-prologue-1.png", "art/flashback-prologue-2.png", "…"],
+                "memory": false, "auto": true, "cuts": [1, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5], "dark": 12,
                 "sfx": { "6": "tinnitus", "9": "thud", "12": "siren" } }
 }
 ```
@@ -664,8 +665,8 @@ hospital-escape/
 - `cuts`(선택): 그림이 없을 때 대사마다 컷 번호 — 같은 번호는 같은 컷(꺼졌다 켜지지 않음). 그림이 오면 `image` 배열이 대신한다 (같은 파일을 되풀이)
 - `dark`(선택, 줄 번호): 그 줄에서 화면이 천천히 검게 꺼진다 (사이렌 줄)
 - `sfx`(선택): 그 줄이 뜰 때 내는 소리 `{"줄 번호": "이름"}` — 지금은 엔진 합성음 `tinnitus`(이명)·`thud`(쓰러짐)·`siren`(먼 사이렌). 병원 드론은 프롤로그 동안 꺼 둔다
-- 컷 (그림 전에는 `src/scenes.js` `shotPrologue` 임시 화면): 1 저녁 지하철 안(대사 1·2) / 2 손에 든 휴대폰에 온 메시지(3) / 3 해 질 녘 건널목, 빨간불(4·5) / 4 같은 건널목이 이중으로 기울고 일그러짐 — 이명·어지럼(6~8) / 5 쓰러져 옆으로 누운 눈높이, 멀어지는 휴대폰, 달려오는 발, 먼 사이렌(9~12)
-- 그림: 부탁서 `art/requests/prologue.md`(5컷, 1536×1024, 1인칭 — 얼굴·성별·나이 단서 없음, 회상과 달리 보라·남색이 아닌 자연스러운 저녁 색, 글자 없음). 콘티 판 `art/storyboard/flashback-prologue.png`. 받으면 `art/flashback-prologue-<컷>.png`로 두고 `image`를 `[1,1,2,3,3,4,4,4,5,5,5,5]` 순서의 배열로
+- 컷 (그림이 없으면 `src/scenes.js` `shotPrologue` 임시 화면): 1 저녁 지하철 안(대사 1·2) / 2 손에 든 휴대폰에 온 메시지(3) / 3 해 질 녘 건널목, 빨간불(4·5) / 4 같은 건널목이 이중으로 기울고 일그러짐 — 이명·어지럼(6~8) / 5 쓰러져 옆으로 누운 눈높이, 멀어지는 휴대폰, 달려오는 발, 먼 사이렌(9~12)
+- 그림: ChatGPT로 생성 (사용자 제공, 2026-12-06, 부탁서 `art/requests/done/prologue.md` — 5컷, 1인칭, 회상과 달리 보라·남색이 아닌 저녁 색 반실사). 원본 `art/source/flashback-prologue-<컷>.webp`(받은 PNG를 webp로) → `python3 -I tools/cut_flashbacks.py` → `art/flashback-prologue-<컷>.png`, `image`는 대사 순서대로 컷 `[1,1,2,3,3,4,4,4,5,5,5,5]`. 컷 5는 부탁과 달리 화면이 기울지 않은 바닥 눈높이(쪼그려 손을 뻗는 사람, 달려오는 사람들). 콘티 판 `art/storyboard/flashback-prologue.png`
 - 검증기 `check_prologue`: 명령은 `flashback`·`text`·`sfx`만(선택지·차트·전투 등 입력을 받거나 상태를 바꾸는 명령은 안 됨), 대사는 `auto` 회상 안에서만, `{name}` `{sex}` 금지. 장면 정의의 `memory`·`auto`(true/false), `cuts`(1 이상의 번호 목록), `dark`(줄 번호), `sfx`(`{"줄": 이름}`)
 - 대사·컷 나눔·줄마다 시간·소리는 사용자가 보고 조정
 
@@ -1046,7 +1047,7 @@ hospital-escape/
 - **전투 연출**: ~~타격·할퀴기·터짐·의례·봉인·정화·회복~~ (PVFX Foundry CC0, 할퀴기·의례는 PixelFX MIT)
 - **대화 초상화**: 간호사
 - ~~**회상 컷씬**: 이상 반응 컷 4·5 (뿔)~~ — 2026-12-05 4컷 받아 넣음 (`art/requests/done/flashback-anomaly-horns.md`)
-- **프롤로그 5컷** (지하철·휴대폰·건널목·어지럼·쓰러짐) — 부탁서 `art/requests/prologue.md` (2026-12-06), 받기 전에는 엔진 임시 화면
+- ~~**프롤로그 5컷** (지하철·휴대폰·건널목·어지럼·쓰러짐)~~ — 2026-12-06 받아 넣음 (`art/requests/done/prologue.md`)
 - **소리**: ~~발소리, 문, 셔터, 레버, 전투 시작, 세이브, 타격·주술~~ (itch.io CC0 팩), 엘리베이터, 배경음악 (층별 또는 공용 1곡 + 보스 1곡)
 
 ## 아직 정하지 않은 것

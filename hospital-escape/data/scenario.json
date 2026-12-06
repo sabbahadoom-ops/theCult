@@ -955,6 +955,20 @@
   "flashbacks": {
     "prologue": {
       "desc": "프롤로그 — 퇴근길 일상에서 건널목에서 쓰러지기까지 (병원 이전, 기억이 아니라 지금 보는 장면). 입력 없이 저절로 넘어간다. 차트 전이라 이름·성별은 나오지 않는다",
+      "image": [
+        "art/flashback-prologue-1.png",
+        "art/flashback-prologue-1.png",
+        "art/flashback-prologue-2.png",
+        "art/flashback-prologue-3.png",
+        "art/flashback-prologue-3.png",
+        "art/flashback-prologue-4.png",
+        "art/flashback-prologue-4.png",
+        "art/flashback-prologue-4.png",
+        "art/flashback-prologue-5.png",
+        "art/flashback-prologue-5.png",
+        "art/flashback-prologue-5.png",
+        "art/flashback-prologue-5.png"
+      ],
       "memory": false,
       "auto": true,
       "cuts": [
@@ -976,7 +990,8 @@
         "6": "tinnitus",
         "9": "thud",
         "12": "siren"
-      }
+      },
+      "imageCredit": "ChatGPT로 생성 (사용자 제공), tools/cut_flashbacks.py로 줄임"
     },
     "gurney": {
       "desc": "이송 — 들것에 누워 올려다본 복도 천장. 형광등이 하나씩 지나가고, 마스크 쓴 사람이 들여다보고, 손목에 번호 띠가 감긴다",

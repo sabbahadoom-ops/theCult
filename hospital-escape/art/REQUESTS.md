@@ -231,9 +231,11 @@ blankly to the side.
 - 엔진이 입히는 것 (원본에 없어야 한다): 채도 빼기·차가운 색·필름 입자·가장자리 어둠, 컷이 바뀔 때 흰 번쩍임, 천천히 당겨 들어가기 (가장자리 10%쯤 잘린다), 이상 반응 컷 4부터 붉은 기운과 가로 찢김, 마지막 줄의 흰 끊김.
 - 넣은 뒤 `node tools/storyboard.js`로 콘티 판을 다시 뽑아 컷이 대사와 맞는지 본다.
 
-## 프롤로그 5컷 (2026-12-06 부탁 — `requests/prologue.md`)
+## 프롤로그 5컷 (2026-12-06 부탁 — `requests/done/prologue.md`)
 
 병원에 실려 가기 전의 저녁: 1 지하철 안 / 2 손에 든 휴대폰의 메시지 / 3 해 질 녘 건널목 / 4 어지럼으로 겹쳐 기운 건널목 / 5 쓰러져 옆으로 누운 눈높이. 1인칭, 주인공의 얼굴·성별·나이 단서 없음, 회상과 달리 자연스러운 저녁 색(보라·남색·망점 아님), 글자 없음. 콘티 판 `storyboard/flashback-prologue.png` (컷마다 묶은 대사).
+
+> **받음 (2026-12-06)**: 1536×1024 PNG 5장 → `source/flashback-prologue-1~5.webp` → `art/flashback-prologue-1~5.png` (720×480). 받은 순서는 지하철·휴대폰·건널목·쓰러짐·물결 건널목이라 넷째를 컷 5, 다섯째를 컷 4로. 컷 5는 화면을 기울이지 않은 바닥 눈높이에 쪼그려 손을 뻗는 사람이 들어왔다 (부탁보다 좋아서 그대로).
 
 받은 뒤 (게임 쪽):
 - 원본은 `source/flashback-prologue-<컷>.webp`, 게임용은 `art/flashback-prologue-<컷>.png` (`tools/cut_flashbacks.py`의 SINGLES에 더한다)
