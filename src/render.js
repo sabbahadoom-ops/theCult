@@ -443,7 +443,7 @@
         }
       }
       const pulse = scene.tBeat && !scene.cut ? Math.max(0, 1 - (t - scene.tBeat) / 300) * 0.22 : 0;
-      const white = Math.min(1, (fr.white || 0) + pulse);
+      const white = Math.min(1, (fr.white || 0) + pulse), dark = fr.dark || 0;
       const sat = fr.sat != null ? fr.sat : 0.45;
       let seed = ((t / 50) | 0) * 2654435761 >>> 0;
       const V = this.fbVignette;
@@ -457,6 +457,7 @@
         let G = ((lum + (g - lum) * sat - 128) * c + 128) * tint[1] * v + grain;
         let B = ((lum + (b - lum) * sat - 128) * c + 128) * tint[2] * v + grain;
         if (white > 0) { R += (250 - R) * white; G += (250 - G) * white; B += (246 - B) * white; }
+        if (dark > 0) { R *= 1 - dark; G *= 1 - dark; B *= 1 - dark; }
         px[i] = R; px[i + 1] = G; px[i + 2] = B; px[i + 3] = 255;
       }
     }

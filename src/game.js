@@ -523,6 +523,31 @@
       }
     }
 
+    // 프롤로그 (시나리오 prologue — 새 게임에서 인트로 전에 한 번). 직접 조작이 시작되는 것이 곧 플레이어의 개입이므로
+    //   그 전의 일은 입력 없이 저절로 흘러간다: 대사는 저절로 넘어가고(회상 정의의 auto), 이동·메뉴·지도는 받지 않으며,
+    //   팔찌·상태 줄·조작 패드는 숨긴다(UI.cinema). 차트 전이라 이름·성별은 나오지 않는다 (검증기 check_prologue)
+    async prologue() {
+      const cmds = this.world.sc.prologue;
+      if (!Array.isArray(cmds) || !cmds.length) return;
+      const ui = this.ui;
+      this.inPrologue = true;
+      this.busy = true;
+      if (ui.cinema) ui.cinema(true);
+      if (ui.veil) ui.veil(true, 0);   // 타이틀에서 바로 검은 화면으로 (병실이 먼저 비치지 않게)
+      if (this.audio && this.audio.hush) this.audio.hush(true);   // 아직 병원이 아니다: 드론 없이
+      try {
+        await HE.runScript(this, cmds, { floor: this.state.floor, letter: 'prologue' });
+      } finally {
+        if (this.scene && this.scene.type === 'flashback') this.scene = null;
+        if (ui.veil) ui.veil(false, 0);
+        if (ui.cinema) ui.cinema(false);
+        if (this.audio && this.audio.hush) this.audio.hush(false);
+        this.inPrologue = false;
+        this.busy = false;
+        this.notify();
+      }
+    }
+
     // 회상 컷씬 (스크립트의 flashback 명령). spec: "장면" | { shot } 이면 켜고, false면 끈다.
     //   켤 때도 끌 때도 화면 전체가 천천히 검게 꺼졌다가 다음 화면이 떠오른다 (fadeCut).
     //   그 사이의 대사 한 줄마다 beat가 오르고 장면이 한 단계씩 바뀐다 (HE.Scenes.flashback, sayMemory)
@@ -531,7 +556,10 @@
       if (!spec) {
         if (!cur) return;
         this.sfx('flashback_end');
-        await this.fadeCut(() => { if (this.scene === cur) this.scene = cur.prev || null; });
+        await this.fadeCut(() => {
+          if (this.scene === cur) this.scene = cur.prev || null;
+          if (this.inPrologue && this.ui.cinema) this.ui.cinema(false);   // 프롤로그 끝: 검은 화면 아래에서 팔찌·상태 줄을 되돌린다
+        });
         return;
       }
       const shot = typeof spec === 'string' ? spec : spec.shot;
@@ -542,6 +570,11 @@
         this.scene = { type: 'flashback', shot, t0: t, tCut: t, beat: 0, tBeat: 0, cut: false, prev: cur ? cur.prev : this.scene };
         if (def.alarm) this.scene.alarm = def.alarm;   // 이 줄부터 경보 (붉은 색·찢김, 심전도 멎음)
         if (def.white) this.scene.white = def.white;   // 이 줄에서 하얗게 바랜다
+        if (def.dark) this.scene.dark = def.dark;      // 이 줄에서 검게 꺼진다
+        if (def.memory === false) this.scene.memory = false;   // 기억이 아닌 장면 (프롤로그): 머리 "기억"·흐린 서체·바랜 색 없이
+        if (def.auto) this.scene.auto = true;          // 대사가 저절로 넘어간다 (입력 없음)
+        if (Array.isArray(def.cuts)) this.scene.cuts = def.cuts;   // 그림이 없을 때 줄을 컷으로 묶는다 (같은 수 = 같은 컷)
+        if (def.sfx && typeof def.sfx === 'object') this.scene.sfx = def.sfx;   // 줄마다 내는 소리 { "줄 번호": "이름" }
       });
     }
 
@@ -565,10 +598,11 @@
 
     // 회상 속 대사: 장면을 한 단계 넘기고 '기억'으로 띄운다. 그림(컷)이 바뀌는 줄이면 화면 전체가 꺼졌다 켜진 뒤에 뜬다
     sayMemory(fb, text, o) {
-      o = Object.assign({ head: '기억', memory: true }, o);
+      o = Object.assign(fb.memory === false ? { head: '' } : { head: '기억', memory: true }, o);
+      if (fb.auto) o.auto = HE.autoLineMs(text);   // 저절로 넘어간다 (프롤로그 — 키는 받지 않는다)
       const next = fb.beat + 1;
       const S = HE.Scenes;
-      const cut = fb.beat > 0 && !!S && !!S.cutKey && S.cutKey(fb.shot, fb.beat) !== S.cutKey(fb.shot, next);
+      const cut = fb.beat > 0 && !!S && !!S.cutKey && S.cutKey(fb.shot, fb.beat, fb) !== S.cutKey(fb.shot, next, fb);
       const step = () => {
         const t = now();
         fb.beat = next; fb.tBeat = t; fb.cut = cut;
@@ -614,7 +648,7 @@
     choose(prompt, options, o) {
       this.queued = null;
       // 회상 속 선택지(수술대 회상의 "손가락을 움직인다" 같은)도 머리 "기억"·흐린 글씨로
-      if (this.scene && this.scene.type === 'flashback') o = Object.assign({ head: '기억', memory: true }, o);
+      if (this.scene && this.scene.type === 'flashback' && this.scene.memory !== false) o = Object.assign({ head: '기억', memory: true }, o);
       return this.ui.choose(HE.profileText(prompt, this.state), options, o || {});
     }
 

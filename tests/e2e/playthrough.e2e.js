@@ -178,23 +178,43 @@ async function main() {
   await page.goto(url);
   await page.waitForFunction(() => window.__he && window.__he.ui.overlayKey);
   await page.evaluate(installBot, touch);
-  // 회상 컷씬: 장면이 켜진 동안 대사 머리가 '기억'인지, 어떤 장면이 나왔는지 기록한다
+  // 회상 컷씬: 장면이 켜진 동안 대사 머리가 '기억'인지(프롤로그는 머리 없음), 어떤 장면이 나왔는지 기록한다.
+  //   프롤로그는 팔찌·상태 줄·조작 패드가 숨은 채(시네마 모드)인지, 대사가 몇 줄 떴는지도
   await page.evaluate(() => {
     const { game, ui } = window.__he;
     window.__fb = {};
+    const hidden = sel => { const el = document.querySelector(sel); return !el || getComputedStyle(el).visibility === 'hidden' || el.offsetParent === null; };
     setInterval(() => {
       const s = game.scene;
       if (s && s.type === 'flashback' && s.beat > 0) {
-        const f = (window.__fb[s.shot] = window.__fb[s.shot] || { beats: 0, memoryHead: true });
+        const f = (window.__fb[s.shot] = window.__fb[s.shot] || { beats: 0, memoryHead: true, texts: [] });
         f.beats = Math.max(f.beats, s.beat);
-        if (ui.modal && ui.el.head && ui.el.head.textContent && ui.el.head.textContent !== '기억') f.memoryHead = false;
+        const head = ui.el.head && ui.el.head.textContent;
+        if (ui.modal && head && head !== (s.memory === false ? '' : '기억')) f.memoryHead = false;
+        const tx = ui.modal && ui.el.text.textContent;
+        if (tx && !f.texts.includes(tx)) f.texts.push(tx);
+        if (game.inPrologue) f.cinema = f.cinema !== false && hidden('.topbar') && hidden('.status') && hidden('#pad');
       }
     }, 30);
   });
+  // 프롤로그는 대사가 저절로 넘어간다: 시험에서는 빨리 (줄마다 시간의 0.15배)
+  await page.evaluate(() => { window.__he.ui.autoScale = 0.15; });
   await page.waitForTimeout(500); // 타이틀 카드의 오입력 방지 시간
   if (touch) await page.tap('#overlay .btn.primary'); // 처음부터
   else await page.keyboard.press('Enter');
   await page.waitForFunction(() => !window.__he.ui.overlayKey, null, { timeout: 5000 });
+  // 프롤로그 (일상 → 쓰러짐): 입력 없이 끝까지. 봇이 그동안 확인 키를 계속 눌러도 줄이 넘어가지 않아야 한다
+  const p0 = Date.now();
+  await page.waitForFunction(() => window.__fb.prologue && !window.__he.game.inPrologue, null, { timeout: 90000 });
+  const pro = await page.evaluate(() => {
+    const sc = window.__he.world.sc, lines = sc.prologue.filter(c => 'text' in c).map(c => c.text);
+    return { f: window.__fb.prologue, lines: lines.length, min: lines.reduce((a, t) => a + window.HE.autoLineMs(t), 0) * 0.15, app: document.getElementById('app').className };
+  });
+  const pms = Date.now() - p0;
+  console.log(`프롤로그: ${pro.f.texts.length}/${pro.lines}줄, ${(pms / 1000).toFixed(1)}초 (최소 ${(pro.min / 1000).toFixed(1)}초), 시네마 ${pro.f.cinema}`);
+  if (pro.f.texts.length !== pro.lines || pro.f.beats !== pro.lines || !pro.f.cinema || !pro.f.memoryHead || pms < pro.min * 0.9 || /cinema/.test(pro.app)) {
+    console.error('프롤로그가 제대로 흐르지 않았다', JSON.stringify(pro)); process.exit(1);
+  }
   const t0 = Date.now();
   const steps = [
     ['examineAt', 11, 7], ['examineAt', 9, 11], ['examineAt', 5, 7], ['examineAt', 0, 2], ['examineAt', 9, 0], ['goto', 0, 5, '3층으로'],

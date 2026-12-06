@@ -129,6 +129,34 @@ class ValidatorTest(unittest.TestCase):
                 'T a: flashback은 장면 이름이나 false여야 함 (3)',
             ]))
 
+    def test_prologue(self):
+        # 프롤로그: 입력을 받지 않는다 — 명령은 flashback·text·sfx만, 대사는 저절로 넘어가는(auto) 회상 안에서만, 차트 전이라 {name} {sex} 없음
+        def errs(prologue, fbs):
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, 'data'))
+                os.makedirs(os.path.join(root, 'maps'))
+                sc = scenario([{'chart': 'patient'}])
+                sc['prologue'] = prologue
+                sc['flashbacks'] = fbs
+                with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+                with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+                g = V.Game(root)
+                g.static_checks()
+                return sorted(g.errors)
+        ok = {'p': {'memory': False, 'auto': True, 'cuts': [1, 1, 2], 'dark': 3, 'sfx': {'2': 'thud'}}}
+        self.assertEqual(errs([{'flashback': 'p'}, {'text': '일상'}, {'text': '쓰러짐'}, {'flashback': False}], ok), [])
+        self.assertEqual(errs([{'text': '밖'}, {'flashback': 'q'}, {'text': '{name}'}, {'choice': {'prompt': '?', 'options': [{'label': 'a', 'do': []}]}},
+                               {'chart': 'patient'}, {'flashback': False}],
+                              {'q': {'memory': 'no', 'auto': False, 'cuts': [0], 'dark': 'end', 'sfx': {'첫': 'x'}}}), sorted([
+            '프롤로그 1번째 명령: 회상 장면 밖의 대사 (저절로 넘어가지 않는다)',
+            '프롤로그 2번째 명령: 회상 q에 auto: true가 없음 (대사를 넘기는 입력이 생긴다)',
+            '프롤로그 3번째 명령: 프롤로그는 환자 기록 전이라 {name}를 쓸 수 없음',
+            '프롤로그 4번째 명령: 프롤로그에는 flashback·text·sfx만 (choice — 입력을 받거나 상태를 바꾸는 명령은 안 됨)',
+            '프롤로그 5번째 명령: 프롤로그에는 flashback·text·sfx만 (chart — 입력을 받거나 상태를 바꾸는 명령은 안 됨)',
+            "회상 q의 memory는 true·false여야 함 ('no')", "회상 q의 dark는 1 이상의 줄 번호여야 함 ('end')",
+            '회상 q의 cuts는 1 이상의 컷 번호 목록이어야 함 ([0])', '회상 q의 sfx는 {"줄 번호": "소리 이름"}이어야 함 ({\'첫\': \'x\'})',
+        ]))
+
     def test_profile(self):
         # 환자 기록: chart는 "patient"만, 자리표시는 {name} {sex}만, 자리표시를 쓰면 chart 명령이 어딘가 있어야 한다
         def errs(do):

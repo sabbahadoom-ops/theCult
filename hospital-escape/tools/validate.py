@@ -420,7 +420,8 @@ class Game:
         return spots
 
     def scripts(self):
-        """정적 검사용: 모든 스크립트 [(층, 이름, 명령들)] — 이벤트의 do와 문의 bump.do"""
+        """정적 검사용: 모든 스크립트 [(층, 이름, 명령들)] — 프롤로그, 이벤트의 do와 문의 bump.do"""
+        if self.sc.get('prologue'): yield '시나리오', 'prologue', self.sc['prologue']
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
                 yield fid, L, ev.get('do', [])
@@ -586,6 +587,7 @@ class Game:
         self.check_sfx()
         self.check_flashbacks()
         self.check_profile()
+        self.check_prologue()
         self.check_decor()
         self.check_blockers()
 
@@ -909,9 +911,17 @@ class Game:
         defs = self.sc.get('flashbacks') or {}
         for shot, d in defs.items():
             if not isinstance(d, dict): self.errors.append(f'회상 {shot}의 정의는 객체여야 함'); continue
-            for k in ('alarm', 'white'):   # 경보·흰빛이 드는 줄 (회상 속 몇 번째 대사)
-                if k in d and not (isinstance(d[k], int) and not isinstance(d[k], bool) and d[k] >= 1):
+            line_no = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 1
+            for k in ('alarm', 'white', 'dark'):   # 경보·흰빛·암전이 드는 줄 (회상 속 몇 번째 대사)
+                if k in d and not line_no(d[k]):
                     self.errors.append(f'회상 {shot}의 {k}는 1 이상의 줄 번호여야 함 ({d[k]!r})')
+            for k in ('memory', 'auto'):   # memory: false — 기억이 아닌 장면, auto — 대사가 저절로 넘어감
+                if k in d and not isinstance(d[k], bool):
+                    self.errors.append(f'회상 {shot}의 {k}는 true·false여야 함 ({d[k]!r})')
+            if 'cuts' in d and not (isinstance(d['cuts'], list) and d['cuts'] and all(line_no(v) for v in d['cuts'])):
+                self.errors.append(f'회상 {shot}의 cuts는 1 이상의 컷 번호 목록이어야 함 ({d["cuts"]!r})')
+            if 'sfx' in d and not (isinstance(d['sfx'], dict) and all(k.isdigit() and int(k) >= 1 and isinstance(v, str) and v for k, v in d['sfx'].items())):
+                self.errors.append(f'회상 {shot}의 sfx는 {{"줄 번호": "소리 이름"}}이어야 함 ({d["sfx"]!r})')
         cuts = ('teleport', 'elevatorMenu', 'battle', 'ending')
         def walk(cmds, where):
             on = None
@@ -975,6 +985,30 @@ class Game:
         for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
         if used and not charts:
             self.errors.append(f'{used[0]}: 환자 기록(자리표시·profile 조건)을 쓰지만 chart 명령이 없음 (적기 전에는 \'이름 미상\' 등으로 나온다)')
+
+    def check_prologue(self):
+        """프롤로그 (새 게임에서 인트로 전에 한 번): 직접 조작이 시작되는 것이 곧 플레이어의 개입이라, 입력을 받지 않는다.
+        대사는 저절로 넘어가는 회상 장면(flashbacks.<장면>.auto) 안에서만, 명령은 flashback·text·sfx만.
+        환자 기록(차트) 전이라 {name} {sex}도 쓸 수 없다."""
+        cmds = self.sc.get('prologue')
+        if cmds is None: return
+        if not isinstance(cmds, list): self.errors.append('prologue는 명령 목록이어야 함'); return
+        defs = self.sc.get('flashbacks') or {}
+        on = None
+        for i, c in enumerate(cmds, 1):
+            where = f'프롤로그 {i}번째 명령'
+            if not isinstance(c, dict): self.errors.append(f'{where}: 객체가 아님'); continue
+            bad = [k for k in c if k not in ('flashback', 'text', 'sfx')]
+            if bad: self.errors.append(f'{where}: 프롤로그에는 flashback·text·sfx만 ({", ".join(bad)} — 입력을 받거나 상태를 바꾸는 명령은 안 됨)')
+            if 'flashback' in c:
+                v = c['flashback']
+                on = v if isinstance(v, str) else None
+                if on and on in defs and not (defs[on] or {}).get('auto'):
+                    self.errors.append(f'{where}: 회상 {on}에 auto: true가 없음 (대사를 넘기는 입력이 생긴다)')
+            if 'text' in c:
+                if on is None: self.errors.append(f'{where}: 회상 장면 밖의 대사 (저절로 넘어가지 않는다)')
+                for k in re.findall(r'\{(\w+)\}', c['text'] if isinstance(c['text'], str) else ''):
+                    self.errors.append(f'{where}: 프롤로그는 환자 기록 전이라 {{{k}}}를 쓸 수 없음')
 
 
 def main():

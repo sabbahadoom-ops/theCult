@@ -104,6 +104,7 @@
         playtest.start(ptMeta());
         game.newGame();
         playing = true;
+        await game.prologue();   // 일상 → 쓰러짐 (입력 없이 저절로)
         await intro();
       }
       playing = true;

@@ -434,6 +434,43 @@ test('회상 컷씬 전환: 들고 날 때와 그림이 바뀌는 줄에서만 �
   assert.equal(game.scene, null);
 });
 
+test('프롤로그: 입력 없이 저절로 흘러가고(시네마 모드·자동 넘김), 기억이 아니며, 끝나면 모두 되돌린다', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = newGame();
+  const cinema = [], veils = [], said = [];
+  ui.cinema = on => cinema.push(on);
+  ui.veil = (on, ms) => veils.push([on, ms]);
+  const sfx = [], hush = [];
+  game.sfx = n => sfx.push(n);
+  game.audio = { hush: on => hush.push(on) };
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push({ text, o: o || {}, busy: game.busy, beat: game.scene.beat, cut: game.scene.cut }); return say(text); };
+  const A = HE.Art;
+  HE.Art = null;   // 그림을 받기 전: 컷은 시나리오 cuts로 묶인다
+  try { await game.prologue(); } finally { HE.Art = A; }
+  const def = world.sc.flashbacks.prologue;
+  const lines = world.sc.prologue.filter(c => 'text' in c).map(c => c.text);
+  assert.equal(lines.length, def.cuts.length, '대사 수 = 컷 번호 수');
+  assert.deepEqual(said.map(s => s.text), lines);
+  assert.ok(said.every(s => s.o.head === '' && !s.o.memory), '머리 "기억"·흐린 서체 없음 (아직 기억이 아니다)');
+  assert.ok(said.every(s => s.o.auto >= 2800 && s.o.auto <= 7500), '줄마다 저절로 넘어가는 시간');
+  assert.ok(said.every(s => s.busy), '그동안 이동·메뉴를 받지 않는다');
+  const cutAt = said.filter(s => s.cut).map(s => s.beat);
+  assert.deepEqual(cutAt, def.cuts.map((c, i) => i > 0 && c !== def.cuts[i - 1] ? i + 1 : 0).filter(Boolean), '컷 번호가 바뀌는 줄에서만 화면 전체 전환');
+  assert.ok(!lines.some(t => /\{(name|sex)\}|이름 미상|성별 미상/.test(t)), '차트 전이라 이름·성별 없음');
+  assert.equal(cinema[0], true);
+  assert.equal(cinema.at(-1), false);
+  assert.deepEqual(veils[0], [true, 0], '타이틀에서 바로 검은 화면');
+  assert.deepEqual(veils.at(-1), [false, 0]);
+  assert.deepEqual([game.scene, game.busy, game.inPrologue], [null, false, false]);
+  assert.deepEqual(hush, [true, false], '병원 드론은 프롤로그 동안 꺼진다');
+  assert.deepEqual(sfx.filter(n => !n.startsWith('flashback')), Object.values(def.sfx), '시나리오가 줄마다 정한 소리 (이명·쓰러짐·사이렌)');
+  // 프롤로그가 없는 시나리오는 아무것도 하지 않는다
+  const P = world.sc.prologue;
+  delete world.sc.prologue;
+  try { cinema.length = 0; await game.prologue(); assert.deepEqual(cinema, []); } finally { world.sc.prologue = P; }
+});
+
 test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex}가 바뀐다', async () => {
   const { game, ui } = newGame();
   assert.equal(game.state.profile, null);

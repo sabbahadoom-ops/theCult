@@ -83,16 +83,18 @@
     // o.lockMs: 이만큼 지나야 넘길 수 있다 (회상 컷이 바뀌며 화면이 걷히는 동안)
     say(text, o = {}) {
       return new Promise(res => {
-        this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
+        this.showDialog(o.head ?? (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
         this.setText(text, o.voice ? 'voice' : o.memory ? 'memory' : null);
         this.el.choices.hidden = true;
-        this.el.more.hidden = false;
+        this.el.more.hidden = !!o.auto;
         const shown = now(), lock = Math.max(120, o.lockMs || 0);
-        const m = {
+        // o.auto(ms): 저절로 넘어가는 대사 (프롤로그) — 키·누름은 받기만 하고 넘기지 않는다. autoScale은 시험용 (e2e가 줄인다)
+        const m = o.auto ? { key: () => true, click: () => {} } : {
           key: code => { if (CONFIRM.has(code) && now() - shown > lock) done(); return true; },
           click: () => { if (now() - shown > lock) done(); },
         };
-        const done = () => { if (this.modal !== m) return; this.modal = null; this.hideDialogSoon(); res(); };
+        const done = () => { clearTimeout(timer); if (this.modal !== m) return; this.modal = null; this.hideDialogSoon(); res(); };
+        const timer = o.auto ? setTimeout(done, (lock + o.auto) * (this.autoScale ?? 1)) : null;
         this.modal = m;
       });
     }
@@ -370,6 +372,13 @@
     fade(on) {
       this.el.fade.classList.toggle('on', on);
       return wait(this.options && !this.options.anim ? 30 : 240);
+    }
+
+    // 프롤로그 동안: 팔찌(환자 번호)·층 이름·상태 줄·조작 패드·대사창의 No.412를 숨기고, 지도·메뉴 키를 받지 않는다
+    cinema(on) {
+      this.cinemaOn = !!on;
+      const app = this.doc.getElementById('app');
+      if (app) app.classList.toggle('cinema', !!on);
     }
 
     // 화면 전체(대사창·상태 줄까지)를 덮는 검은 막 — 회상 컷씬이 들고 나고 컷이 바뀔 때 (Game.fadeCut). ms 동안 천천히
@@ -934,6 +943,7 @@
         return false;
       }
       if (this.modal) return this.modal.key(code);
+      if (this.cinemaOn) return true;   // 프롤로그: 지도·메뉴도 열지 않는다
       if (code === 'KeyM' || code === 'Tab') { this.toggleMap(); return true; }
       if (code === 'Escape' || code === 'KeyI') {
         if (!this.el.map.hidden) { this.closeMap(); return true; }

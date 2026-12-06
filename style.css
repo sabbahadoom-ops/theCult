@@ -318,6 +318,9 @@ kbd {
   border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; margin-right: 2px;
 }
 
+/* ---------------------------------------------------------------- 프롤로그 (UI.cinema — 아직 412번이 아니다: 화면과 대사만) */
+.app.cinema .topbar, .app.cinema .status, .app.cinema .pad, .app.cinema .keyhelp, .app.cinema .dialog-head { visibility: hidden; }
+
 /* ---------------------------------------------------------------- 환자 기록 차트 (chart 명령 — 회상 속 간호사의 클립보드)
    회상 그림과 같은 바랜 기억의 톤: 차갑게 바랜 종이, 흐린 잉크, 가장자리가 장면에 번진다.
    적는 글자는 볼펜 손글씨(Nanum Pen Script), 성별은 펜으로 동그라미. 흐릿하게 떠올랐다가 맺힌다 */

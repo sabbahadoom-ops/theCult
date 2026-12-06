@@ -1,4 +1,5 @@
-// 회상 컷씬 콘티 판: 지금 엔진이 컷(회상 속 대사)마다 그리는 화면을 대사와 함께 한 장에 붙인다.
+// 회상 컷씬 콘티 판: 지금 엔진이 컷(회상 속 대사)마다 그리는 화면을 대사와 함께 한 장에 붙인다. 프롤로그(이벤트 화면)도.
+// 장면 정의에 cuts가 있으면(프롤로그) 같은 컷 번호의 대사를 한 칸에 묶는다.
 // ChatGPT에 그림을 부탁할 때 구도 참고로 올린다 (부탁서 hospital-escape/art/requests/). 그림을 넣은 뒤에는 컷이 대사와 맞는지 보는 확인 판.
 //   실행: node tools/storyboard.js [출력 폴더]   (기본 hospital-escape/art/storyboard)
 // 대사는 scenario.json에서 {"flashback": "장면"} … {"flashback": false} 사이의 text를 그대로 읽는다.
@@ -12,7 +13,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'hospital-escape', 'art', 'storyboard'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain', '.png': 'image/png' };
-const NAMES = { gurney: '이송', procedure: '수술 준비', anomaly: '이상 반응' };
+const NAMES = { prologue: '일상 → 쓰러짐', gurney: '이송', procedure: '수술 준비', anomaly: '이상 반응' };
 
 // 장면마다 회상 속 대사 (처음 나오는 곳)
 function flashbackLines(sc) {
@@ -36,6 +37,7 @@ function flashbackLines(sc) {
       }
     }
   };
+  walk(sc.prologue);
   for (const fl of Object.values(sc.floors || {})) {
     for (const ev of Object.values(fl.events || {})) walk(ev.do);
     for (const d of Object.values(fl.doors || {})) if (d && d.bump) walk(d.bump.do);
@@ -72,22 +74,32 @@ function serve(dir) {
   for (const shot of Object.keys(sc.flashbacks || {})) {
     const said = lines[shot] || [];
     if (!said.length) { console.warn(`${shot}: 회상 속 대사가 없다 — 건너뜀`); continue; }
-    const title = `회상 컷씬 — ${NAMES[shot] || shot} (${shot})`;
     const def = sc.flashbacks[shot];
-    const png = await page.evaluate(async ({ shot, said, title, desc, alarm, white: wb }) => {
-      // 컷마다 엔진 원본 화면 (대사가 뜬 뒤 1.4초 — 움직임이 자리 잡은 때)
-      const frames = said.map((_, i) => {
-        const n = performance.now();
-        const s = { type: 'flashback', shot, t0: n - 5000, tCut: n - 1400, beat: i + 1, tBeat: n - 1400, cut: false };
+    const title = `${def.memory === false ? '이벤트 화면' : '회상 컷씬'} — ${NAMES[shot] || shot} (${shot})`;
+    const png = await page.evaluate(async ({ shot, said, title, desc, alarm, white: wb, dark, cuts, memory }) => {
+      // 칸: 대사마다 한 칸, cuts가 있으면 같은 컷 번호의 대사끼리 한 칸 [{ cut, first, lines: [[줄 번호, 대사]] }]
+      const panels = [];
+      said.forEach((text, i) => {
+        const cut = cuts ? cuts[Math.min(i, cuts.length - 1)] : i + 1;
+        const last = panels[panels.length - 1];
+        if (cuts && last && last.cut === cut) last.lines.push([i + 1, text]);
+        else panels.push({ cut, first: i + 1, lines: [[i + 1, text]] });
+      });
+      // 칸마다 엔진 원본 화면 (첫 대사가 뜬 뒤 1.4초 — 움직임이 자리 잡은 때, 묶은 칸은 3초)
+      const frames = panels.map(p => {
+        const n = performance.now(), dt = p.lines.length > 1 ? 3000 : 1400;
+        const s = { type: 'flashback', shot, t0: n - 5000, tCut: n - dt, beat: p.first, tBeat: n - dt, cut: false };
         if (alarm) s.alarm = alarm;
         if (wb) s.white = wb;
+        if (cuts) s.cuts = cuts;
+        if (memory === false) s.memory = false;
         const fr = HE.Scenes.flashback(s, n);
         const c = document.createElement('canvas'); c.width = 320; c.height = 220;
         c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fr.data), 320, 220), 0, 0);
         return c;
       });
       const FONT = '"WenQuanYi Zen Hei", "Noto Sans KR", sans-serif';
-      const cols = 2, pw = 640, ph = 440, cap = 84, gap = 16, head = 70;
+      const cols = 2, pw = 640, ph = 440, gap = 16, head = 70, cap = cuts ? 190 : 84;
       const rows = Math.ceil(frames.length / cols);
       const c = document.createElement('canvas');
       c.width = cols * pw + (cols + 1) * gap; c.height = head + rows * (ph + cap + gap) + gap;
@@ -96,13 +108,14 @@ function serve(dir) {
       g.fillStyle = '#e8e4d8'; g.font = `bold 26px ${FONT}`; g.textBaseline = 'top';
       g.fillText(title, gap, 16);
       g.fillStyle = '#9a9d96'; g.font = `16px ${FONT}`;
-      g.fillText(desc + '  ·  구도 참고용 임시 화면 (엔진이 그림)', gap, 48);
+      g.fillText((desc.length > 64 ? desc.slice(0, 63) + '…' : desc) + '  ·  구도 참고용 임시 화면 (엔진이 그림)', gap, 48);
       const wrap = (text, x, y, w, lh) => {
         let line = '';
         for (const ch of text) {
           if (g.measureText(line + ch).width > w && line) { g.fillText(line, x, y); y += lh; line = ch.trimStart(); } else line += ch;
         }
         if (line) g.fillText(line, x, y);
+        return y + lh;
       };
       frames.forEach((f, i) => {
         const x = gap + (i % cols) * (pw + gap), y = head + Math.floor(i / cols) * (ph + cap + gap);
@@ -110,16 +123,21 @@ function serve(dir) {
         g.drawImage(f, x, y, pw, ph);
         g.strokeStyle = '#3a3d3a'; g.strokeRect(x + 0.5, y + 0.5, pw - 1, ph - 1);
         g.fillStyle = '#d9a441'; g.font = `bold 20px ${FONT}`;
-        g.fillText(`컷 ${i + 1}`, x, y + ph + 10);
+        const p = panels[i];
+        g.fillText(`컷 ${p.cut}`, x, y + ph + 10);
         g.fillStyle = '#e8e4d8'; g.font = `18px ${FONT}`;
-        const white = i + 1 >= (wb || (shot === 'anomaly' ? 6 : Infinity)) ? '  (엔진이 이 화면을 하얗게 바래게 한다)' : '';
-        wrap(said[i] + white, x + 62, y + ph + 11, pw - 62, 26);
+        let ty = y + ph + 11;
+        for (const [n, text] of p.lines) {
+          const white = n >= (wb || (shot === 'anomaly' ? 6 : Infinity)) ? '  (엔진이 이 화면을 하얗게 바래게 한다)' : '';
+          const black = dark && n === dark ? '  (엔진이 이 줄에서 화면을 검게 끈다)' : '';
+          ty = wrap((p.lines.length > 1 ? `${n}. ` : '') + text + white + black, x + 62, ty, pw - 62, 24);
+        }
       });
       return c.toDataURL('image/png');
-    }, { shot, said, title, desc: (def.desc || '').split(' — ').slice(1).join(' — '), alarm: def.alarm || 0, white: def.white || 0 });
+    }, { shot, said, title, desc: (def.desc || '').split(' — ').slice(1).join(' — '), alarm: def.alarm || 0, white: def.white || 0, dark: def.dark || 0, cuts: def.cuts || null, memory: def.memory });
     const file = path.join(OUT, `flashback-${shot}.png`);
     fs.writeFileSync(file, Buffer.from(png.split(',')[1], 'base64'));
-    console.log(`${path.relative(ROOT, file)}: 컷 ${said.length}개`);
+    console.log(`${path.relative(ROOT, file)}: 대사 ${said.length}줄${def.cuts ? `, 컷 ${new Set(def.cuts).size}개` : ''}`);
   }
   await browser.close(); srv.close();
   if (errors.length) { console.error('페이지 오류:', errors); process.exit(1); }

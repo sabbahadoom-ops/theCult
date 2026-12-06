@@ -30,6 +30,8 @@
   HE.FLASH_FADE_OUT_MS = 900;
   HE.FLASH_HOLD_MS = 350;
   HE.FLASH_FADE_IN_MS = 1100;
+  // 저절로 넘어가는 대사(프롤로그 — 회상 정의의 auto)가 떠 있는 시간: 읽을 만큼, 글자 수에 따라
+  HE.autoLineMs = text => Math.max(2800, Math.min(7500, 1700 + 95 * String(text || '').length));
 
   // 환자 기록 (chart 명령으로 적는 이름·성별, state.profile). 대사의 {name} {sex}가 이것으로 바뀐다
   HE.SEX_KO = { M: '남성', F: '여성', U: '성별 미상' };   // 차트의 성별: 남·여·미상 (고르지 않고 적어도 미상)
