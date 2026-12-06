@@ -409,7 +409,9 @@
 
       this.now = t;
       if (game.scene && HE.Scenes) {
-        this.drawScene(game.scene, R.isDark(fl.id, game.state.x, game.state.y));
+        const fb = game.scene.type === 'flashback';
+        if (fb) this.drawFlashback(game.scene, t);
+        else this.drawScene(game.scene, R.isDark(fl.id, game.state.x, game.state.y));
         this.postProcess();
         this.ctx.putImageData(this.img, 0, 0);
         return;
@@ -425,6 +427,39 @@
       if (this.screenFx.length) this.drawScreenFx(t);
       this.postProcess();
       this.ctx.putImageData(this.img, 0, 0);
+    }
+
+    // 회상 컷씬: 장면 그림(HE.Scenes.flashback)을 바랜 기억처럼 — 채도를 빼고 차가운 쪽으로, 가장자리는 어둡게, 필름 입자.
+    //   들고 나는 것과 컷이 바뀌는 것은 화면 전체의 검은 막이 맡는다 (Game.fadeCut, UI.veil).
+    //   같은 그림에서 대사가 넘어갈 때(tBeat)만 살짝 밝아진다.
+    drawFlashback(scene, t) {
+      const fr = HE.Scenes.flashback(scene, t);
+      const src = fr.data, tint = fr.tint || [0.9, 0.98, 1.02], px = this.px;
+      if (!this.fbVignette) {
+        this.fbVignette = new Float32Array(W * H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const dx = (x - W / 2) / (W * 0.62), dy = (y - H / 2) / (H * 0.62);
+          this.fbVignette[y * W + x] = Math.max(0.3, 1 - (dx * dx + dy * dy) * 0.6);
+        }
+      }
+      const pulse = scene.tBeat && !scene.cut ? Math.max(0, 1 - (t - scene.tBeat) / 300) * 0.22 : 0;
+      const white = Math.min(1, (fr.white || 0) + pulse), dark = fr.dark || 0;
+      const sat = fr.sat != null ? fr.sat : 0.45;
+      let seed = ((t / 50) | 0) * 2654435761 >>> 0;
+      const V = this.fbVignette;
+      for (let i = 0, p = 0; p < W * H; p++, i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const grain = ((seed >>> 24) - 128) * 0.1;
+        const r = src[i], g = src[i + 1], b = src[i + 2];
+        const lum = r * 0.299 + g * 0.587 + b * 0.114;
+        const v = V[p], c = 1.12;   // 조금 또렷하게 (바랜 색이라도 형체는 읽히게)
+        let R = ((lum + (r - lum) * sat - 128) * c + 128) * tint[0] * v + grain;
+        let G = ((lum + (g - lum) * sat - 128) * c + 128) * tint[1] * v + grain;
+        let B = ((lum + (b - lum) * sat - 128) * c + 128) * tint[2] * v + grain;
+        if (white > 0) { R += (250 - R) * white; G += (250 - G) * white; B += (246 - B) * white; }
+        if (dark > 0) { R *= 1 - dark; G *= 1 - dark; B *= 1 - dark; }
+        px[i] = R; px[i + 1] = G; px[i + 2] = B; px[i + 3] = 255;
+      }
     }
 
     drawScene(scene, dark) {

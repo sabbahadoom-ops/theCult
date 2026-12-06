@@ -283,6 +283,7 @@ class Game:
         if 'self' in c: return (fid, letter, c['self']) in st.selfs
         if 'resolved' in c: return 'resolved:' + c['resolved'] in st.flags   # 종류째 해결 (resolve 명령으로만 추적. 전투 속 해결은 모른다고 본다)
         if 'kills' in c: return c['kills'].get('gte') in (None, 0)           # 살생 수는 0으로 본다 (엔딩 문장 분기에만 쓴다)
+        if 'profile' in c: return False                                       # 환자 기록은 적지 않았다고 본다 (대사 분기에만 쓴다)
         if 'door' in c: raise ValueError('door 조건은 items.doneWhen에만 쓴다')
         if 'not' in c: return not self.cond(c['not'], st, fid, letter)
         if 'all' in c: return all(self.cond(x, st, fid, letter) for x in c['all'])
@@ -419,7 +420,8 @@ class Game:
         return spots
 
     def scripts(self):
-        """정적 검사용: 모든 스크립트 [(층, 이름, 명령들)] — 이벤트의 do와 문의 bump.do"""
+        """정적 검사용: 모든 스크립트 [(층, 이름, 명령들)] — 프롤로그, 이벤트의 do와 문의 bump.do"""
+        if self.sc.get('prologue'): yield '시나리오', 'prologue', self.sc['prologue']
         for fid, fl in self.floors.items():
             for L, ev in fl.d['events'].items():
                 yield fid, L, ev.get('do', [])
@@ -575,11 +577,17 @@ class Game:
                 for k in ('facing', 'orient'):
                     if k in o and o[k] not in ('N', 'E', 'S', 'W'):
                         self.errors.append(f'{fid} 이벤트 {L}: object.{k}는 N/E/S/W 중 하나여야 함 ({o[k]!r})')
+        for shot, fb in (self.sc.get('flashbacks') or {}).items():
+            if not isinstance(fb, dict) or not fb.get('image'): continue
+            for one in (fb['image'] if isinstance(fb['image'], list) else [fb['image']]): arts.append((f'회상 {shot}', one))
         for who, img in arts:
             if not os.path.isfile(os.path.join(self.root, img)):
                 self.errors.append(f'{who}의 그림 {img}이 없음')
         self.check_fx()
         self.check_sfx()
+        self.check_flashbacks()
+        self.check_profile()
+        self.check_prologue()
         self.check_decor()
         self.check_blockers()
 
@@ -895,6 +903,112 @@ class Game:
             out.append(f'| {"아이템" if k[0] == "item" else "플래그"} | `{k[1]}` | '
                        f'{", ".join(sorted(sets.get(k, []))) or "-"} | {", ".join(sorted(reads.get(k, []))) or "-"} |')
         return '\n'.join(out)
+
+
+    def check_flashbacks(self):
+        """회상 컷씬: { "flashback": "장면" }으로 켜고 같은 명령 목록 안에서 { "flashback": false }로 끈다.
+        장면은 flashbacks에 있어야 하고, 켜 둔 사이에 화면을 바꾸는 명령(순간이동·엘리베이터·전투·엔딩)은 둘 수 없다."""
+        defs = self.sc.get('flashbacks') or {}
+        for shot, d in defs.items():
+            if not isinstance(d, dict): self.errors.append(f'회상 {shot}의 정의는 객체여야 함'); continue
+            line_no = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 1
+            for k in ('alarm', 'white', 'dark'):   # 경보·흰빛·암전이 드는 줄 (회상 속 몇 번째 대사)
+                if k in d and not line_no(d[k]):
+                    self.errors.append(f'회상 {shot}의 {k}는 1 이상의 줄 번호여야 함 ({d[k]!r})')
+            for k in ('memory', 'auto'):   # memory: false — 기억이 아닌 장면, auto — 대사가 저절로 넘어감
+                if k in d and not isinstance(d[k], bool):
+                    self.errors.append(f'회상 {shot}의 {k}는 true·false여야 함 ({d[k]!r})')
+            if 'cuts' in d and not (isinstance(d['cuts'], list) and d['cuts'] and all(line_no(v) for v in d['cuts'])):
+                self.errors.append(f'회상 {shot}의 cuts는 1 이상의 컷 번호 목록이어야 함 ({d["cuts"]!r})')
+            if 'sfx' in d and not (isinstance(d['sfx'], dict) and all(k.isdigit() and int(k) >= 1 and isinstance(v, str) and v for k, v in d['sfx'].items())):
+                self.errors.append(f'회상 {shot}의 sfx는 {{"줄 번호": "소리 이름"}}이어야 함 ({d["sfx"]!r})')
+        cuts = ('teleport', 'elevatorMenu', 'battle', 'ending')
+        def walk(cmds, where):
+            on = None
+            for c in cmds or []:
+                if not isinstance(c, dict): continue
+                if 'flashback' in c:
+                    v = c['flashback']
+                    shot = v if isinstance(v, str) else v.get('shot') if isinstance(v, dict) else None
+                    if v is False:
+                        if on is None: self.errors.append(f'{where}: 켜지 않은 회상을 끔')
+                        on = None
+                    elif not shot:
+                        self.errors.append(f'{where}: flashback은 장면 이름이나 false여야 함 ({v!r})')
+                    else:
+                        if shot not in defs: self.errors.append(f'{where}: 회상 장면 {shot}이 flashbacks에 없음')
+                        if on is not None: self.errors.append(f'{where}: 회상 {on}을 끄기 전에 {shot}을 켬')
+                        on = shot
+                elif on is not None:
+                    for k in cuts:
+                        if k in c: self.errors.append(f'{where}: 회상 {on} 안에서 {k} — 회상을 먼저 끌 것')
+                walk(c.get('then'), where)
+                walk(c.get('else'), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o.get('do'), where)
+            if on is not None: self.errors.append(f'{where}: 회상 {on}을 끄지 않음 ({{"flashback": false}})')
+        for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
+
+    def check_profile(self):
+        """환자 기록: { "chart": "patient" }로 이름·성별을 적고, 대사·단서의 {name} {sex}가 그것으로 바뀐다.
+        조건 {"profile": "name"}은 그 칸을 적었나, {"profile": "sex", "is": "M"|"F"|"U"}는 성별이 그것인가. 모르는 자리표시({nmae} 같은)·칸 이름과,
+        chart 명령이 하나도 없는데 자리표시나 profile 조건을 쓴 것을 잡는다."""
+        used, charts = [], 0
+        def walk_cond(c, where):
+            if not isinstance(c, dict): return
+            if 'profile' in c:
+                used.append(where)
+                if c['profile'] not in ('name', 'sex'): self.errors.append(f'{where}: profile 조건은 name·sex 중 하나 ({c["profile"]!r})')
+                if 'is' in c and (c['profile'] != 'sex' or c['is'] not in ('M', 'F', 'U')):
+                    self.errors.append(f'{where}: profile 조건의 is는 성별에만, "M"·"F"·"U" 중 하나 ({c["profile"]!r}, {c["is"]!r})')
+            if 'not' in c: walk_cond(c['not'], where)
+            for k in ('all', 'any'):
+                for x in c.get(k) or []: walk_cond(x, where)
+        def walk(cmds, where):
+            nonlocal charts
+            for c in cmds or []:
+                if not isinstance(c, dict): continue
+                if 'chart' in c:
+                    charts += 1
+                    if c['chart'] != 'patient': self.errors.append(f'{where}: chart는 "patient"여야 함 ({c["chart"]!r})')
+                if 'if' in c: walk_cond(c['if'], where)
+                texts = [c.get('text')]
+                if isinstance(c.get('journal'), dict): texts.append(c['journal'].get('text'))
+                for t in texts:
+                    for k in re.findall(r'\{(\w+)\}', t if isinstance(t, str) else ''):
+                        if k not in ('name', 'sex'): self.errors.append(f'{where}: 모르는 자리표시 {{{k}}} (name·sex만)')
+                        else: used.append(where)
+                walk(c.get('then'), where)
+                walk(c.get('else'), where)
+                if 'choice' in c:
+                    for o in c['choice']['options']: walk(o.get('do'), where)
+        for fid, name, cmds in self.scripts(): walk(cmds, f'{fid} {name}')
+        if used and not charts:
+            self.errors.append(f'{used[0]}: 환자 기록(자리표시·profile 조건)을 쓰지만 chart 명령이 없음 (적기 전에는 \'이름 미상\' 등으로 나온다)')
+
+    def check_prologue(self):
+        """프롤로그 (새 게임에서 인트로 전에 한 번): 직접 조작이 시작되는 것이 곧 플레이어의 개입이라, 입력을 받지 않는다.
+        대사는 저절로 넘어가는 회상 장면(flashbacks.<장면>.auto) 안에서만, 명령은 flashback·text·sfx만.
+        환자 기록(차트) 전이라 {name} {sex}도 쓸 수 없다."""
+        cmds = self.sc.get('prologue')
+        if cmds is None: return
+        if not isinstance(cmds, list): self.errors.append('prologue는 명령 목록이어야 함'); return
+        defs = self.sc.get('flashbacks') or {}
+        on = None
+        for i, c in enumerate(cmds, 1):
+            where = f'프롤로그 {i}번째 명령'
+            if not isinstance(c, dict): self.errors.append(f'{where}: 객체가 아님'); continue
+            bad = [k for k in c if k not in ('flashback', 'text', 'sfx')]
+            if bad: self.errors.append(f'{where}: 프롤로그에는 flashback·text·sfx만 ({", ".join(bad)} — 입력을 받거나 상태를 바꾸는 명령은 안 됨)')
+            if 'flashback' in c:
+                v = c['flashback']
+                on = v if isinstance(v, str) else None
+                if on and on in defs and not (defs[on] or {}).get('auto'):
+                    self.errors.append(f'{where}: 회상 {on}에 auto: true가 없음 (대사를 넘기는 입력이 생긴다)')
+            if 'text' in c:
+                if on is None: self.errors.append(f'{where}: 회상 장면 밖의 대사 (저절로 넘어가지 않는다)')
+                for k in re.findall(r'\{(\w+)\}', c['text'] if isinstance(c['text'], str) else ''):
+                    self.errors.append(f'{where}: 프롤로그는 환자 기록 전이라 {{{k}}}를 쓸 수 없음')
 
 
 def main():

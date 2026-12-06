@@ -6,6 +6,7 @@
   const HE = root.HE;
   const PAPER = '#d9cfb3', INK = '#15130f';
   const cache = {};
+  const fbWait = {};   // 회상 장면별 그림 읽기 { done, promise } (Art.load)
   const boxes = {};   // 그림 입힌 상자로 그릴 모델 (scenario faces.<model>.box)
 
   function make(w, h, draw) {
@@ -475,6 +476,16 @@
         top: topImg, mat: Math.max(0.05, 1 - sRow / h), depth,
       };
     },
+    // 회상 컷씬 그림 (scenario flashbacks.<장면>.image). 배열이면 회상 속 n번째 대사에 n번째 그림 (모자라면 마지막 것).
+    // 없으면 null — scenes.js가 직접 그린다
+    flashback(shot, beat) {
+      const list = cache['fb:' + shot];
+      return list ? list[Math.max(0, Math.min(list.length - 1, (beat || 1) - 1))] || null : null;
+    },
+    // 그 장면의 그림을 아직 읽는 중인가 (시나리오에 그림이 있는데 다 읽지 못함 — 그동안 임시 그림 대신 검은 화면)
+    flashbackPending(shot) { const s = fbWait[shot]; return !!s && !s.done; },
+    // 그 장면의 그림을 다 읽으면 (못 읽어도) 풀리는 약속 — Game.flashback이 검은 화면에서 기다린다
+    flashbackReady(shot) { const s = fbWait[shot]; return s ? s.promise : Promise.resolve(); },
     // 떠도는 악마의 실루엣: 정면 그림의 알파만 흐리게 번진 형체 (src/wander.js). 색은 렌더러가 칠한다.
     //   모양으로 무엇인지 짐작은 가지만 확실하지는 않게. 그림이 나중에 읽히면 다시 만든다.
     //   pad: 위아래·좌우로 번진 여백(점), core: 번지기 전 형체의 높이(점)
@@ -522,15 +533,36 @@
     //   monsters.<id>.images.<상태>   고유 규칙의 상태별 그림 (갓파 dry, 바포메트 solve/coagula).
     //                                배열이면 그 그림들 사이를 오가며 떨린다 (바포메트 imbalance)
     //   sprites.<model>.image        복도 빌보드 (worldH가 없으면 임시 그림의 키를 따른다)
+    //   flashbacks.<장면>.image       회상 컷씬 그림 (화면을 채우게 잘라 쓴다). 배열이면 대사마다 한 장씩
     // 실패해도 게임은 임시 그림으로 계속된다.
     load(world, base) {
       const bundled = (root.HE_BUNDLE && root.HE_BUNDLE.images) || {};
       const sc = world.sc;
       const jobs = [], flickers = [];
-      const add = (key, path, maxH, extra) => jobs.push(
+      const add = (key, path, maxH, extra) => jobs[jobs.push(
         fromImage(bundled[path] || `${base}/${path}`, maxH)
           .then(art => { cache[key] = Object.assign(art, extra); })
-          .catch(e => console.warn(`그림 ${path}을 읽지 못해 임시 그림을 쓴다: ${e.message}`)));
+          .catch(e => console.warn(`그림 ${path}을 읽지 못해 임시 그림을 쓴다: ${e.message}`))) - 1];
+      // 회상 컷씬 그림: 화면(320×220)을 덮고 천천히 당기므로 두 배 남짓 높이로.
+      //   같은 파일을 여러 줄에 쓰면 한 번만 읽어 같은 그림을 쓴다 (같은 컷 — 화면이 꺼졌다 켜지지 않는다).
+      //   장면마다 제 그림이 다 읽히면 바로 쓴다 (다른 그림을 기다리지 않는다 — flashbackPending·flashbackReady).
+      //   새 게임에서 곧바로 나오는 프롤로그 장면을 맨 먼저 읽는다
+      const fbShots = Object.keys(sc.flashbacks || {});
+      const first = new Set((sc.prologue || []).map(c => c && typeof c.flashback === 'string' ? c.flashback : null).filter(Boolean));
+      fbShots.sort((a, b) => (first.has(b) ? 1 : 0) - (first.has(a) ? 1 : 0));
+      for (const shot of fbShots) {
+        const fb = sc.flashbacks[shot];
+        if (!fb || !fb.image) continue;
+        const paths = [].concat(fb.image);
+        const own = [...new Set(paths)].map(p => add(`fb:${shot}@${p}`, p, FLASH_H));
+        const st = fbWait[shot] = { done: false };
+        st.promise = Promise.all(own).then(() => {   // 순서대로 모은다 (못 읽은 것은 앞의 그림으로)
+          const list = [];
+          paths.forEach((p, i) => { const a = cache[`fb:${shot}@${p}`] || list[i - 1]; if (a) list[i] = a; });
+          if (list.length) cache['fb:' + shot] = list.map(a => a || list.find(Boolean));
+          st.done = true;
+        });
+      }
       for (const [id, m] of Object.entries(sc.monsters || {})) {
         if (m.image) add('m:' + id, m.image, ART_H);
         for (const [state, path] of Object.entries(m.images || {})) {
@@ -563,7 +595,7 @@
   // 전투 화면에서 가장 크게 그리는 높이(보스 192px)에 맞춰 미리 부드럽게 줄여 둔다.
   // 렌더러는 이 픽셀을 가까운 점으로 뽑으므로, 원본(256px)을 그대로 쓰면 하프톤 무늬가 자글거린다.
   // 빌보드는 바로 앞 칸에서도 화면 높이 80px 남짓이라 더 작게 둔다.
-  const ART_H = 192, SPRITE_H = 128, FACE_H = 192;
+  const ART_H = 192, SPRITE_H = 128, FACE_H = 192, FLASH_H = 480;
   function fromImage(url, maxH) {
     return new Promise((resolve, reject) => {
       const img = new root.Image();

@@ -105,6 +105,82 @@ class ValidatorTest(unittest.TestCase):
                                         '앞면 그림 bed(top)의 그림 art/bed-top.png이 없음'])
 
 
+    def test_flashbacks(self):
+        # 회상 컷씬: 장면은 flashbacks에 있고, 같은 목록 안에서 끄며, 켜 둔 사이에 화면을 바꾸지 않는다. 그림이 있으면 파일도
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, 'data'))
+            os.makedirs(os.path.join(root, 'maps'))
+            sc = scenario([{'flashback': 'ok'}, {'text': '기억'}, {'flashback': False},
+                           {'if': {'flag': 'power'}, 'then': [{'flashback': 'nope'}, {'text': '?'}]},
+                           {'flashback': 'ok'}, {'teleport': {'floor': 'T', 'at': [0, 0]}}, {'flashback': False},
+                           {'flashback': False}, {'flashback': 3}])
+            sc['flashbacks'] = {'ok': {'desc': '된다', 'alarm': 2, 'white': 3}, 'pic': {'image': 'art/fb.png', 'alarm': 0}, 'pics': {'image': ['art/fb.png', 'art/fb2.png'], 'white': '끝'}}
+            with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+            with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+            g = V.Game(root)
+            g.static_checks()
+            self.assertEqual(sorted(e for e in g.errors if '회상' in e or 'flashback' in e), sorted([
+                '회상 pic의 그림 art/fb.png이 없음', '회상 pics의 그림 art/fb.png이 없음', '회상 pics의 그림 art/fb2.png이 없음',
+                '회상 pic의 alarm는 1 이상의 줄 번호여야 함 (0)', "회상 pics의 white는 1 이상의 줄 번호여야 함 ('끝')",
+                'T a: 회상 장면 nope이 flashbacks에 없음',
+                'T a: 회상 nope을 끄지 않음 ({"flashback": false})',
+                'T a: 회상 ok 안에서 teleport — 회상을 먼저 끌 것',
+                'T a: 켜지 않은 회상을 끔',
+                'T a: flashback은 장면 이름이나 false여야 함 (3)',
+            ]))
+
+    def test_prologue(self):
+        # 프롤로그: 입력을 받지 않는다 — 명령은 flashback·text·sfx만, 대사는 저절로 넘어가는(auto) 회상 안에서만, 차트 전이라 {name} {sex} 없음
+        def errs(prologue, fbs):
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, 'data'))
+                os.makedirs(os.path.join(root, 'maps'))
+                sc = scenario([{'chart': 'patient'}])
+                sc['prologue'] = prologue
+                sc['flashbacks'] = fbs
+                with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(sc, f)
+                with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+                g = V.Game(root)
+                g.static_checks()
+                return sorted(g.errors)
+        ok = {'p': {'memory': False, 'auto': True, 'cuts': [1, 1, 2], 'dark': 3, 'sfx': {'2': 'thud'}}}
+        self.assertEqual(errs([{'flashback': 'p'}, {'text': '일상'}, {'text': '쓰러짐'}, {'flashback': False}], ok), [])
+        self.assertEqual(errs([{'text': '밖'}, {'flashback': 'q'}, {'text': '{name}'}, {'choice': {'prompt': '?', 'options': [{'label': 'a', 'do': []}]}},
+                               {'chart': 'patient'}, {'flashback': False}],
+                              {'q': {'memory': 'no', 'auto': False, 'cuts': [0], 'dark': 'end', 'sfx': {'첫': 'x'}}}), sorted([
+            '프롤로그 1번째 명령: 회상 장면 밖의 대사 (저절로 넘어가지 않는다)',
+            '프롤로그 2번째 명령: 회상 q에 auto: true가 없음 (대사를 넘기는 입력이 생긴다)',
+            '프롤로그 3번째 명령: 프롤로그는 환자 기록 전이라 {name}를 쓸 수 없음',
+            '프롤로그 4번째 명령: 프롤로그에는 flashback·text·sfx만 (choice — 입력을 받거나 상태를 바꾸는 명령은 안 됨)',
+            '프롤로그 5번째 명령: 프롤로그에는 flashback·text·sfx만 (chart — 입력을 받거나 상태를 바꾸는 명령은 안 됨)',
+            "회상 q의 memory는 true·false여야 함 ('no')", "회상 q의 dark는 1 이상의 줄 번호여야 함 ('end')",
+            '회상 q의 cuts는 1 이상의 컷 번호 목록이어야 함 ([0])', '회상 q의 sfx는 {"줄 번호": "소리 이름"}이어야 함 ({\'첫\': \'x\'})',
+        ]))
+
+    def test_profile(self):
+        # 환자 기록: chart는 "patient"만, 자리표시는 {name} {sex}만, 자리표시를 쓰면 chart 명령이 어딘가 있어야 한다
+        def errs(do):
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, 'data'))
+                os.makedirs(os.path.join(root, 'maps'))
+                with open(os.path.join(root, 'data', 'scenario.json'), 'w', encoding='utf-8') as f: json.dump(scenario(do), f)
+                with open(os.path.join(root, 'maps', 'T.txt'), 'w', encoding='utf-8') as f: f.write(MAP)
+                g = V.Game(root)
+                g.static_checks()
+                return sorted(e for e in g.errors if '자리표시' in e or 'chart' in e or 'profile' in e)
+        self.assertEqual(errs([{'chart': 'patient'}, {'text': '"{name}, {sex}."'},
+                               {'journal': {'id': 'j', 'title': 't', 'text': '{name}'}}]), [])
+        self.assertEqual(errs([{'chart': 'form'}, {'text': '{nmae} {age}'}, {'if': {'not': {'profile': 'age'}}, 'then': []},
+                               {'if': {'profile': 'sex', 'is': 'X'}, 'then': []}, {'if': {'profile': 'name', 'is': 'M'}, 'then': []}]), sorted([
+            'T a: chart는 "patient"여야 함 (\'form\')', 'T a: 모르는 자리표시 {nmae} (name·sex만)', 'T a: 모르는 자리표시 {age} (name·sex만)',
+            "T a: profile 조건은 name·sex 중 하나 ('age')",
+            'T a: profile 조건의 is는 성별에만, "M"·"F"·"U" 중 하나 (\'sex\', \'X\')', 'T a: profile 조건의 is는 성별에만, "M"·"F"·"U" 중 하나 (\'name\', \'M\')']))
+        self.assertEqual(errs([{'chart': 'patient'}, {'if': {'profile': 'sex', 'is': 'U'}, 'then': []}]), [])
+        self.assertEqual(errs([{'if': {'flag': 'power'}, 'then': [{'text': '{name}'}]}]),
+                         ["T a: 환자 기록(자리표시·profile 조건)을 쓰지만 chart 명령이 없음 (적기 전에는 '이름 미상' 등으로 나온다)"])
+        self.assertEqual(errs([{'if': {'profile': 'name'}, 'then': [{'text': '이름'}]}]),
+                         ["T a: 환자 기록(자리표시·profile 조건)을 쓰지만 chart 명령이 없음 (적기 전에는 '이름 미상' 등으로 나온다)"])
+
     def test_fx_sheets_scale_and_frames(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, 'data'))

@@ -376,6 +376,219 @@ test('journal / take / clearFlag 명령', async () => {
   assert.deepEqual(game.state.journal, [{ id: 'x', title: '제목', text: '고친 내용', floor: '4F', topic: null, unread: true }]);
 });
 
+test('flashback 명령: 회상 장면을 켜고 대사마다 한 단계씩 넘기고, 끄면 원래 장면으로', async () => {
+  require('../src/scenes.js');   // 회상 속 대사의 효과음 (HE.Scenes.beatSfx)
+  const { game, ui } = newGame();
+  const seen = [], sfx = [];
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { seen.push({ text, o: o || {}, scene: game.scene && Object.assign({}, game.scene) }); return say(text); };
+  game.sfx = n => sfx.push(n);
+  const stairs = { type: 'stairs', label: '계단' };
+  game.scene = stairs;
+  await HE.runScript(game, [
+    { text: '앞' }, { flashback: 'procedure' }, { text: '하나' }, { text: '둘' }, { flashback: false }, { text: '뒤' },
+  ], { floor: '4F', letter: 'a' });
+  assert.deepEqual(seen.map(s => s.scene && [s.scene.type, s.scene.beat]), [['stairs', undefined], ['flashback', 1], ['flashback', 2], ['stairs', undefined]]);
+  assert.deepEqual(seen.map(s => s.o.head || null), [null, '기억', '기억', null], '회상 속 대사는 기억으로');
+  assert.ok(seen[1].o.memory && !seen[3].o.memory);
+  assert.equal(game.scene, stairs, '끄면 계단 장면으로 돌아온다');
+  assert.deepEqual(sfx, ['flashback', 'monitor', 'monitor', 'flashback_end'], '수술실 회상은 줄마다 심전도 비프');
+  // 이상 반응: 시나리오의 alarm·white 줄이 장면에 옮겨지고, 경보 줄부터 심전도가 멎는다
+  const fbDef = world.sc.flashbacks.anomaly;
+  await HE.runScript(game, [{ flashback: 'anomaly' }], { floor: '4F', letter: 'a' });
+  assert.deepEqual([game.scene.alarm, game.scene.white], [fbDef.alarm, fbDef.white]);
+  const beeps = [1, fbDef.alarm - 1, fbDef.alarm].map(beat => HE.Scenes.beatSfx(Object.assign({}, game.scene, { beat })));
+  assert.deepEqual(beeps, ['monitor', 'monitor', null]);
+  // 회상 속 선택지(플레이어의 개입)도 머리 "기억"·흐린 글씨
+  const choose = ui.choose.bind(ui); let chosenWith = null;
+  ui.choose = (p, opts, o) => { chosenWith = o; return choose(p, opts, o); };
+  await HE.runScript(game, [{ choice: { prompt: '손끝', options: [{ label: '움직인다', do: [{ text: '움직인다' }] }] } }], { floor: '4F', letter: 'a' });
+  assert.deepEqual([chosenWith.head, chosenWith.memory], ['기억', true]);
+  ui.choose = choose;
+  await HE.runScript(game, [{ flashback: false }], { floor: '4F', letter: 'a' });
+  // 끄지 않고 이벤트가 끝나도 (도주·엔딩) 회상이 남지 않는다
+  const evs = world.floors['4F'].def.events;
+  evs.__fb = { trigger: 'examine', do: [{ flashback: 'gurney' }, { text: '기억' }] };
+  try {
+    game.scene = null;
+    await game.runEvent('4F', '__fb');
+    assert.equal(game.scene, null);
+  } finally { delete evs.__fb; }
+});
+
+test('회상 컷씬 전환: 들고 날 때와 그림이 바뀌는 줄에서만 화면 전체가 꺼졌다 켜지고, 바뀐 줄은 꺼진 동안 미리 뜬다', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = newGame();
+  const veils = [], said = [];
+  ui.veil = on => veils.push(on ? '꺼짐' : '켜짐');
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push([text, veils.length, game.scene.beat, !!game.scene.cut]); return say(text); };
+  const pics = [{ p: 1 }, { p: 2 }, { p: 3 }];
+  const A = HE.Art;
+  HE.Art = { flashback: (shot, beat) => [pics[0], pics[1], pics[1], pics[2]][Math.max(0, Math.min(3, (beat || 1) - 1))] };   // 컷 1, 2, 2, 3
+  try {
+    await HE.runScript(game, [{ flashback: 'gurney' }, { text: '1' }, { text: '2' }, { text: '3' }, { text: '4' }, { flashback: false }], { floor: '4F', letter: 'a' });
+  } finally { HE.Art = A; }
+  assert.deepEqual(veils, ['꺼짐', '켜짐', '꺼짐', '켜짐', '꺼짐', '켜짐', '꺼짐', '켜짐'], '들 때, 컷 2, 컷 3, 날 때');
+  assert.deepEqual(said, [['1', 2, 1, false], ['2', 3, 2, true], ['3', 4, 3, false], ['4', 5, 4, true]]);
+  assert.equal(game.scene, null);
+});
+
+test('프롤로그: 입력 없이 저절로 흘러가고(시네마 모드·자동 넘김), 기억이 아니며, 끝나면 모두 되돌린다', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = newGame();
+  const cinema = [], veils = [], said = [];
+  ui.cinema = on => cinema.push(on);
+  ui.veil = (on, ms) => veils.push([on, ms]);
+  const sfx = [], hush = [];
+  game.sfx = n => sfx.push(n);
+  game.audio = { hush: on => hush.push(on) };
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push({ text, o: o || {}, busy: game.busy, beat: game.scene.beat, cut: game.scene.cut }); return say(text); };
+  const A = HE.Art;
+  HE.Art = null;   // 그림을 받기 전: 컷은 시나리오 cuts로 묶인다
+  try { await game.prologue(); } finally { HE.Art = A; }
+  const def = world.sc.flashbacks.prologue;
+  const lines = world.sc.prologue.filter(c => 'text' in c).map(c => c.text);
+  assert.equal(lines.length, def.cuts.length, '대사 수 = 컷 번호 수');
+  assert.deepEqual(said.map(s => s.text), lines);
+  assert.ok(said.every(s => s.o.head === '' && !s.o.memory), '머리 "기억"·흐린 서체 없음 (아직 기억이 아니다)');
+  assert.ok(said.every(s => s.o.auto >= 2800 && s.o.auto <= 7500), '줄마다 저절로 넘어가는 시간');
+  assert.ok(said.every(s => s.busy), '그동안 이동·메뉴를 받지 않는다');
+  const cutAt = said.filter(s => s.cut).map(s => s.beat);
+  assert.deepEqual(cutAt, def.cuts.map((c, i) => i > 0 && c !== def.cuts[i - 1] ? i + 1 : 0).filter(Boolean), '컷 번호가 바뀌는 줄에서만 화면 전체 전환');
+  assert.ok(!lines.some(t => /\{(name|sex)\}|이름 미상|성별 미상/.test(t)), '차트 전이라 이름·성별 없음');
+  assert.equal(cinema[0], true);
+  assert.equal(cinema.at(-1), false);
+  assert.deepEqual(veils[0], [true, 0], '타이틀에서 바로 검은 화면');
+  assert.deepEqual(veils.at(-1), [false, 0]);
+  assert.deepEqual([game.scene, game.busy, game.inPrologue], [null, false, false]);
+  assert.deepEqual(hush, [true, false], '병원 드론은 프롤로그 동안 꺼진다');
+  assert.deepEqual(sfx.filter(n => !n.startsWith('flashback')), Object.values(def.sfx), '시나리오가 줄마다 정한 소리 (이명·쓰러짐·사이렌)');
+  // 프롤로그가 없는 시나리오는 아무것도 하지 않는다
+  const P = world.sc.prologue;
+  delete world.sc.prologue;
+  try { cinema.length = 0; await game.prologue(); assert.deepEqual(cinema, []); } finally { world.sc.prologue = P; }
+});
+
+test('컷씬 생략 (개발용 비밀 스위치): 프롤로그는 건너뛰고, 회상은 전환 없이 곧바로 넘어가며, 켜는 순간 떠 있는 대사도 넘긴다', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = makeGame(world, 1, { skipCuts: true });
+  assert.equal(game.skipCuts, true, '시작 옵션 (주소 ?skip·#skip, 이 브라우저에 켜 둔 스위치)');
+  const cinema = [], veils = [], said = [], sfx = [];
+  ui.cinema = on => cinema.push(on);
+  ui.veil = (on, ms) => veils.push([on, ms]);
+  game.sfx = n => sfx.push(n);
+  await game.prologue();
+  assert.deepEqual([cinema, veils, game.busy], [[], [], false], '프롤로그를 건너뛴다');
+  // 회상: 대사는 곧바로 넘어가고(auto 1ms), 막은 바로(0ms), 줄마다 소리(심전도)는 내지 않는다. 그림을 기다리지도 않는다
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push(o || {}); return say(text); };
+  const A = HE.Art;
+  HE.Art = { flashback: () => null, flashbackPending: () => true, flashbackReady: () => new Promise(() => {}) };
+  try {
+    await HE.runScript(game, [{ flashback: 'procedure' }, { text: '하나' }, { text: '둘' }, { flashback: false }], { floor: '4F', letter: 'a' });
+  } finally { HE.Art = A; }
+  assert.deepEqual(said.map(o => [o.auto, o.head]), [[1, '기억'], [1, '기억']]);
+  assert.ok(veils.length && veils.every(v => v[1] === 0), '막은 천천히가 아니라 바로');
+  assert.deepEqual(sfx, ['flashback', 'flashback_end']);
+  // 회상 도중에 켜면 지금 떠 있는 대사를 넘긴다 (회상 밖의 대사는 그대로)
+  game.setSkipCuts(false);
+  let done = 0;
+  ui.modal = { say: true, done: () => done++ };
+  game.setSkipCuts(true);
+  assert.equal(done, 0, '회상이 아니면 넘기지 않는다');
+  game.setSkipCuts(false);
+  game.scene = { type: 'flashback', shot: 'gurney', beat: 1 };
+  game.setSkipCuts(true);
+  assert.equal(done, 1);
+  ui.modal = null; game.scene = null;
+});
+
+test('회상을 열 때 그 장면 그림이 아직 읽히는 중이면 검은 막 아래에서 기다린다 (임시 그림을 비추지 않는다)', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = newGame();
+  const said = [];
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push(text); return say(text); };
+  let ready, pending = true;
+  const A = HE.Art;
+  HE.Art = { flashback: () => null, flashbackPending: () => pending, flashbackReady: () => new Promise(res => { ready = () => { pending = false; res(); }; }) };
+  try {
+    const run = HE.runScript(game, [{ flashback: 'gurney' }, { text: '하나' }, { flashback: false }], { floor: '4F', letter: 'a' });
+    for (let i = 0; i < 5; i++) await new Promise(res => setImmediate(res));
+    assert.deepEqual(said, [], '그림을 읽는 동안 대사가 뜨지 않는다');
+    assert.equal(game.scene.type, 'flashback');
+    ready();
+    await run;
+    assert.deepEqual(said, ['하나']);
+  } finally { HE.Art = A; }
+});
+
+test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex}가 바뀐다', async () => {
+  const { game, ui } = newGame();
+  assert.equal(game.state.profile, null);
+  assert.equal(HE.profileText('{name} · {sex}', game.state), '이름 미상 · 성별 미상', '적기 전');
+  ui.profile = { name: '  한  유진 ', sex: 'F' };
+  await HE.runScript(game, [
+    { chart: 'patient' }, { text: '"{name}. {sex}."' }, { journal: { id: 'p', title: '차트', text: '이름 칸: {name}' } },
+  ], { floor: '4F', letter: 'a' });
+  assert.deepEqual(game.state.profile, { name: '한 유진', sex: 'F' });
+  assert.equal(ui.lines.at(-1), '"한 유진. 여성."');
+  assert.equal(game.state.journal.at(-1).text, '이름 칸: 한 유진');
+  assert.deepEqual(HE.cleanProfile({ name: '', sex: 'X', age: 24 }), { name: '', sex: null }, '비운 칸·이상한 값은 미상, 모르는 칸은 버린다');
+  assert.equal(HE.profileText('{name}, {sex}', { profile: { name: '', sex: 'M' } }), '이름 미상, 남성');
+  // 조건 {"profile": 칸}: 그 칸을 적었나
+  assert.equal(game.rules.cond({ profile: 'name' }), true);
+  game.state.profile = HE.cleanProfile({ name: '', sex: 'M' });
+  assert.deepEqual([game.rules.cond({ profile: 'name' }), game.rules.cond({ profile: 'sex' })], [false, true]);
+  // 성별은 셋: 남·여·미상. 미상은 '적었나'에 들지 않고, is로 가른다 (적기 전도 미상)
+  assert.deepEqual(HE.cleanProfile({ name: 'a', sex: 'U' }), { name: 'a', sex: 'U' });
+  assert.equal(HE.profileText('{sex}', { profile: { name: '', sex: 'U' } }), '성별 미상');
+  const isSex = s => ['M', 'F', 'U'].filter(v => game.rules.cond({ profile: 'sex', is: v })).join('') + (game.rules.cond({ profile: 'sex' }) ? '+' : '');
+  assert.equal(isSex(), 'M+');
+  game.state.profile = HE.cleanProfile({ name: '', sex: 'U' });
+  assert.equal(isSex(), 'U');
+  game.state.profile = null;
+  assert.equal(isSex(), 'U', '적기 전');
+  game.state.profile = HE.cleanProfile(ui.profile);
+  // 저장했다 불러와도 남는다
+  const { game: g2 } = newGame();
+  g2.setState(game.serialize());
+  assert.deepEqual(g2.state.profile, { name: '한 유진', sex: 'F' });
+});
+
+test('성별: 1층 화장실 거울과 바포메트가 차트의 성별(남·여·미상)을 쓴다', async () => {
+  const { game, ui } = newGame();
+  const mirror = async sex => { game.state.profile = sex === null ? null : HE.cleanProfile({ name: '', sex }); ui.lines.length = 0; await game.runEvent('1F', 'b'); return ui.lines.at(-1); };
+  assert.match(await mirror('M'), /차트에 적힌 대로의 남성/);
+  assert.match(await mirror('F'), /차트에 적힌 대로의 여성/);
+  assert.match(await mirror('U'), /아무것도 정해지지 않은 얼굴/);
+  assert.match(await mirror(null), /아무것도 정해지지 않은 얼굴/, '적기 전도 미상');
+  // 바포메트: 정문 앞 대사 다음 줄 (전투 전까지만 돌린다)
+  const r = world.sc.floors['1F'].events.r.do[0].then;
+  const at = r.findIndex(c => c.text === '"412번. 너는 아직 완성되지 않았다."');
+  const boss = async sex => { game.state.profile = HE.cleanProfile({ name: '', sex }); ui.lines.length = 0; await HE.runScript(game, [r[at + 1]], { floor: '1F', letter: 'r' }); return ui.lines.join(' '); };
+  assert.match(await boss('M'), /남자의 몸이라. …반쪽짜리 그릇/);
+  assert.match(await boss('F'), /여자의 몸이라. …반쪽짜리 그릇/);
+  assert.match(await boss('U'), /몸의 이름조차 적지 않았구나/);
+});
+
+test('이름을 되찾은 뒤: 4층 환자 명단의 검게 칠한 칸 아래 이름, 2층 회상 뒤 명단을 떠올림', async () => {
+  const { game, ui } = newGame();
+  await game.runEvent('4F', 'h');
+  assert.ok(!ui.lines.some(t => t.includes('펜 자국')), '이름을 되찾기 전에는 칠한 칸뿐');
+  assert.ok(game.rules.hasFlag('saw_patient_list'));
+  game.state.profile = HE.cleanProfile({ name: '한유진', sex: 'F' });
+  ui.lines.length = 0;
+  await game.runEvent('4F', 'h');
+  assert.ok(ui.lines.includes('명단을 비스듬히 기울이자 검은 칠 아래로 눌린 펜 자국이 비친다. …한유진.'), ui.lines.join('\n'));
+  game.state.profile = HE.cleanProfile({ name: '' });
+  ui.lines.length = 0;
+  await game.runEvent('4F', 'h');
+  assert.ok(!ui.lines.some(t => t.includes('펜 자국')), '이름 칸을 비워 두면 나오지 않는다');
+});
+
 test('소지품 칸과 다 쓴 열쇠, 단서 주제와 만나기 전 이름', async () => {
   const { game } = newGame();
   const R = game.rules, sc = world.sc;

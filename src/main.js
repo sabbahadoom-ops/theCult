@@ -42,6 +42,9 @@
       : encParam != null && encParam !== '' && isFinite(Number(encParam)) ? Math.max(0, Math.min(4, Number(encParam))) : null;
     const encMode = encOverride != null ? encModeOverride : options.encMode;
     const playtest = new HE.Playtest('he-playtest-v1:' + base);
+    // 컷씬 생략 (개발·시험용): ?skip 또는 #skip, 아니면 이 브라우저에 켜 둔 스위치 (S·K·I·P / 두 손가락 길게 — UI.toggleSkipCuts)
+    let skipCuts = params.has('skip') || root.location.hash === '#skip';
+    try { skipCuts = skipCuts || (root.localStorage && root.localStorage.getItem(HE.DEV_SKIP_KEY) === '1'); } catch (e) { /* 저장 막힘 */ }
     // 설정 메뉴에서 바뀔 수 있으므로 기록을 시작할 때 읽는다
     const ptMeta = () => ({
       scenario: base, encMode: encOverride != null ? encMode : options.encMode,
@@ -62,6 +65,7 @@
       hints: !!options.hints,
       playtest,
       saveStore: HE.makeSaveStore('he-save-v1:' + base),
+      skipCuts,
       onTitle: () => title(),
     });
     const renderer = new HE.Renderer(doc.getElementById('screen'), game);
@@ -93,9 +97,13 @@
       playing = false;
       if (!game.state || game.state.ended) game.newGame();
       playtest.pause();
+      ui.titleMode(true);   // 뒤의 1인칭 화면이 비치지 않게
       const choice = await ui.title(game.saveStore.exists());
       audio.init();
       audio.setFloor(game.state.floor, false);
+      // 프롤로그가 있으면 검은 막부터 바로 덮고 타이틀 바탕을 걷는다 (그 사이 병원 화면이 한 프레임도 보이지 않게)
+      if (choice !== 'continue' && world.sc.prologue && !game.skipCuts) ui.veil(true, 0);
+      ui.titleMode(false);
       if (choice === 'continue' && game.saveStore.exists()) {
         playtest.ensure(ptMeta());
         game.loadSaved();
@@ -104,6 +112,7 @@
         playtest.start(ptMeta());
         game.newGame();
         playing = true;
+        await game.prologue();   // 일상 → 쓰러짐 (입력 없이 저절로)
         await intro();
       }
       playing = true;

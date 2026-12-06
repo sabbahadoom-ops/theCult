@@ -38,6 +38,7 @@
       this.opts = opts;
       this.audio = opts.audio || null;
       this.animate = opts.animate !== false;
+      this.skipCuts = !!opts.skipCuts;   // 컷씬 생략 (개발·시험용 — setSkipCuts)
       // 랜덤 인카운트 배율 (0 = 끔, 0.5, 1 = 시나리오 그대로, 2). 설정·주소(?enc=)로 바꾼다.
       this.encounterRate = opts.encounterRate ?? (opts.encounters === false ? 0 : 1);
       // 인카운트 방식: 'random' = 걸을 때마다 확률로, 'symbol' = 돌아다니는 실루엣에 닿으면 (src/wander.js, 시험 중)
@@ -54,7 +55,7 @@
       this.busy = false;
       this.queued = null;
       this.inBattle = null;
-      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만)
+      this.scene = null;   // 계단·엘리베이터 장면 (이벤트가 도는 동안만), 회상 컷씬 { type: 'flashback', shot, t0, tCut, beat, tBeat, cut }
       this.doorFx = {};    // 문 열림 애니메이션 (화면 연출용, 저장하지 않음)
       this.approach = null;   // 조사한 NPC가 앞으로 다가오는 연출 { floor, letter, t0, endAt, door } (화면 연출용)
       this.wfx = {};          // 떠도는 실루엣의 움직임·사라짐 연출 (화면 연출용, 저장하지 않음)
@@ -72,6 +73,7 @@
         st.statPoints = st.lv - 1;
       }
       st.statPoints = st.statPoints || 0;
+      st.profile = st.profile ? HE.cleanProfile(st.profile) : null;   // 환자 기록이 생기기 전 세이브, 나이 칸이 있던 세이브
       st.equip = st.equip || { melee: null, gun: null };
       st.wanderers = st.wanderers || {};
       st.met = st.met || {};
@@ -517,8 +519,133 @@
         await HE.runScript(this, ev.do, { floor: fid, letter });
       } finally {
         if (scene && this.scene === scene) this.scene = null;
+        if (this.scene && this.scene.type === 'flashback') { this.scene = null; this.ui.veil && this.ui.veil(false, 0); }   // 끄지 않고 끝난 회상 (도주·엔딩으로 멈춤)
         this.notify();
       }
+    }
+
+    // 프롤로그 (시나리오 prologue — 새 게임에서 인트로 전에 한 번). 직접 조작이 시작되는 것이 곧 플레이어의 개입이므로
+    //   그 전의 일은 입력 없이 저절로 흘러간다: 대사는 저절로 넘어가고(회상 정의의 auto), 이동·메뉴·지도는 받지 않으며,
+    //   팔찌·상태 줄·조작 패드는 숨긴다(UI.cinema). 차트 전이라 이름·성별은 나오지 않는다 (검증기 check_prologue)
+    async prologue() {
+      const cmds = this.world.sc.prologue;
+      if (!Array.isArray(cmds) || !cmds.length || this.skipCuts) return;   // 컷씬 생략(개발용)이면 프롤로그를 건너뛴다
+      const ui = this.ui;
+      this.inPrologue = true;
+      this.busy = true;
+      if (ui.cinema) ui.cinema(true);
+      if (ui.veil) ui.veil(true, 0);   // 타이틀에서 바로 검은 화면으로 (병실이 먼저 비치지 않게)
+      if (this.audio && this.audio.hush) this.audio.hush(true);   // 아직 병원이 아니다: 드론 없이
+      try {
+        await HE.runScript(this, cmds, { floor: this.state.floor, letter: 'prologue' });
+      } finally {
+        if (this.scene && this.scene.type === 'flashback') this.scene = null;
+        if (ui.veil) ui.veil(false, 0);
+        if (ui.cinema) ui.cinema(false);
+        if (this.audio && this.audio.hush) this.audio.hush(false);
+        this.inPrologue = false;
+        this.busy = false;
+        this.notify();
+      }
+    }
+
+    // 회상 컷씬 (스크립트의 flashback 명령). spec: "장면" | { shot } 이면 켜고, false면 끈다.
+    //   켤 때도 끌 때도 화면 전체가 천천히 검게 꺼졌다가 다음 화면이 떠오른다 (fadeCut).
+    //   그 사이의 대사 한 줄마다 beat가 오르고 장면이 한 단계씩 바뀐다 (HE.Scenes.flashback, sayMemory)
+    async flashback(spec) {
+      const cur = this.scene && this.scene.type === 'flashback' ? this.scene : null;
+      if (!spec) {
+        if (!cur) return;
+        this.sfx('flashback_end');
+        await this.fadeCut(() => {
+          if (this.scene === cur) this.scene = cur.prev || null;
+          if (this.inPrologue && this.ui.cinema) this.ui.cinema(false);   // 프롤로그 끝: 검은 화면 아래에서 팔찌·상태 줄을 되돌린다
+        });
+        return;
+      }
+      const shot = typeof spec === 'string' ? spec : spec.shot;
+      this.sfx('flashback');
+      const def = (this.world.sc.flashbacks || {})[shot] || {};
+      await this.fadeCut(() => {
+        const t = now();
+        this.scene = { type: 'flashback', shot, t0: t, tCut: t, beat: 0, tBeat: 0, cut: false, prev: cur ? cur.prev : this.scene };
+        if (def.alarm) this.scene.alarm = def.alarm;   // 이 줄부터 경보 (붉은 색·찢김, 심전도 멎음)
+        if (def.white) this.scene.white = def.white;   // 이 줄에서 하얗게 바랜다
+        if (def.dark) this.scene.dark = def.dark;      // 이 줄에서 검게 꺼진다
+        if (def.memory === false) this.scene.memory = false;   // 기억이 아닌 장면 (프롤로그): 머리 "기억"·흐린 서체·바랜 색 없이
+        if (def.auto) this.scene.auto = true;          // 대사가 저절로 넘어간다 (입력 없음)
+        if (Array.isArray(def.cuts)) this.scene.cuts = def.cuts;   // 그림이 없을 때 줄을 컷으로 묶는다 (같은 수 = 같은 컷)
+        if (def.sfx && typeof def.sfx === 'object') this.scene.sfx = def.sfx;   // 줄마다 내는 소리 { "줄 번호": "이름" }
+      }, null, () => {   // 그 장면 그림이 아직 읽히는 중이면 검은 화면에서 기다린다 (다 읽은 때부터 천천히 당긴다)
+        const w = this.artWait(shot);
+        return w && w.then(() => { const s = this.scene; if (s && s.type === 'flashback' && s.shot === shot) s.t0 = s.tCut = now(); });
+      });
+    }
+
+    // 화면 전체를 천천히 검게 덮고(FLASH_FADE_OUT_MS) 그 사이에 swap()으로 화면을 바꾼 뒤, 잠깐 머물렀다(FLASH_HOLD_MS) 걷는다.
+    //   swap 뒤 lift()가 있으면 걷기 직전에 부른다 (다음 대사를 검은 화면 아래에 미리 띄운다). 입력으로 건너뛸 수 없다
+    //   hold()가 있으면 검은 동안 그것도 기다린다 (회상 그림 읽기)
+    async fadeCut(swap, lift, hold) {
+      await this.veil(true);
+      swap();
+      this.notify();
+      await Promise.all([this.pause(HE.FLASH_HOLD_MS), hold ? hold() : null]);
+      const r = lift ? lift() : undefined;
+      await this.veil(false);
+      return r;
+    }
+    veil(on) {
+      const ms = on ? HE.FLASH_FADE_OUT_MS : HE.FLASH_FADE_IN_MS;
+      if (this.ui.veil) this.ui.veil(on, this.cutAnim ? ms : 0);
+      return this.pause(ms);
+    }
+    pause(ms) { return this.cutAnim && ms > 0 ? new Promise(res => setTimeout(res, ms)) : Promise.resolve(); }
+    // 컷씬 전환을 천천히 보여 주나 (애니메이션 옵션이 켜져 있고 컷씬 생략이 꺼져 있을 때)
+    get cutAnim() { return this.animate && !this.skipCuts; }
+    // 회상 장면 그림이 아직 읽히는 중이면 다 읽힐 때까지 (길어야 FLASH_ART_WAIT_MS). 컷씬 생략 중에는 기다리지 않는다
+    artWait(shot) {
+      const A = HE.Art;
+      if (this.skipCuts || !A || !A.flashbackPending || !A.flashbackPending(shot)) return null;
+      return Promise.race([A.flashbackReady(shot), new Promise(res => setTimeout(res, HE.FLASH_ART_WAIT_MS))]);
+    }
+    // 컷씬 생략 (개발·시험용 비밀 기능 — UI.toggleSkipCuts: S·K·I·P 차례로 / 두 손가락 길게 누르기 / 주소 ?skip·#skip).
+    //   켜면 프롤로그는 건너뛰고, 회상은 화면 전환 없이 대사가 곧바로 넘어간다 (차트·선택지는 그대로 받는다).
+    //   회상 도중에 켜면 지금 떠 있는 대사도 바로 넘긴다
+    setSkipCuts(on) {
+      this.skipCuts = !!on;
+      const m = this.ui.modal;
+      if (on && this.scene && this.scene.type === 'flashback' && m && m.say && m.done) m.done();
+    }
+
+    // 회상 속 대사: 장면을 한 단계 넘기고 '기억'으로 띄운다. 그림(컷)이 바뀌는 줄이면 화면 전체가 꺼졌다 켜진 뒤에 뜬다
+    sayMemory(fb, text, o) {
+      o = Object.assign(fb.memory === false ? { head: '' } : { head: '기억', memory: true }, o);
+      if (fb.auto) o.auto = HE.autoLineMs(text);   // 저절로 넘어간다 (프롤로그 — 키는 받지 않는다)
+      if (this.skipCuts) o.auto = 1;               // 컷씬 생략: 곧바로 넘어간다
+      const next = fb.beat + 1;
+      const S = HE.Scenes;
+      const cut = fb.beat > 0 && !!S && !!S.cutKey && S.cutKey(fb.shot, fb.beat, fb) !== S.cutKey(fb.shot, next, fb);
+      const step = () => {
+        const t = now();
+        fb.beat = next; fb.tBeat = t; fb.cut = cut;
+        if (cut) fb.tCut = t;
+        const snd = S && S.beatSfx && !this.skipCuts ? S.beatSfx(fb) : null;
+        if (snd) this.sfx(snd);
+      };
+      if (!cut) { step(); this.notify(); return this.ui.say(text, o); }
+      // 대사는 검은 화면 아래에서 미리 띄우고, 화면이 다 걷힐 때까지 넘기지 못하게 한다
+      let said;
+      return this.fadeCut(step, () => { said = this.ui.say(text, Object.assign({ lockMs: this.cutAnim ? HE.FLASH_FADE_IN_MS : 0 }, o)); })
+        .then(() => said);
+    }
+
+    // 환자 기록 차트 (스크립트의 chart 명령): 이름·성별을 적어 state.profile에 둔다.
+    //   UI에 차트가 없으면(테스트) 지금 기록을 그대로 둔다
+    async chart(kind) {
+      const st = this.state;
+      const got = this.ui.chart ? await this.ui.chart(kind || 'patient', st.profile || {}) : st.profile;
+      st.profile = HE.cleanProfile(got);
+      this.notify();
     }
 
     resolveScene(spec, fid) {
@@ -533,8 +660,19 @@
     }
 
     // ---------------------------------------------------------------- 스크립트 훅
-    say(text, o) { this.queued = null; return this.ui.say(text, o); }
-    choose(prompt, options, o) { this.queued = null; return this.ui.choose(prompt, options, o || {}); }
+    say(text, o) {
+      this.queued = null;
+      text = HE.profileText(text, this.state);   // {name} {sex} — 환자 기록
+      const fb = this.scene && this.scene.type === 'flashback' ? this.scene : null;
+      if (fb) return this.sayMemory(fb, text, o);
+      return this.ui.say(text, o);
+    }
+    choose(prompt, options, o) {
+      this.queued = null;
+      // 회상 속 선택지(수술대 회상의 "손가락을 움직인다" 같은)도 머리 "기억"·흐린 글씨로
+      if (this.scene && this.scene.type === 'flashback' && this.scene.memory !== false) o = Object.assign({ head: '기억', memory: true }, o);
+      return this.ui.choose(HE.profileText(prompt, this.state), options, o || {});
+    }
 
     onGive(id, n) {
       const def = this.world.sc.items[id];

@@ -1,4 +1,5 @@
 // 계단·엘리베이터 장면. 계단 이벤트가 도는 동안 1인칭 화면 대신 보여 준다 (진여신전생의 계단 화면처럼).
+// 회상 컷씬(flashback 명령)도 여기서 그린다 — 아래 "회상 컷씬".
 // 이벤트의 scene: { "type": "stairs", "label": "비상계단 A", "up": 상태, "down": 상태 }
 //   상태 = "open" | "rubble"(잔해) | "shutter"(셔터) | "welded"(용접된 문) | "chain"(쇠사슬로 잠긴 문) | 없음
 // 엘리베이터 층 선택 때는 엔진이 { type: "elevator" } 장면을 쓴다.
@@ -365,6 +366,358 @@
     g.textAlign = 'left';
   }
 
+  // ---------------------------------------------------------------- 회상 컷씬 (되찾는 기억)
+  // 스크립트의 { "flashback": "장면" }이 켜고 { "flashback": false }가 끈다 (Game.flashback).
+  // 시간 t와 beat(회상 안에서 지나간 대사 수)로 다시 그린다 — 대사가 넘어갈 때마다 장면이 한 단계씩 바뀐다.
+  // 시나리오 flashbacks.<장면>.image가 있으면 그 그림을 천천히 당겨 보여 주고(배열이면 대사마다 다음 그림), 없으면 아래에서 그린다.
+  //   gurney     이송: 들것에 누워 올려다본 복도 천장, 지나가는 형광등
+  //   procedure  수술 준비: 수술등과 둘러선 마스크 쓴 얼굴들, 심전도, 검체 용기
+  //   anomaly    이상 반응: 같은 자리에서 몸이 움찔하고, 등불이 뿔 모양으로 번지고, 화면이 찢어지고, 하얗게
+  // 색은 렌더러(drawFlashback)가 바랜 기억처럼 다시 입힌다.
+  const FB_STEP = 50;   // 20fps로 끊어 그린다 (영사기처럼, 그리고 덜 그리게)
+  const fbc = { key: '', data: null };
+  const ease = k => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+  const since = (s, t) => (s.tBeat ? t - s.tBeat : 0);   // 지금 대사가 뜬 지 몇 ms
+  const appear = (s, t, n, ms) => (s.beat > n ? 1 : s.beat === n ? ease(since(s, t) / ms) : 0);   // n번째 대사와 함께 들어오는 것
+  function fbCtx() {
+    if (!fbc.g) {
+      const c = root.document.createElement('canvas');
+      c.width = W; c.height = H;
+      fbc.g = c.getContext('2d', { willReadFrequently: true });   // 프레임마다 getImageData로 읽는다
+    }
+    return fbc.g;
+  }
+  function ell(g, x, y, rx, ry, rot, fill) { g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); }
+  function rrect(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function glow(g, x, y, r, rgb, a) {
+    if (a <= 0) return;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
+  }
+  // 아래에서 올려다본 마스크 쓴 얼굴 (등을 등진 역광). rot: 정수리가 향하는 쪽, a: 불투명도, stare: 눈을 크게 뜸
+  function maskFace(g, x, y, r, rot, a, stare) {
+    if (a <= 0) return;
+    g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(rot);
+    ell(g, 0, r * 1.75, r * 1.5, r * 1.05, 0, 'rgb(30,40,40)');                      // 어깨 (수술복, 화면 밖으로)
+    ell(g, 0, r * 0.95, r * 0.42, r * 0.5, 0, 'rgb(26,28,28)');                       // 목
+    g.beginPath(); g.ellipse(0, 0, r * 0.78, r, 0, 0, Math.PI * 2); g.fillStyle = 'rgb(38,36,36)'; g.fill();
+    g.save(); g.clip();
+    g.fillStyle = 'rgb(62,84,82)'; g.fillRect(-r, -r * 1.1, r * 2, r * 0.82);       // 수술 모자 (정수리 쪽)
+    g.fillStyle = 'rgb(118,130,128)'; g.fillRect(-r, r * 0.04, r * 2, r * 1.2);       // 마스크 (턱 쪽) — 등을 등져 어둡다
+    g.strokeStyle = 'rgba(84,96,94,0.9)'; g.lineWidth = 1.2;
+    for (const yy of [0.28, 0.52, 0.74]) { g.beginPath(); g.moveTo(-r * 0.7, r * yy); g.lineTo(r * 0.7, r * yy); g.stroke(); }
+    g.restore();
+    const ey = -r * 0.13;
+    for (const sx of [-1, 1]) {
+      if (stare) {   // 놀라 크게 뜬 눈
+        ell(g, sx * r * 0.3, ey, r * 0.16, r * 0.1, 0, 'rgb(196,198,192)');
+        ell(g, sx * r * 0.3, ey, r * 0.05, r * 0.05, 0, 'rgb(10,10,12)');
+      } else {
+        ell(g, sx * r * 0.3, ey, r * 0.15, r * 0.055, 0, 'rgb(12,12,14)');
+        ell(g, sx * r * 0.3 + r * 0.04, ey - r * 0.015, r * 0.035, r * 0.025, 0, 'rgba(232,236,236,0.9)');
+      }
+    }
+    g.strokeStyle = 'rgba(236,236,220,0.7)'; g.lineWidth = 2.5;   // 등빛을 받은 정수리 테두리
+    g.beginPath(); g.ellipse(0, 0, r * 0.78, r, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+    g.restore();
+  }
+  // 장갑 낀 손 (오른쪽에서 들어온다)
+  function glove(g) {
+    g.fillStyle = 'rgb(150,176,190)';
+    rrect(g, 0, -20, 96, 40, 18); g.fill();
+    for (let i = 0; i < 3; i++) { rrect(g, -18, -18 + i * 12, 30, 10, 5); g.fill(); }
+    rrect(g, 6, -34, 12, 22, 6); g.fill();   // 엄지
+  }
+
+  // 이송: 들것에 누워 머리 쪽으로 밀려가며 올려다본 복도 천장. 형광등이 위에서 다가와 발치 쪽으로 지나가고, 바퀴가 덜컹거린다.
+  //   beat 2 마스크 쓴 사람이 왼쪽 위에서 들여다본다 · beat 3 손목에 번호 띠를 감는 장갑 낀 손
+  function shotGurney(g, s, t) {
+    const T = t / 1000;
+    const ph = (T % 0.92) / 0.92;
+    const jolt = ph < 0.1 ? Math.sin(ph / 0.1 * Math.PI) * 3.2 : 0;
+    g.save();
+    g.translate(Math.sin(T * 1.3) * 2, jolt);
+    const VX = 160, VY = -80, K = 300, U = 0.78, SPEED = 1.7, B = H + 30;
+    const yOf = d => VY + K / d;
+    g.fillStyle = 'rgb(52,58,56)'; g.fillRect(-20, -20, W + 40, H + 40);   // 양옆 벽
+    g.fillStyle = 'rgb(112,116,110)';                                       // 천장 (밤이라 형광등 사이는 어둑하다)
+    g.beginPath(); g.moveTo(VX, VY); g.lineTo(VX + U * (B - VY), B); g.lineTo(VX - U * (B - VY), B); g.closePath(); g.fill();
+    g.strokeStyle = 'rgb(118,124,118)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(VX, VY); g.lineTo(VX + U * (B - VY), B); g.moveTo(VX, VY); g.lineTo(VX - U * (B - VY), B); g.stroke();
+    g.strokeStyle = 'rgba(78,82,78,0.8)'; g.lineWidth = 1;   // 천장 판 줄눈: 가로줄은 다가오고, 세로줄은 소실점으로
+    for (let d = 0.9 - (T * SPEED) % 0.6; d < 8; d += 0.6) {
+      const y = yOf(d);
+      if (y > B || y < -4) continue;
+      const hw = U * (y - VY);
+      g.beginPath(); g.moveTo(VX - hw, y); g.lineTo(VX + hw, y); g.stroke();
+    }
+    for (const u of [-0.52, -0.26, 0.26, 0.52]) { g.beginPath(); g.moveTo(VX, VY); g.lineTo(VX + u * (B - VY), B); g.stroke(); }
+    let spill = 0;
+    for (let d = 2.3 - (T * SPEED) % 1.7; d < 8; d += 1.7) {   // 형광등 (d: 등의 가까운 끝)
+      const y1 = yOf(d + 0.5), y2 = Math.min(B, yOf(d));
+      if (y1 > B || y2 < -6) continue;
+      const w1 = 0.17 * (y1 - VY), w2 = 0.17 * (yOf(d) - VY);
+      g.fillStyle = 'rgb(66,70,66)';
+      g.beginPath(); g.moveTo(VX - w1 - 3, y1 - 2); g.lineTo(VX + w1 + 3, y1 - 2); g.lineTo(VX + w2 + 4, y2 + 2); g.lineTo(VX - w2 - 4, y2 + 2); g.closePath(); g.fill();
+      g.fillStyle = 'rgb(255,253,238)';
+      g.beginPath(); g.moveTo(VX - w1, y1); g.lineTo(VX + w1, y1); g.lineTo(VX + w2, y2); g.lineTo(VX - w2, y2); g.closePath(); g.fill();
+      const cy = (y1 + y2) / 2;
+      glow(g, VX, cy, 30 + (y2 - y1) * 1.6, '255,250,230', 0.32);
+      spill += Math.max(0, 1 - Math.abs(cy - 110) / 150) * 0.16;
+    }
+    if (spill > 0) { g.fillStyle = `rgba(255,252,236,${Math.min(0.16, spill)})`; g.fillRect(-20, -20, W + 40, H + 40); }
+    // 링거 팩 (오른쪽 위, 흔들린다)
+    g.save(); g.translate(234, -10); g.rotate(Math.sin(T * 1.9) * 0.08);
+    g.fillStyle = 'rgba(214,224,226,0.6)'; rrect(g, -14, 18, 28, 40, 6); g.fill();
+    g.strokeStyle = 'rgba(56,66,68,0.9)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 18); g.moveTo(0, 58); g.quadraticCurveTo(14, 130, -24, 250); g.stroke();
+    g.restore();
+    // 들것을 미는 사람 (오른쪽 가장자리, 역광)
+    const bob = Math.sin(T * 5.4) * 2;
+    ell(g, 316, 56 + bob, 40, 46, -0.2, 'rgba(22,26,28,0.96)');
+    g.fillStyle = 'rgba(22,26,28,0.96)';
+    g.beginPath(); g.moveTo(300, 94 + bob); g.quadraticCurveTo(262, 150, 272, B); g.lineTo(W + 30, B); g.lineTo(W + 30, 80); g.closePath(); g.fill();
+    // beat 2: 왼쪽 위에서 들여다보는 얼굴
+    const k2 = appear(s, t, 2, 700);
+    if (k2 > 0) maskFace(g, 84 - (1 - k2) * 70, 50 - (1 - k2) * 60, 46, Math.atan2(160 - 84, -(110 - 50)), k2, false);
+    // beat 3: 내 손목에 번호 띠를 감는 손
+    const k3 = appear(s, t, 3, 650);
+    if (k3 > 0) {
+      g.save(); g.translate(128, B + 20 - k3 * 64); g.rotate(-0.35);
+      g.fillStyle = 'rgb(150,132,118)'; rrect(g, -16, -96, 32, 130, 14); g.fill();     // 내 팔
+      g.fillStyle = 'rgb(238,238,230)'; g.fillRect(-18, -64, 36, 13);                  // 번호 띠
+      g.fillStyle = 'rgb(28,28,28)'; g.font = `bold 9px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('412', 0, -57);
+      g.restore();
+      g.save(); g.translate(W + 40 - k3 * 150, H - 40); g.rotate(-0.2); g.globalAlpha = 0.95; glove(g); g.restore();
+    }
+    g.restore();
+  }
+
+  // 심전도 모니터. lvl: 이상 반응 단계 (0 평소 · 2~3 빨라짐 · 4~ 흐트러짐)
+  function monitor(g, x, y, w, h, T, lvl) {
+    g.fillStyle = 'rgb(28,30,32)'; rrect(g, x - 4, y - 4, w + 8, h + 8, 4); g.fill();
+    g.fillStyle = 'rgb(8,18,12)'; g.fillRect(x, y, w, h);
+    const hr = lvl >= 4 ? 3.1 : lvl >= 2 ? 2.2 : 1.2, base = y + h * 0.62, amp = h * 0.45;
+    const shape = p => {
+      const f = p - Math.floor(p);
+      if (f < 0.08) return Math.sin(f / 0.08 * Math.PI) * 0.12;
+      if (f < 0.12) return (f - 0.08) / 0.04;
+      if (f < 0.16) return 1 - (f - 0.12) / 0.04 * 1.4;
+      if (f < 0.2) return -0.4 + (f - 0.16) / 0.04 * 0.4;
+      if (f > 0.34 && f < 0.48) return Math.sin((f - 0.34) / 0.14 * Math.PI) * 0.2;
+      return 0;
+    };
+    g.strokeStyle = 'rgb(120,240,150)'; g.lineWidth = 1.5;
+    g.beginPath();
+    for (let i = 0; i <= w; i += 1) {
+      const tt = T - (w - i) / 55;
+      let v = shape(tt * hr);
+      if (lvl >= 4) v += Math.sin(tt * 91) * 0.25 + Math.sin(tt * 37) * 0.3;
+      const yy = base - v * amp;
+      if (i === 0) g.moveTo(x + i, yy); else g.lineTo(x + i, yy);
+    }
+    g.stroke();
+    glow(g, x + w, base, 8, '120,240,150', 0.6);
+  }
+
+  // 수술대에 누워 올려다본 수술등과 둘러선 얼굴들 (정수리는 등 쪽, 마스크는 화면 가장자리 쪽).
+  //   procedure: beat 1 얼굴들이 들어온다 · 2~3 조금씩 다가온다 · 4 장갑 낀 손이 검체 용기를 들고 들어온다
+  //   anomaly:   beat 1 그대로 · 2 몸이 움찔(화면이 튀고 사슬 묶인 손가락이 움직인다), 얼굴들이 물러선다
+  //              3 들여다본다 · 4 경보, 등불이 뿔 모양으로 번진다 · 5 흐트러진다 · 6 하얗게 (렌더러가 white로)
+  function shotSurgery(g, s, t, anomaly) {
+    const T = t / 1000, sb = since(s, t), lvl = anomaly ? s.beat : 0;
+    let shake = 0;
+    if (anomaly && lvl === 2 && sb < 600) shake = (1 - sb / 600) * 8 * Math.sin(sb / 21);
+    if (lvl >= 5) shake += Math.sin(T * 47) * 1.6;
+    const zoom = 1 + 0.025 * Math.sin(T * 0.9) + (anomaly ? 0.05 : 0.012 * Math.min(s.beat, 4));
+    g.save();
+    g.translate(W / 2 + shake, H / 2 + shake * 0.4); g.scale(zoom, zoom); g.rotate(0.05 + Math.sin(T * 0.4) * 0.01); g.translate(-W / 2, -H / 2);
+    g.fillStyle = 'rgb(58,68,66)'; g.fillRect(-60, -60, W + 120, H + 120);   // 천장 판
+    g.strokeStyle = 'rgba(30,36,36,0.7)'; g.lineWidth = 1;
+    for (let x = -60; x < W + 60; x += 46) { g.beginPath(); g.moveTo(x, -60); g.lineTo(x, H + 60); g.stroke(); }
+    for (let y = -60; y < H + 60; y += 46) { g.beginPath(); g.moveTo(-60, y); g.lineTo(W + 60, y); g.stroke(); }
+    const LX = 160, LY = 96;
+    g.strokeStyle = 'rgb(34,38,40)'; g.lineWidth = 16;   // 수술등 팔
+    g.beginPath(); g.moveTo(LX + 30, LY - 40); g.lineTo(W + 60, -70); g.stroke();
+    let lamp = 1;
+    if (lvl >= 4) lamp = (Math.sin(T * 31) + Math.sin(T * 17.3)) > 0.4 ? 1 : 0.4;
+    ell(g, LX, LY, 74, 70, 0, 'rgb(30,34,36)');
+    ell(g, LX, LY, 66, 62, 0, 'rgb(112,118,114)');
+    const rot = lvl >= 4 ? T * 0.7 : 0.3;
+    for (let i = 0; i <= 6; i++) {
+      const a = rot + i / 6 * Math.PI * 2, r = i === 6 ? 0 : 40;
+      const bx = LX + Math.cos(a) * r, by = LY + Math.sin(a) * r * 0.94;
+      ell(g, bx, by, 15, 14, 0, 'rgb(64,68,66)');
+      ell(g, bx, by, 11.5, 11, 0, `rgb(${Math.round(255 * lamp)},${Math.round(252 * lamp)},${Math.round(236 * lamp)})`);
+    }
+    glow(g, LX, LY, 180, '255,250,232', 0.55 * lamp);
+    monitor(g, 10, 84, 70, 40, T, lvl);
+    if (lvl >= 4 && (T * 2.5) % 1 < 0.5) glow(g, 304, 18, 70, '255,40,30', 0.7);   // 경보등
+    // 둘러선 얼굴들
+    const show = anomaly ? 1 : appear(s, t, 1, 900);
+    const lean = anomaly ? (lvl >= 3 ? 1 : 0.6) : Math.min(1, 0.3 + 0.22 * s.beat);
+    const recoil = lvl === 2 ? Math.max(0, 1 - sb / 800) * 18 : 0;
+    for (const [fx, fy, r, ph] of [[44, 172, 46, 0], [280, 158, 50, 1.7], [232, 6, 40, 3.1], [74, 18, 36, 4.4]]) {
+      const dx = LX - fx, dy = LY - fy, dist = Math.hypot(dx, dy);
+      const pull = (lean * 18 - recoil) / dist;
+      const x = fx + dx * pull + Math.sin(T * 0.8 + ph) * 2, y = fy + dy * pull + Math.cos(T * 0.7 + ph) * 2;
+      maskFace(g, x, y, r * (0.9 + 0.1 * lean), Math.atan2(dx, -dy), show, lvl >= 3);
+    }
+    if (lvl >= 4) {   // 등 테두리 위쪽에서 솟아 바깥으로 휘어 내려가는 뿔 그림자 — 붉은 테를 두르고 k만큼 자란다 (얼굴들보다 앞에)
+      const k = lvl >= 5 ? 1 : ease(sb / 1400);
+      for (const sx of [-1, 1]) {
+        const P0 = [LX + sx * 50, LY - 50], Q = [LX + sx * 112, LY - 124], P1 = [LX + sx * 150, LY - 26];
+        const n = 24, tm = 0.25 + 0.75 * k, L = [], Rr = [];
+        for (let i = 0; i <= n; i++) {
+          const u = tm * i / n, a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+          const x = a * P0[0] + b * Q[0] + c * P1[0], y = a * P0[1] + b * Q[1] + c * P1[1];
+          const dx = 2 * (1 - u) * (Q[0] - P0[0]) + 2 * u * (P1[0] - Q[0]), dy = 2 * (1 - u) * (Q[1] - P0[1]) + 2 * u * (P1[1] - Q[1]);
+          const len = Math.hypot(dx, dy) || 1, w = 15 * (1 - u * 0.93);
+          L.push([x - dy / len * w, y + dx / len * w]); Rr.push([x + dy / len * w, y - dx / len * w]);
+        }
+        g.beginPath();
+        L.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        for (let i = Rr.length - 1; i >= 0; i--) g.lineTo(Rr[i][0], Rr[i][1]);
+        g.closePath();
+        g.fillStyle = 'rgba(16,10,10,0.93)'; g.fill();
+        g.strokeStyle = `rgba(214,64,44,${0.8 * k})`; g.lineWidth = 2; g.stroke();
+        g.strokeStyle = 'rgba(70,40,36,0.8)'; g.lineWidth = 1;   // 뿔의 마디
+        for (let i = 3; i < n; i += 3) { g.beginPath(); g.moveTo(L[i][0], L[i][1]); g.lineTo(Rr[i][0], Rr[i][1]); g.stroke(); }
+      }
+      for (const sx of [-1, 1]) glow(g, LX + sx * 20, LY - 18, 18, '255,60,40', 0.8 * k);   // 등 두 개가 붉게 — 눈처럼
+    }
+    if (!anomaly) {   // beat 4: 검체 용기를 든 손 — 유리 속 검은 것이 붉게 숨 쉰다
+      const k = appear(s, t, 4, 900);
+      if (k > 0) {
+        g.save(); g.translate(W + 80 - k * 150, 122); g.rotate(-0.15);
+        glove(g);
+        g.fillStyle = 'rgba(204,216,218,0.55)'; rrect(g, -38, -44, 42, 74, 8); g.fill();
+        ell(g, -17, -4, 12, 21, 0.2, 'rgb(22,18,20)');
+        glow(g, -17, -4, 28, '170,40,30', 0.3 + 0.2 * Math.sin(T * 3));
+        g.fillStyle = 'rgb(70,74,76)'; g.fillRect(-40, -50, 46, 8);
+        g.restore();
+      }
+    } else {          // 수술대 사슬에 묶인 내 손 — beat 2부터 손가락이 움직인다
+      const tw = lvl >= 2 ? Math.max(0, Math.sin(T * (lvl >= 5 ? 19 : 7))) : 0;
+      g.save(); g.translate(150, H + 62); g.rotate(-0.12);
+      g.fillStyle = 'rgb(176,156,140)'; rrect(g, -17, -100, 34, 130, 15); g.fill();
+      for (let i = 0; i < 4; i++) {
+        const len = 12 + 14 * tw;
+        g.save(); g.translate(-12 + i * 8, -98); g.rotate((i - 1.5) * 0.12 - tw * 0.25);
+        rrect(g, -3.5, -len, 7, len + 4, 3.5); g.fill(); g.restore();
+      }
+      g.strokeStyle = 'rgb(56,58,60)'; g.lineWidth = 3;
+      for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(-32 + i * 10, -74 + (i % 2) * 2, 6, 4, 0, 0, Math.PI * 2); g.stroke(); }
+      g.restore();
+    }
+    g.restore();
+  }
+
+  // 시나리오가 준 그림: 화면을 채우고 천천히 당긴다 (대사마다 조금 더)
+  function shotImage(g, art, s, t) {
+    // 컷이 떠오른 때부터 천천히 당긴다 (같은 그림에 대사가 넘어가면 조금 더)
+    const k = 1.04 + 0.05 * Math.min(1, (t - (s.tCut || s.t0)) / 14000) + 0.012 * s.beat;
+    const sc = Math.max(W / art.w, H / art.h) * k, w = art.w * sc, h = art.h * sc;
+    g.drawImage(art.canvas, (W - w) / 2 + Math.sin(t / 2000) * 2, (H - h) / 2, w, h);
+  }
+  // 경보·흰빛이 드는 줄: 시나리오 flashbacks.<장면>.alarm·white (Game.flashback이 장면에 옮긴다).
+  //   없으면 엔진 그림의 이상 반응 순서 (4줄부터 경보, 6줄에 흰빛), 다른 장면은 없음
+  function fxBeats(s) {
+    const anomaly = s.shot === 'anomaly';
+    return { alarm: s.alarm || (anomaly ? 4 : Infinity), white: s.white || (anomaly ? 6 : Infinity), dark: s.dark || Infinity };
+  }
+  // 프롤로그 임시 장면 (그림을 받기 전) — 일상에서 쓰러짐까지, 1인칭. 컷 번호는 시나리오 flashbacks.prologue.cuts
+  //   1 퇴근길 지하철 창  2 손에 든 휴대폰  3 해 질 녘 건널목  4 갈라지는 건널목(이명·어지럼)  5 바닥에서 본 길 (멀어지는 휴대폰)
+  function city(g, T, k) {   // 해 질 녘 하늘과 건물 윤곽
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.62);
+    sky.addColorStop(0, 'rgb(64,58,92)'); sky.addColorStop(0.6, 'rgb(196,120,96)'); sky.addColorStop(1, 'rgb(232,170,118)');
+    g.fillStyle = sky; g.fillRect(-40, -40, W + 80, H * 0.62 + 40);
+    let x = -40, i = 0;
+    while (x < W + 40) {
+      const w = 26 + ((i * 37) % 30), h = 50 + ((i * 53) % 70);
+      g.fillStyle = 'rgb(40,38,52)'; g.fillRect(x, H * 0.62 - h, w, h);
+      g.fillStyle = 'rgba(255,214,150,0.75)';
+      for (let wy = H * 0.62 - h + 6; wy < H * 0.62 - 6; wy += 9) for (let wx = x + 4; wx < x + w - 4; wx += 7) if (((wx * 7 + wy * 3 + i) % 5) < 2) g.fillRect(wx, wy, 3, 4);
+      x += w + 2; i++;
+    }
+    g.fillStyle = 'rgb(70,68,74)'; g.fillRect(-40, H * 0.62, W + 80, H);   // 길
+    g.fillStyle = 'rgba(230,226,214,0.85)';                               // 건널목 줄무늬 (원근)
+    for (let n = 0; n < 7; n++) {
+      const y0 = H * 0.66 + n * n * 2.2 + n * 6, y1 = y0 + 4 + n * 1.4, s0 = 0.55 + n * 0.08;
+      g.beginPath(); g.moveTo(W / 2 - W * s0 / 2 * k, y0); g.lineTo(W / 2 + W * s0 / 2 * k, y0); g.lineTo(W / 2 + W * (s0 + 0.04) / 2 * k, y1); g.lineTo(W / 2 - W * (s0 + 0.04) / 2 * k, y1); g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgb(30,30,36)'; g.fillRect(W * 0.8, H * 0.28, 4, H * 0.4);   // 신호등
+    rrect(g, W * 0.8 - 8, H * 0.2, 20, 26, 3); g.fill();
+    ell(g, W * 0.8 + 2, H * 0.2 + 8, 5, 5, 0, 'rgb(230,60,50)'); glow(g, W * 0.8 + 2, H * 0.2 + 8, 22, '255,80,60', 0.35 + 0.1 * Math.sin(T * 3));
+    for (let p = 0; p < 5; p++) { g.fillStyle = 'rgba(28,26,34,0.9)'; const px = 40 + p * 52 + (p % 2) * 9, py = H * 0.6; ell(g, px, py - 34, 6, 7, 0, 'rgba(28,26,34,0.9)'); rrect(g, px - 10, py - 27, 20, 34, 6); g.fill(); }
+  }
+  function shotPrologue(g, s, t) {
+    const T = t / 1000, cuts = s.cuts || [], cut = cuts.length ? cuts[Math.min(Math.max(1, s.beat), cuts.length) - 1] : Math.max(1, s.beat);
+    const inCut = s.tCut ? t - s.tCut : 0;   // 이 컷이 뜬 지 몇 ms (같은 컷의 여러 줄에 걸쳐 이어진다)
+    g.save();
+    if (cut === 1 || cut === 2) {   // 지하철 안: 창밖으로 흘러가는 불빛, 손잡이, 앉은 사람들의 윤곽
+      g.fillStyle = 'rgb(58,60,66)'; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgb(18,20,30)'; g.fillRect(20, 30, W - 40, 90);
+      for (let n = 0; n < 9; n++) { const x = ((n * 71 - T * 260) % (W + 120) + W + 120) % (W + 120) - 60; g.fillStyle = `rgba(255,${200 + (n % 3) * 20},150,0.8)`; g.fillRect(x, 50 + (n % 4) * 14, 46, 2); }
+      g.strokeStyle = 'rgb(150,152,156)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 22); g.lineTo(W, 22); g.stroke();
+      for (let n = 0; n < 6; n++) { const x = 30 + n * 52; g.beginPath(); g.moveTo(x, 22); g.lineTo(x, 34); g.stroke(); g.lineWidth = 2; g.beginPath(); g.ellipse(x, 40, 5, 6, 0, 0, Math.PI * 2); g.stroke(); g.lineWidth = 3; }
+      for (let n = 0; n < 4; n++) { const x = 50 + n * 72; ell(g, x, 146, 15, 17, 0, 'rgb(34,34,40)'); rrect(g, x - 26, 160, 52, 70, 14); g.fillStyle = 'rgb(34,34,40)'; g.fill(); }
+      g.fillStyle = 'rgb(84,80,78)'; g.fillRect(0, 196, W, 30);
+      if (cut === 2) {   // 손에 든 휴대폰: 짧게 떨고, 말풍선 하나 (글자는 읽히지 않게)
+        g.fillStyle = 'rgba(10,10,14,0.55)'; g.fillRect(0, 0, W, H);
+        const sh = since(s, t) < 500 ? Math.sin(since(s, t) / 18) * 2 : 0;
+        g.translate(sh, 0);
+        rrect(g, 116, 40, 88, 170, 10); g.fillStyle = 'rgb(20,20,24)'; g.fill();
+        rrect(g, 122, 48, 76, 150, 6); g.fillStyle = 'rgb(214,222,236)'; g.fill();
+        glow(g, 160, 120, 110, '200,215,255', 0.28);
+        rrect(g, 130, 96, 52, 22, 8); g.fillStyle = 'rgb(255,255,255)'; g.fill();
+        g.fillStyle = 'rgb(150,156,170)'; g.fillRect(136, 103, 38, 3); g.fillRect(136, 109, 24, 3);
+      }
+    } else if (cut === 3 || cut === 4) {   // 건널목. 4는 갈라지고 기울어진다 (이명·어지럼)
+      if (cut === 4) {
+        const k = ease(inCut / 6000), r = (0.05 + 0.02 * Math.sin(T * 1.7)) * (0.6 + 0.4 * k);
+        g.translate(W / 2, H / 2); g.rotate(r); g.translate(-W / 2, -H / 2);
+        g.globalAlpha = 1; city(g, T, 1);
+        g.globalAlpha = 0.45; g.translate(8 + 6 * Math.sin(T * 2.3), 3); city(g, T, 1.04);
+        g.globalAlpha = 1;
+      } else city(g, T, 1);
+    } else {   // 5 바닥에서 본 길: 옆으로 누운 화면, 지나가는 발들, 멀어지는 휴대폰
+      g.translate(W / 2, H / 2); g.rotate(-Math.PI / 2 + 0.08); g.translate(-H / 2, -W / 2);
+      const w = H, h = W;
+      g.fillStyle = 'rgb(86,82,92)'; g.fillRect(-40, -40, w + 80, h * 0.55 + 40);
+      g.fillStyle = 'rgb(62,62,68)'; g.fillRect(-40, h * 0.55, w + 80, h);
+      for (let n = 0; n < 4; n++) { const x = ((n * 67 + T * 40) % (w + 80)) - 40; g.fillStyle = 'rgb(26,24,30)'; g.fillRect(x, h * 0.2, 9, h * 0.36); g.fillRect(x + 16, h * 0.24, 9, h * 0.32); }
+      const d = ease(inCut / 12000);   // 네 줄에 걸쳐 천천히 멀어진다
+      rrect(g, w * 0.4 + d * 60, h * 0.7 - d * 30, 16 - d * 6, 28 - d * 10, 3); g.fillStyle = 'rgb(200,210,230)'; g.fill();
+      glow(g, w * 0.4 + d * 60 + 8, h * 0.7 - d * 30 + 14, 30, '200,215,255', 0.3 * (1 - d));
+    }
+    g.restore();
+  }
+  // 그림도 그리는 법도 없는 장면: 흰 안개
+  function shotBlank(g, s, t) {
+    g.fillStyle = 'rgb(150,154,150)'; g.fillRect(0, 0, W, H);
+    glow(g, W / 2, H / 2 + Math.sin(t / 900) * 8, 150, '255,255,250', 0.6);
+  }
+  // 가로로 찢어진 띠 (이상 반응)
+  function tear(data, t, amt) {
+    let seed = (((t / FB_STEP) | 0) * 7919) >>> 0;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
+    for (let n = 0; n < 7; n++) {
+      const y0 = Math.floor(rnd() * H), h = 2 + Math.floor(rnd() * 10), dx = Math.round((rnd() - 0.5) * amt);
+      if (!dx) continue;
+      for (let y = y0; y < Math.min(H, y0 + h); y++) {
+        const row = data.subarray(y * W * 4, (y + 1) * W * 4);
+        if (dx > 0) row.copyWithin(dx * 4, 0, (W - dx) * 4); else row.copyWithin(0, -dx * 4, W * 4);
+      }
+    }
+  }
+
   HE.Scenes = {
     get(s) {
       const key = JSON.stringify(s);
@@ -377,6 +730,52 @@
       else drawStairs(g, s);
       cache[key] = g.getImageData(0, 0, W, H).data;
       return cache[key];
+    },
+    // 회상 컷씬 한 프레임: { data, tint, sat, white } — 색·흰빛은 렌더러가 입힌다
+    flashback(s, t) {
+      const key = `${s.shot}|${Math.floor(t / FB_STEP)}|${s.beat}`;
+      if (fbc.key !== key) {
+        const g = fbCtx();
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        const art = HE.Art && HE.Art.flashback ? HE.Art.flashback(s.shot, s.beat) : null;
+        if (art) shotImage(g, art, s, t);
+        else if (HE.Art && HE.Art.flashbackPending && HE.Art.flashbackPending(s.shot)) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }   // 그림을 읽는 중: 임시 그림을 비추지 않는다
+        else if (s.shot === 'gurney') shotGurney(g, s, t);
+        else if (s.shot === 'procedure') shotSurgery(g, s, t, false);
+        else if (s.shot === 'anomaly') shotSurgery(g, s, t, true);
+        else if (s.shot === 'prologue') shotPrologue(g, s, t);
+        else shotBlank(g, s, t);
+        const img = g.getImageData(0, 0, W, H);
+        const { alarm, white: wb } = fxBeats(s);
+        // 찢김: 그림이 있으면 경보 줄은 살짝, 실패 줄은 조금 더, 흰빛 줄은 크게 (엔진 그림은 예전대로)
+        if (s.beat >= alarm) tear(img.data, t, art ? (s.beat >= wb ? 34 : s.beat >= wb - 1 ? 16 : 8) : s.beat >= wb - 1 ? 34 : 12);
+        fbc.key = key; fbc.data = img.data;
+      }
+      const { alarm, white: wb, dark: db } = fxBeats(s);
+      // 기억(회상)은 바랜 차가운 색, 기억이 아닌 장면(프롤로그 — memory: false)은 조금 눅은 제 색
+      let tint = s.memory === false ? [1.02, 0.99, 0.95] : [0.9, 0.98, 1.03], sat = s.memory === false ? 0.82 : 0.45, white = 0, dark = 0;
+      if (s.beat >= alarm) { tint = [1.07, 0.9, 0.88]; sat = 0.6; }
+      if (s.beat >= wb) white = ease(since(s, t) / 1000);
+      if (s.beat >= db) dark = ease(since(s, t) / 1600);
+      return { data: fbc.data, tint, sat, white, dark };
+    },
+    // 회상 속 n번째 대사의 컷. 앞 줄과 다르면 화면 전체가 꺼졌다 켜지며 넘어간다 (Game.sayMemory).
+    //   그림이 있으면 그림이 같은지(같은 파일은 같은 그림), 없으면 엔진이 줄마다 다르게 그리므로 줄마다 다른 컷
+    //   그림이 없고 장면에 cuts(시나리오 flashbacks.<장면>.cuts — 줄마다 컷 번호)가 있으면 같은 번호끼리 같은 컷
+    cutKey(shot, beat, s) {
+      const art = HE.Art && HE.Art.flashback ? HE.Art.flashback(shot, beat) : null;
+      if (art) return art;
+      const cuts = s && s.cuts;
+      if (cuts && cuts.length) return `${shot}@${cuts[Math.min(Math.max(1, beat), cuts.length) - 1]}`;
+      return `${shot}#${Math.max(1, beat)}`;
+    },
+    // 회상 속 대사가 넘어갈 때 내는 소리 (시나리오가 줄마다 정한 소리, 없으면 수술실 장면은 심전도 비프)
+    beatSfx(s) {
+      if (s.sfx && s.sfx[s.beat]) return s.sfx[s.beat];   // 시나리오 flashbacks.<장면>.sfx — 이 줄에서 내는 소리
+      if (s.shot === 'procedure') return 'monitor';
+      if (s.shot === 'anomaly') return s.beat < fxBeats(s).alarm ? 'monitor' : null;
+      return null;
     },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

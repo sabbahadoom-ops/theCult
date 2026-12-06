@@ -34,6 +34,7 @@ for (const m of Object.values(sc.monsters || {})) {
 for (const sp of Object.values(sc.sprites || {})) if (sp.image) artPaths.push(sp.image);
 for (const f of Object.values(sc.faces || {})) for (const k of ['image', 'open', 'end', 'top']) if (f[k]) artPaths.push(f[k]);   // 물건 그림 (앞면·연 모습·끝면·윗면)
 for (const d of Object.values(fx)) if (d && d.image) artPaths.push(d.image);   // 전투 연출 시트
+for (const f of Object.values(sc.flashbacks || {})) if (f && f.image) artPaths.push(...[].concat(f.image));   // 회상 컷씬 그림 (배열이면 대사마다)
 const images = {};
 for (const p of artPaths) {
   if (images[p]) continue;

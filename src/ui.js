@@ -4,6 +4,7 @@
   'use strict';
   const HE = root.HE;
   const CONFIRM = new Set(['Space', 'Enter', 'NumpadEnter', 'KeyZ', 'KeyF']);
+  const SKIP_SEQ = ['KeyS', 'KeyK', 'KeyI', 'KeyP'];   // 컷씬 생략 비밀 스위치 (toggleSkipCuts)
   const CANCEL = new Set(['Escape', 'KeyX', 'Backspace']);
   const UP = new Set(['ArrowUp', 'KeyW']);
   const DOWN = new Set(['ArrowDown', 'KeyS']);
@@ -19,7 +20,7 @@
       const $ = id => doc.getElementById(id);
       this.el = {
         stage: $('stage'), dialog: $('dialog'), head: $('dialog-head'), text: $('dialog-text'), choices: $('choices'), more: $('more'),
-        overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), flash: $('flash'), fade: $('fade'),
+        overlay: $('overlay'), toasts: $('toasts'), banner: $('banner'), flash: $('flash'), fade: $('fade'), veil: $('veil'),
         enemies: $('enemies'), map: $('map'), floorId: $('floor-id'), floorTitle: $('floor-title'), compass: $('compass'),
         hpBar: $('hp-bar'), hpMeter: $('hp-meter'), hpNum: $('hp-num'), lv: $('lv'), exp: $('exp'), keyitems: $('keyitems'),
         menu: $('menu'), menuBody: $('menu-body'), menuTabs: $('menu-tabs'), menuClose: $('menu-close'), plate: $('doorplate'),
@@ -79,19 +80,23 @@
       this.el.text.className = 'dialog-text' + (kind ? ' ' + kind : '');
     }
 
-    // o.head: 말하는 사람 (동료 대사면 이름), o.voice: 동료 목소리 서체
+    // o.head: 말하는 사람 (동료 대사면 이름), o.voice: 동료 목소리 서체, o.memory: 회상 속 대사 (흐린 서체)
+    // o.lockMs: 이만큼 지나야 넘길 수 있다 (회상 컷이 바뀌며 화면이 걷히는 동안)
     say(text, o = {}) {
       return new Promise(res => {
-        this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
-        this.setText(text, o.voice ? 'voice' : null);
+        this.showDialog(o.head ?? (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
+        this.setText(text, o.voice ? 'voice' : o.memory ? 'memory' : null);
         this.el.choices.hidden = true;
-        this.el.more.hidden = false;
-        const shown = now();
-        const m = {
-          key: code => { if (CONFIRM.has(code) && now() - shown > 120) done(); return true; },
-          click: () => { if (now() - shown > 120) done(); },
+        this.el.more.hidden = !!o.auto;
+        const shown = now(), lock = Math.max(120, o.lockMs || 0);
+        // o.auto(ms): 저절로 넘어가는 대사 (프롤로그) — 키·누름은 받기만 하고 넘기지 않는다. autoScale은 시험용 (e2e가 줄인다)
+        const m = o.auto ? { key: () => true, click: () => {} } : {
+          key: code => { if (CONFIRM.has(code) && now() - shown > lock) done(); return true; },
+          click: () => { if (now() - shown > lock) done(); },
         };
-        const done = () => { if (this.modal !== m) return; this.modal = null; this.hideDialogSoon(); res(); };
+        const done = () => { clearTimeout(timer); if (this.modal !== m) return; this.modal = null; this.hideDialogSoon(); res(); };
+        const timer = o.auto ? setTimeout(done, (lock + o.auto) * (this.autoScale ?? 1)) : null;
+        m.say = true; m.done = done;   // 컷씬 생략을 켜면 지금 줄을 바로 넘긴다 (Game.setSkipCuts)
         this.modal = m;
       });
     }
@@ -99,7 +104,7 @@
     choose(prompt, options, o = {}) {
       return new Promise(res => {
         this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
-        this.setText(prompt);
+        this.setText(prompt, o.memory ? 'memory' : undefined);
         this.el.more.hidden = true;
         const list = this.el.choices;
         list.hidden = false;
@@ -371,6 +376,101 @@
       return wait(this.options && !this.options.anim ? 30 : 240);
     }
 
+    // 프롤로그 동안: 팔찌(환자 번호)·층 이름·상태 줄·조작 패드·대사창의 No.412를 숨기고, 지도·메뉴 키를 받지 않는다
+    cinema(on) {
+      this.cinemaOn = !!on;
+      const app = this.doc.getElementById('app');
+      if (app) app.classList.toggle('cinema', !!on);
+    }
+
+    // 화면 전체(대사창·상태 줄까지)를 덮는 검은 막 — 회상 컷씬이 들고 나고 컷이 바뀔 때 (Game.fadeCut). ms 동안 천천히
+    //   이미 그 상태면 그대로 둔다 (덮는 중에 다시 '천천히 덮기'가 걸려 막이 0부터 다시 차오르지 않게).
+    //   ms 0은 그 자리에서 바로 — 스타일을 한 번 계산시켜 다음 전환이 거기서 시작하게 한다
+    veil(on, ms) {
+      const v = this.el.veil;
+      if (!v || v.classList.contains('on') === !!on) return;
+      v.style.transitionDuration = `${Math.max(0, ms || 0)}ms`;
+      v.classList.toggle('on', !!on);
+      if (!ms) void v.offsetWidth;
+    }
+
+    // 타이틀 화면: 뒤의 1인칭 화면이 비치지 않는 검은 바탕, 팔찌·상태 줄·패드·대사창도 숨긴다
+    titleMode(on) {
+      const app = this.doc.getElementById('app');
+      if (app) app.classList.toggle('titling', !!on);
+    }
+
+    // ---------------------------------------------------------------- 컷씬 생략 (개발·시험용 비밀 스위치)
+    //   키보드로 S·K·I·P를 2초 안에 차례로 치거나, 터치로 두 손가락을 1.2초 누르고 있으면 켜고 끈다 (input.js).
+    //   켜면 프롤로그를 건너뛰고, 회상은 막 없이 줄이 저절로 바로 넘어간다 (차트·선택지는 그대로 받는다). 이 브라우저에 기억
+    toggleSkipCuts() {
+      const g = this.game;
+      if (!g) return;
+      const on = !g.skipCuts;
+      g.setSkipCuts(on);
+      try { root.localStorage && root.localStorage.setItem(HE.DEV_SKIP_KEY, on ? '1' : '0'); } catch (e) { /* 저장 막힘 */ }
+      this.toast(on ? '컷씬 생략 켬 (개발용)' : '컷씬 생략 끔', 'note');
+      const mark = this.el.overlay && this.el.overlay.querySelector && this.el.overlay.querySelector('.dev-skip');
+      if (mark) mark.hidden = !on;
+    }
+
+    secretKey(code) {
+      const t = now(), buf = this.secretBuf = (this.secretBuf || []).filter(k => t - k.t < 2000);
+      buf.push({ code, t });
+      if (buf.length > SKIP_SEQ.length) buf.shift();
+      if (buf.length === SKIP_SEQ.length && buf.every((k, i) => k.code === SKIP_SEQ[i])) { this.secretBuf = []; this.toggleSkipCuts(); }
+    }
+
+    // 환자 기록 차트 (스크립트의 chart 명령 — 회상 속 수술 준비에서 간호사가 넘기는 차트).
+    //   이름·성별(남·여·미상)을 적는다. 비워 두면 '미상'. cur: 지금 기록 (state.profile)
+    chart(kind, cur = {}) {
+      return new Promise(res => {
+        const o = this.el.overlay;
+        o.hidden = false;
+        o.classList.add('chart-on');
+        this.el.banner.hidden = true;
+        this.showDialog('기억');
+        this.setText('차트에 적혀 있던 것을 떠올린다.', 'memory');
+        this.el.choices.hidden = true;
+        this.el.more.hidden = true;
+        o.innerHTML = `<form class="chart" autocomplete="off" novalidate>
+          <p class="chart-head"><span>수술 전 환자 기록</span><span>No. 0412</span></p>
+          <label class="chart-row"><span>이름</span><input name="name" maxlength="12" placeholder="이름" value="${esc(cur.name || '')}"></label>
+          <div class="chart-row" role="radiogroup" aria-label="성별"><span>성별</span>
+            <button type="button" class="sex" data-sex="M" role="radio">남</button><button type="button" class="sex" data-sex="F" role="radio">여</button><button type="button" class="sex" data-sex="U" role="radio">미상</button></div>
+          <p class="chart-row fixed"><span>의식</span>저하 <span class="stamp">적합 판정</span></p>
+          <button type="submit" class="btn primary">기록한다</button>
+        </form>`;
+        const f = o.querySelector('form');
+        const name = f.elements.name;
+        const sexBtns = [...f.querySelectorAll('button.sex')];
+        let sex = HE.SEX_KO[cur.sex] ? cur.sex : null;
+        const paint = () => sexBtns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.sex === sex)));
+        paint();
+        sexBtns.forEach(b => b.addEventListener('click', () => { sex = b.dataset.sex; paint(); this.audio && this.audio.play('cursor'); }));
+        const shown = now();
+        f.addEventListener('submit', e => {
+          e.preventDefault();
+          if (now() - shown < 300) return;
+          this.overlayKey = null;
+          o.hidden = true;
+          o.classList.remove('chart-on');
+          o.innerHTML = '';
+          this.setIdle();
+          res({ name: name.value, sex: sex || 'U' });   // 성별을 고르지 않으면 미상
+        });
+        // 입력 칸 밖(성별·기록한다 버튼)에서 받은 키. 글자는 입력 칸이 직접 받는다 (input.js)
+        this.overlayKey = code => {
+          const a = this.doc.activeElement;
+          if (code === 'Tab') return false;   // 브라우저가 다음 칸으로
+          if (code === 'Enter' || code === 'Space' || code === 'NumpadEnter') { if (a && a.tagName === 'BUTTON' && f.contains(a)) a.click(); else f.requestSubmit(); }
+          else if ((code === 'ArrowLeft' || code === 'ArrowRight') && sexBtns.includes(a)) { const i = sexBtns.indexOf(a) + (code === 'ArrowLeft' ? -1 : 1), b = sexBtns[Math.max(0, Math.min(sexBtns.length - 1, i))]; b.focus({ preventScroll: true }); b.click(); }
+          return true;
+        };
+        setTimeout(() => name.focus({ preventScroll: true }), 30);
+      });
+    }
+
     onFloorChange(game) {
       const fl = game.rules.floor;
       this.el.floorId.textContent = fl.id;
@@ -519,7 +619,8 @@
         `<p class="eyebrow">피험체 기록 · 병원 탈출</p>
          <h1>${esc(name)}</h1>
          <p>폐쇄 병동 격리실에서 눈을 떴다. 손목 이름표에는 번호 하나뿐이다.<br>1층 정문까지 내려가 병원을 빠져나가야 한다.</p>
-         <p class="small">소리가 납니다 · 메뉴 › 설정에서 끌 수 있어요</p>`,
+         <p class="small">소리가 납니다 · 메뉴 › 설정에서 끌 수 있어요</p>
+         <p class="small dev-skip"${this.game.skipCuts ? '' : ' hidden'}>컷씬 생략 켜짐 (개발용)</p>`,
         [{ label: '처음부터', value: 'new' }, { label: '이어하기', value: 'continue', disabled: !hasSave }],
       );
     }
@@ -746,6 +847,7 @@
       const fl = g.world.floors[st.floor];
       return `<dl>
         <dt>환자 번호</dt><dd>412</dd>
+        ${st.profile ? `<dt>환자 기록</dt><dd>${esc(HE.profileText('{name} · {sex}', st))}</dd>` : ''}
         <dt>레벨</dt><dd>${st.lv}</dd>
         <dt>HP</dt><dd>${st.hp} / ${st.maxHp}</dd>
         <dt>경험치</dt><dd>${st.exp}${next != null ? ` (다음 레벨까지 ${next - st.exp})` : ''}</dd>
@@ -868,12 +970,14 @@
 
     // ---------------------------------------------------------------- 키 처리 (소비했으면 true)
     handleKey(code) {
+      this.secretKey(code);
       if (this.overlayKey) return this.overlayKey(code);
       if (!this.el.menu.hidden) {
         if (code === 'Escape' || code === 'KeyI') { this.closeMenu(); return true; }
         return false;
       }
       if (this.modal) return this.modal.key(code);
+      if (this.cinemaOn) return true;   // 프롤로그: 지도·메뉴도 열지 않는다
       if (code === 'KeyM' || code === 'Tab') { this.toggleMap(); return true; }
       if (code === 'Escape' || code === 'KeyI') {
         if (!this.el.map.hidden) { this.closeMap(); return true; }

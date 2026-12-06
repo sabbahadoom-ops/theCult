@@ -15,6 +15,7 @@
   --font-display: "Song Myung", "Nanum Myeongjo", "Batang", serif;
   --font-body: "Gowun Batang", "Nanum Myeongjo", "Batang", "Noto Serif KR", serif;
   --font-mono: "Nanum Gothic Coding", "D2Coding", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-pen: "Nanum Pen Script", "Gowun Batang", cursive;   /* 회상 속 차트의 손글씨 */
   --font-sans: "Nanum Gothic", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Gulim", sans-serif;   /* 표지판 (문패) */
   --chrome: 360px;   /* 화면(뷰파인더) 말고 나머지가 차지하는 높이: 위 팔찌, 메시지 칸, 상태줄, 조작 */
 }
@@ -124,6 +125,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .flash.heal { background: var(--exit); opacity: 0.22; transition: none; }
 .fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 230ms ease; }
 .fade.on { opacity: 1; }
+/* 회상 컷씬: 화면 전체(대사창·상태 줄까지)를 덮는 검은 막. 들고 나고 컷이 바뀔 때 천천히 (Game.fadeCut — 길이는 스크립트가 정한다) */
+.veil { position: fixed; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; transition: opacity 1s ease-in-out; }
+.veil.on { opacity: 1; }
 
 .banner {
   position: absolute; left: 0; right: 0; top: 30%; margin: 0;
@@ -211,6 +215,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .dialog-text.warn { color: #7a4f00; font-weight: 700; }
 .dialog-text.good { color: #1f5e34; font-weight: 700; }
 .dialog-text.voice { color: #3d2f5a; }   /* 동료(간호사)의 말 */
+.dialog-text.memory { color: #4f5a5c; letter-spacing: 0.02em; }   /* 회상 속 대사 (flashback) */
 .more { position: absolute; right: 0.8em; bottom: 0.3em; font-size: 0.7em; color: #6d6656; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .choices { list-style: none; margin: 0.45em 0 0; padding: 0; display: grid; gap: 0.1em; }
@@ -312,6 +317,49 @@ kbd {
   font-family: var(--font-mono); font-size: 11px; color: var(--bone);
   border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; margin-right: 2px;
 }
+
+/* ---------------------------------------------------------------- 프롤로그 (UI.cinema — 아직 412번이 아니다: 화면과 대사만) */
+.app.cinema .topbar, .app.cinema .status, .app.cinema .pad, .app.cinema .keyhelp, .app.cinema .dialog-head { visibility: hidden; }
+
+/* ---------------------------------------------------------------- 환자 기록 차트 (chart 명령 — 회상 속 간호사의 클립보드)
+   회상 그림과 같은 바랜 기억의 톤: 차갑게 바랜 종이, 흐린 잉크, 가장자리가 장면에 번진다.
+   적는 글자는 볼펜 손글씨(Nanum Pen Script), 성별은 펜으로 동그라미. 흐릿하게 떠올랐다가 맺힌다 */
+.overlay.chart-on { background: radial-gradient(ellipse at 50% 50%, rgb(24 22 46 / 0.18), rgb(10 10 24 / 0.55)); }
+.chart {
+  --mem-paper: #b9b7c6; --mem-ink: #3e4258; --mem-faint: #6f7186; --mem-pen: #2c3561; --mem-red: #93606c;
+  width: min(22em, 100%); display: grid; gap: 0.45em; padding: 0.9em 1.1em 1em;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 1.55em, rgb(62 66 88 / 0.07) 1.55em calc(1.55em + 1px)),
+    radial-gradient(ellipse at 30% 20%, rgb(255 255 255 / 0.16), transparent 60%),
+    var(--mem-paper);
+  color: var(--mem-ink); text-align: left;
+  font-size: clamp(12px, 2.4cqw, 17px); border-radius: 2px;
+  box-shadow: 0 0 1.1em 0.55em rgb(185 183 198 / 0.4), 0 0 3em 1em rgb(120 118 160 / 0.16);   /* 가장자리가 장면에 번진다 */
+  opacity: 0.9;
+  transform: rotate(-1deg);
+  animation: chart-surface 900ms ease-out both;
+}
+@keyframes chart-surface { from { opacity: 0; filter: blur(4px); transform: rotate(-1deg) scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .chart { animation: none; } }
+.chart-head { display: flex; justify-content: space-between; margin: 0 0 0.2em; padding-bottom: 0.35em; border-bottom: 1px solid rgb(62 66 88 / 0.55);
+  font-family: var(--font-mono); font-size: 0.82em; letter-spacing: 0.12em; font-weight: 700; color: var(--mem-ink); }
+.chart-row { display: grid; grid-template-columns: 3.2em repeat(3, 1fr); align-items: center; gap: 0.4em; margin: 0; }
+.chart-row > span:first-child { font-family: var(--font-mono); font-size: 0.8em; color: var(--mem-faint); letter-spacing: 0.1em; }
+.chart-row input { grid-column: 2 / -1; min-width: 0; font-family: var(--font-pen); font-size: max(22px, 1.7em); line-height: 1.05; color: var(--mem-pen); text-shadow: 0 0 1px rgb(44 53 97 / 0.45);   /* 볼펜 잉크가 살짝 번진다 */
+  background: transparent; border: 0; border-bottom: 1px dashed rgb(62 66 88 / 0.45); border-radius: 0; padding: 0 0.1em; caret-color: var(--mem-pen); }
+.chart-row input::placeholder { color: rgb(62 66 88 / 0.35); }
+.chart-row input:focus-visible { outline: none; border-bottom: 1px solid var(--mem-pen); box-shadow: 0 6px 8px -6px rgb(44 53 97 / 0.45); }
+.chart-row button.sex { font-family: var(--font-mono); color: var(--mem-ink); border: 1px dashed rgb(62 66 88 / 0.4); background: transparent;
+  padding: 0.15em 0; border-radius: 2px; cursor: pointer; }
+.chart-row button.sex[aria-checked="true"] { color: var(--mem-pen); font-weight: 700; border: 2px solid var(--mem-pen); border-radius: 50%; transform: rotate(-3deg); }   /* 펜으로 동그라미 */
+.chart-row button.sex:focus-visible { outline: 1px dotted var(--mem-ink); outline-offset: 3px; }
+.chart-row.fixed { grid-template-columns: 3.2em auto 1fr; font-size: 0.92em; }
+.chart .stamp { justify-self: end; font-family: var(--font-mono); font-size: 0.72em; color: var(--mem-red); border: 1px solid var(--mem-red); padding: 0 0.4em;
+  transform: rotate(-4deg); opacity: 0.75; }
+.chart .btn { justify-self: end; margin-top: 0.2em; }
+.chart .btn.primary { background: transparent; color: var(--mem-ink); border: 1px solid rgb(62 66 88 / 0.6); }
+.chart .btn.primary:hover { background: rgb(62 66 88 / 0.1); border-color: var(--mem-ink); }
+.chart .btn:focus-visible { outline: 1px dotted var(--mem-ink); outline-offset: 3px; }
 
 /* ---------------------------------------------------------------- 메뉴 (진료 차트) */
 .menu {
@@ -421,3 +469,9 @@ kbd {
 .pt-json { width: 100%; height: 8em; margin-top: 0.4em; font-family: var(--font-mono); font-size: 11px; background: var(--panel); color: var(--bone); border: 1px solid var(--line); }
 .pt-msg { margin: 0.3em 0 0; font-size: 0.75em; color: var(--amber); min-height: 1em; }
 .card .pt-dl { font-family: var(--font-mono); }
+
+/* ---------------------------------------------------------------- 타이틀 (UI.titleMode — 뒤의 1인칭 화면이 비치지 않게, 팔찌·상태 줄·패드·대사창도 숨김) */
+.app.titling .topbar, .app.titling .status, .app.titling .pad, .app.titling .keyhelp, .app.titling .dialog { visibility: hidden; }
+.app.titling .overlay { background: radial-gradient(ellipse at 50% 40%, #111513, #000 75%); }
+.app.titling .toasts { z-index: 2; }   /* 비밀 스위치 알림이 타이틀 위에 보이게 */
+.card .dev-skip { color: var(--alarm); font-family: var(--font-mono); letter-spacing: 0.08em; }

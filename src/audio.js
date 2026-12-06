@@ -124,7 +124,7 @@
       const ng = c.createGain(); ng.gain.value = 0.5; this.noiseGain = ng;
       n.connect(this.droneFilter); this.droneFilter.connect(ng); ng.connect(this.drone);
       [this.osc1, this.osc2, this.osc3, n].forEach(o => o.start());
-      this.drone.gain.setTargetAtTime(0.16, c.currentTime, 1.5);
+      this.drone.gain.setTargetAtTime(this.hushed ? 0 : 0.16, c.currentTime, 1.5);
       this.applyDrone();
       this.decodeAll();
       // 심장 박동 버스 (낮은 HP). 드론 누르기는 받지 않고 먹먹함은 받는다
@@ -168,6 +168,11 @@
     }
 
     setFloor(fid, dark) { this.floor = fid; this.dark = !!dark; this.applyDrone(); }
+    // 병원 드론을 끈다 (프롤로그 — 아직 병원이 아니다). 끄면 천천히 되돌아온다
+    hush(on) {
+      this.hushed = !!on;
+      if (this.ctx) this.drone.gain.setTargetAtTime(on ? 0 : 0.16, this.ctx.currentTime, on ? 0.05 : 1.5);
+    }
     setMood(m) { this.mood = m; this.applyDrone(); }
 
     applyDrone() {
@@ -285,6 +290,23 @@
         case 'alert': this.tone(t, 196, 0.7, 'sawtooth', 0.045, 150); this.tone(t, 208, 0.7, 'sawtooth', 0.04, 156); this.noise(t, 0.4, 'bandpass', 500, 0.12, 4); break;   // 떠도는 것이 알아챘다
         case 'examine': case 'cursor': this.noise(t, 0.03, 'highpass', 3000, 0.06); break;
         case 'clue': this.tone(t, 330, 0.5, 'sine', 0.08, 300); this.tone(t + 0.12, 494, 0.7, 'sine', 0.06); break;   // 새 단서
+        case 'flashback':   // 회상에 들어갈 때: 높게 번지는 바람 소리와 내려앉는 두 음
+          this.noise(t, 0.9, 'bandpass', 2600, 0.1, 0.7);
+          this.tone(t, 1320, 1.0, 'sine', 0.05, 660); this.tone(t + 0.04, 990, 1.0, 'sine', 0.04, 495);
+          break;
+        case 'flashback_end': this.tone(t, 330, 0.7, 'sine', 0.05, 165); this.noise(t, 0.5, 'lowpass', 700, 0.08); break;   // 회상에서 나올 때
+        case 'monitor': this.tone(t, 1000, 0.12, 'sine', 0.09); break;   // 수술실 심전도 비프 (회상)
+        case 'tinnitus': {   // 이명 (프롤로그): 가늘고 높은 소리가 천천히 차올라 길게 남는다
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(5600, t); o.frequency.exponentialRampToValueAtTime(5200, t + 5);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 5.5);
+          o.connect(g); g.connect(this.out || this.master); o.start(t); o.stop(t + 5.6);
+          break;
+        }
+        case 'thud': this.tone(t, 64, 0.5, 'sine', 0.4, 38); this.noise(t, 0.25, 'lowpass', 380, 0.35); break;   // 쓰러짐 (프롤로그)
+        case 'siren':   // 아주 멀리서 울리는 사이렌 (프롤로그): 두 음이 오가며 먹먹하게
+          for (let i = 0; i < 4; i++) { this.tone(t + i * 0.9, 740, 0.45, 'triangle', 0.018, 700); this.tone(t + i * 0.9 + 0.45, 590, 0.45, 'triangle', 0.016, 560); }
+          break;
         case 'power': this.tone(t, 90, 0.3, 'sine', 0.3); this.noise(t, 0.12, 'lowpass', 500, 0.3); this.tone(t + 0.2, 120, 1.2, 'sawtooth', 0.03, 240); break;   // 발전기
         case 'battle':
           [110, 116.5, 155.6, 233].forEach(f => this.tone(t, f, 0.9, 'sawtooth', 0.07));

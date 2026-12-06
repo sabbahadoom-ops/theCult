@@ -54,6 +54,22 @@ function installBot(touch) {
   async function pump() {
     for (;;) {
       await sleep(40);
+      // 환자 기록 차트 (수술 준비 회상): 이름을 치고 성별을 고르고 기록한다
+      const chart = document.querySelector('#overlay form.chart');
+      if (chart) {
+        await sleep(350);
+        const name = chart.elements.name;
+        if (touch) name.focus();
+        name.value = '시험';
+        // 성별은 셋 (남·여·미상): 터치는 미상을 누르고, 키보드는 남에서 오른쪽 화살표 두 번
+        if (touch) chart.querySelector('button.sex[data-sex="U"]').click();
+        else { chart.querySelector('button.sex[data-sex="M"]').focus(); press('Space'); press('ArrowRight'); press('ArrowRight'); }
+        await sleep(60);
+        const ok = chart.querySelector('button[type=submit]');
+        if (touch) ok.click(); else { ok.focus(); press('Enter'); }
+        await sleep(100);
+        continue;
+      }
       if (ui.overlayKey || !ui.modal) continue;
       const list = ui.el.choices;
       await sleep(170); // UI의 오입력 방지 시간보다 길게
@@ -162,10 +178,61 @@ async function main() {
   await page.goto(url);
   await page.waitForFunction(() => window.__he && window.__he.ui.overlayKey);
   await page.evaluate(installBot, touch);
+  // 회상 컷씬: 장면이 켜진 동안 대사 머리가 '기억'인지(프롤로그는 머리 없음), 어떤 장면이 나왔는지 기록한다.
+  //   프롤로그는 팔찌·상태 줄·조작 패드가 숨은 채(시네마 모드)인지, 대사가 몇 줄 떴는지도
+  await page.evaluate(() => {
+    const { game, ui } = window.__he;
+    window.__fb = {};
+    const hidden = sel => { const el = document.querySelector(sel); return !el || getComputedStyle(el).visibility === 'hidden' || el.offsetParent === null; };
+    setInterval(() => {
+      const s = game.scene;
+      if (s && s.type === 'flashback' && s.beat > 0) {
+        const f = (window.__fb[s.shot] = window.__fb[s.shot] || { beats: 0, memoryHead: true, texts: [] });
+        f.beats = Math.max(f.beats, s.beat);
+        const head = ui.el.head && ui.el.head.textContent;
+        if (ui.modal && head && head !== (s.memory === false ? '' : '기억')) f.memoryHead = false;
+        const tx = ui.modal && ui.el.text.textContent;
+        if (tx && !f.texts.includes(tx)) f.texts.push(tx);
+        if (game.inPrologue) f.cinema = f.cinema !== false && hidden('.topbar') && hidden('.status') && hidden('#pad');
+      }
+    }, 30);
+  });
+  // 프롤로그는 대사가 저절로 넘어간다: 시험에서는 빨리 (줄마다 시간의 0.15배)
+  await page.evaluate(() => { window.__he.ui.autoScale = 0.15; });
   await page.waitForTimeout(500); // 타이틀 카드의 오입력 방지 시간
+  // 타이틀: 뒤의 1인칭 화면·팔찌가 비치지 않는다. 컷씬 생략 비밀 스위치(S·K·I·P)는 켜졌다 꺼진다 (켜 둔 채 시작하면 프롤로그가 없다)
+  const sk = async () => { for (const k of ['s', 'k', 'i', 'p']) await page.keyboard.press(k); return page.evaluate(() => [window.__he.game.skipCuts, !document.querySelector('#overlay .dev-skip').hidden]); };
+  const tl = await page.evaluate(() => [document.getElementById('app').classList.contains('titling'), getComputedStyle(document.querySelector('.topbar')).visibility]);
+  const sOn = await sk(), sOff = await sk();
+  if (tl.join() !== 'true,hidden' || sOn.join() !== 'true,true' || sOff.join() !== 'false,false') {
+    console.error('타이틀 화면·컷씬 생략 스위치', JSON.stringify({ tl, sOn, sOff })); process.exit(1);
+  }
+  // 시작을 누른 첫 프레임부터 병실 화면이 비치지 않아야 한다: 검은 막이 다 덮였거나 이미 프롤로그 장면 (연출을 끄면 막이 곧바로 걷힌다)
+  await page.evaluate(() => {
+    const o = document.getElementById('overlay'), v = document.getElementById('veil');
+    window.__startVeil = null;
+    const tick = () => { if (o.hidden) { const s = window.__he.game.scene; window.__startVeil = getComputedStyle(v).opacity === '1' ? 'veil' : s && s.type === 'flashback' ? 'scene' : getComputedStyle(v).opacity; return; } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
   if (touch) await page.tap('#overlay .btn.primary'); // 처음부터
   else await page.keyboard.press('Enter');
   await page.waitForFunction(() => !window.__he.ui.overlayKey, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__startVeil != null, null, { timeout: 5000 });
+  const sv = await page.evaluate(() => window.__startVeil);
+  if (sv !== 'veil' && sv !== 'scene') { console.error('시작 직후 병실 화면이 비친다 (막 불투명도)', sv); process.exit(1); }
+  console.log(`시작 첫 프레임: ${sv === 'veil' ? '검은 막' : '프롤로그 장면'}`);
+  // 프롤로그 (일상 → 쓰러짐): 입력 없이 끝까지. 봇이 그동안 확인 키를 계속 눌러도 줄이 넘어가지 않아야 한다
+  const p0 = Date.now();
+  await page.waitForFunction(() => window.__fb.prologue && !window.__he.game.inPrologue, null, { timeout: 90000 });
+  const pro = await page.evaluate(() => {
+    const sc = window.__he.world.sc, lines = sc.prologue.filter(c => 'text' in c).map(c => c.text);
+    return { f: window.__fb.prologue, lines: lines.length, min: lines.reduce((a, t) => a + window.HE.autoLineMs(t), 0) * 0.15, app: document.getElementById('app').className };
+  });
+  const pms = Date.now() - p0;
+  console.log(`프롤로그: ${pro.f.texts.length}/${pro.lines}줄, ${(pms / 1000).toFixed(1)}초 (최소 ${(pro.min / 1000).toFixed(1)}초), 시네마 ${pro.f.cinema}`);
+  if (pro.f.texts.length !== pro.lines || pro.f.beats !== pro.lines || !pro.f.cinema || !pro.f.memoryHead || pms < pro.min * 0.9 || /cinema/.test(pro.app)) {
+    console.error('프롤로그가 제대로 흐르지 않았다', JSON.stringify(pro)); process.exit(1);
+  }
   const t0 = Date.now();
   const steps = [
     ['examineAt', 11, 7], ['examineAt', 9, 11], ['examineAt', 5, 7], ['examineAt', 0, 2], ['examineAt', 9, 0], ['goto', 0, 5, '3층으로'],
@@ -208,6 +275,17 @@ async function main() {
   });
   console.log('그림:', art.map(([id, ok]) => `${id} ${ok ? 'PNG' : '임시'}`).join(', '));
   if (!art.length || art.some(([, ok]) => !ok)) { console.error('그림을 읽지 못했다'); process.exit(1); }
+  // 되찾는 기억 셋이 컷씬으로 나왔는지 (이송 → 수술 준비 → 이상 반응), 끝난 뒤에는 장면이 남지 않았는지
+  const fb = await page.evaluate(() => ({ seen: window.__fb, scene: window.__he.game.scene && window.__he.game.scene.type }));
+  console.log('회상 컷씬:', JSON.stringify(fb.seen));
+  const want = { gurney: 3, procedure: 6, anomaly: 11 };
+  if (Object.entries(want).some(([k, n]) => !fb.seen[k] || fb.seen[k].beats < n || !fb.seen[k].memoryHead) || fb.scene === 'flashback') {
+    console.error('회상 컷씬이 다 나오지 않았다'); process.exit(1);
+  }
+  // 수술 준비 회상의 차트에 적은 환자 기록이 남고, 화면 전체를 덮는 막은 걷혀 있다
+  const prof = await page.evaluate(() => ({ p: window.__he.game.state.profile, veil: document.getElementById('veil').classList.contains('on') }));
+  console.log('환자 기록:', JSON.stringify(prof.p));
+  if (!prof.p || prof.p.name !== '시험' || prof.p.sex !== 'U' || 'age' in prof.p || prof.veil) { console.error('환자 기록 차트가 제대로 적히지 않았다'); process.exit(1); }
   await page.screenshot({ path: path.join(ROOT, 'dist', 'e2e-ending.png') }).catch(() => {});
   console.log('엔딩 화면:', card);
   console.log(`걸린 시간 ${((Date.now() - t0) / 1000).toFixed(1)}초`);

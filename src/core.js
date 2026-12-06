@@ -25,6 +25,29 @@
     ENCOUNTER_COOLDOWN: 4, // 전투 직후 이만큼 걷는 동안은 랜덤 인카운트 없음
   };
 
+  // 회상 컷씬(flashback 명령)의 장면 전환: 화면 전체가 천천히 검게 꺼지고(FADE_OUT) 잠깐 머문 뒤(HOLD) 다음 화면이 떠오른다(FADE_IN).
+  //   회상에 들어갈 때, 회상 속 그림이 바뀔 때, 회상에서 나올 때. 건너뛸 수 없다 (ms)
+  HE.FLASH_FADE_OUT_MS = 900;
+  HE.FLASH_HOLD_MS = 350;
+  HE.FLASH_FADE_IN_MS = 1100;
+  HE.DEV_SKIP_KEY = 'he-dev-skip';   // 컷씬 생략 스위치를 기억하는 localStorage 키 (UI.toggleSkipCuts, 개발·시험용)
+  HE.FLASH_ART_WAIT_MS = 8000;   // 회상을 열 때 그 장면 그림이 다 읽힐 때까지 검은 화면에서 기다리는 최대 시간
+  // 저절로 넘어가는 대사(프롤로그 — 회상 정의의 auto)가 떠 있는 시간: 읽을 만큼, 글자 수에 따라
+  HE.autoLineMs = text => Math.max(2800, Math.min(7500, 1700 + 95 * String(text || '').length));
+
+  // 환자 기록 (chart 명령으로 적는 이름·성별, state.profile). 대사의 {name} {sex}가 이것으로 바뀐다
+  HE.SEX_KO = { M: '남성', F: '여성', U: '성별 미상' };   // 차트의 성별: 남·여·미상 (고르지 않고 적어도 미상)
+  HE.cleanProfile = function (p) {
+    p = p || {};
+    const name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    return { name, sex: HE.SEX_KO[p.sex] ? p.sex : null };
+  };
+  HE.profileText = function (text, st) {
+    if (typeof text !== 'string' || text.indexOf('{') < 0) return text;
+    const p = (st && st.profile) || {};
+    return text.replace(/\{(name|sex)\}/g, (_, k) => k === 'name' ? (p.name || '이름 미상') : (HE.SEX_KO[p.sex] || '성별 미상'));
+  };
+
   // 플레이어 기본 능력치. 전투 사양 확정 전 임시값.
   HE.PLAYER = {
     baseHp: 50,
