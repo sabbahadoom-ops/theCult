@@ -38,6 +38,7 @@
       this.opts = opts;
       this.audio = opts.audio || null;
       this.animate = opts.animate !== false;
+      this.skipCuts = !!opts.skipCuts;   // 컷씬 생략 (개발·시험용 — setSkipCuts)
       // 랜덤 인카운트 배율 (0 = 끔, 0.5, 1 = 시나리오 그대로, 2). 설정·주소(?enc=)로 바꾼다.
       this.encounterRate = opts.encounterRate ?? (opts.encounters === false ? 0 : 1);
       // 인카운트 방식: 'random' = 걸을 때마다 확률로, 'symbol' = 돌아다니는 실루엣에 닿으면 (src/wander.js, 시험 중)
@@ -528,7 +529,7 @@
     //   팔찌·상태 줄·조작 패드는 숨긴다(UI.cinema). 차트 전이라 이름·성별은 나오지 않는다 (검증기 check_prologue)
     async prologue() {
       const cmds = this.world.sc.prologue;
-      if (!Array.isArray(cmds) || !cmds.length) return;
+      if (!Array.isArray(cmds) || !cmds.length || this.skipCuts) return;   // 컷씬 생략(개발용)이면 프롤로그를 건너뛴다
       const ui = this.ui;
       this.inPrologue = true;
       this.busy = true;
@@ -575,31 +576,52 @@
         if (def.auto) this.scene.auto = true;          // 대사가 저절로 넘어간다 (입력 없음)
         if (Array.isArray(def.cuts)) this.scene.cuts = def.cuts;   // 그림이 없을 때 줄을 컷으로 묶는다 (같은 수 = 같은 컷)
         if (def.sfx && typeof def.sfx === 'object') this.scene.sfx = def.sfx;   // 줄마다 내는 소리 { "줄 번호": "이름" }
+      }, null, () => {   // 그 장면 그림이 아직 읽히는 중이면 검은 화면에서 기다린다 (다 읽은 때부터 천천히 당긴다)
+        const w = this.artWait(shot);
+        return w && w.then(() => { const s = this.scene; if (s && s.type === 'flashback' && s.shot === shot) s.t0 = s.tCut = now(); });
       });
     }
 
     // 화면 전체를 천천히 검게 덮고(FLASH_FADE_OUT_MS) 그 사이에 swap()으로 화면을 바꾼 뒤, 잠깐 머물렀다(FLASH_HOLD_MS) 걷는다.
     //   swap 뒤 lift()가 있으면 걷기 직전에 부른다 (다음 대사를 검은 화면 아래에 미리 띄운다). 입력으로 건너뛸 수 없다
-    async fadeCut(swap, lift) {
+    //   hold()가 있으면 검은 동안 그것도 기다린다 (회상 그림 읽기)
+    async fadeCut(swap, lift, hold) {
       await this.veil(true);
       swap();
       this.notify();
-      await this.pause(HE.FLASH_HOLD_MS);
+      await Promise.all([this.pause(HE.FLASH_HOLD_MS), hold ? hold() : null]);
       const r = lift ? lift() : undefined;
       await this.veil(false);
       return r;
     }
     veil(on) {
       const ms = on ? HE.FLASH_FADE_OUT_MS : HE.FLASH_FADE_IN_MS;
-      if (this.ui.veil) this.ui.veil(on, this.animate ? ms : 0);
+      if (this.ui.veil) this.ui.veil(on, this.cutAnim ? ms : 0);
       return this.pause(ms);
     }
-    pause(ms) { return this.animate && ms > 0 ? new Promise(res => setTimeout(res, ms)) : Promise.resolve(); }
+    pause(ms) { return this.cutAnim && ms > 0 ? new Promise(res => setTimeout(res, ms)) : Promise.resolve(); }
+    // 컷씬 전환을 천천히 보여 주나 (애니메이션 옵션이 켜져 있고 컷씬 생략이 꺼져 있을 때)
+    get cutAnim() { return this.animate && !this.skipCuts; }
+    // 회상 장면 그림이 아직 읽히는 중이면 다 읽힐 때까지 (길어야 FLASH_ART_WAIT_MS). 컷씬 생략 중에는 기다리지 않는다
+    artWait(shot) {
+      const A = HE.Art;
+      if (this.skipCuts || !A || !A.flashbackPending || !A.flashbackPending(shot)) return null;
+      return Promise.race([A.flashbackReady(shot), new Promise(res => setTimeout(res, HE.FLASH_ART_WAIT_MS))]);
+    }
+    // 컷씬 생략 (개발·시험용 비밀 기능 — UI.toggleSkipCuts: S·K·I·P 차례로 / 두 손가락 길게 누르기 / 주소 ?skip·#skip).
+    //   켜면 프롤로그는 건너뛰고, 회상은 화면 전환 없이 대사가 곧바로 넘어간다 (차트·선택지는 그대로 받는다).
+    //   회상 도중에 켜면 지금 떠 있는 대사도 바로 넘긴다
+    setSkipCuts(on) {
+      this.skipCuts = !!on;
+      const m = this.ui.modal;
+      if (on && this.scene && this.scene.type === 'flashback' && m && m.say && m.done) m.done();
+    }
 
     // 회상 속 대사: 장면을 한 단계 넘기고 '기억'으로 띄운다. 그림(컷)이 바뀌는 줄이면 화면 전체가 꺼졌다 켜진 뒤에 뜬다
     sayMemory(fb, text, o) {
       o = Object.assign(fb.memory === false ? { head: '' } : { head: '기억', memory: true }, o);
       if (fb.auto) o.auto = HE.autoLineMs(text);   // 저절로 넘어간다 (프롤로그 — 키는 받지 않는다)
+      if (this.skipCuts) o.auto = 1;               // 컷씬 생략: 곧바로 넘어간다
       const next = fb.beat + 1;
       const S = HE.Scenes;
       const cut = fb.beat > 0 && !!S && !!S.cutKey && S.cutKey(fb.shot, fb.beat, fb) !== S.cutKey(fb.shot, next, fb);
@@ -607,13 +629,13 @@
         const t = now();
         fb.beat = next; fb.tBeat = t; fb.cut = cut;
         if (cut) fb.tCut = t;
-        const snd = S && S.beatSfx ? S.beatSfx(fb) : null;
+        const snd = S && S.beatSfx && !this.skipCuts ? S.beatSfx(fb) : null;
         if (snd) this.sfx(snd);
       };
       if (!cut) { step(); this.notify(); return this.ui.say(text, o); }
       // 대사는 검은 화면 아래에서 미리 띄우고, 화면이 다 걷힐 때까지 넘기지 못하게 한다
       let said;
-      return this.fadeCut(step, () => { said = this.ui.say(text, Object.assign({ lockMs: this.animate ? HE.FLASH_FADE_IN_MS : 0 }, o)); })
+      return this.fadeCut(step, () => { said = this.ui.say(text, Object.assign({ lockMs: this.cutAnim ? HE.FLASH_FADE_IN_MS : 0 }, o)); })
         .then(() => said);
     }
 

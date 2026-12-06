@@ -740,6 +740,7 @@
         g.lineCap = 'round'; g.lineJoin = 'round';
         const art = HE.Art && HE.Art.flashback ? HE.Art.flashback(s.shot, s.beat) : null;
         if (art) shotImage(g, art, s, t);
+        else if (HE.Art && HE.Art.flashbackPending && HE.Art.flashbackPending(s.shot)) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }   // 그림을 읽는 중: 임시 그림을 비추지 않는다
         else if (s.shot === 'gurney') shotGurney(g, s, t);
         else if (s.shot === 'procedure') shotSurgery(g, s, t, false);
         else if (s.shot === 'anomaly') shotSurgery(g, s, t, true);

@@ -200,9 +200,27 @@ async function main() {
   // 프롤로그는 대사가 저절로 넘어간다: 시험에서는 빨리 (줄마다 시간의 0.15배)
   await page.evaluate(() => { window.__he.ui.autoScale = 0.15; });
   await page.waitForTimeout(500); // 타이틀 카드의 오입력 방지 시간
+  // 타이틀: 뒤의 1인칭 화면·팔찌가 비치지 않는다. 컷씬 생략 비밀 스위치(S·K·I·P)는 켜졌다 꺼진다 (켜 둔 채 시작하면 프롤로그가 없다)
+  const sk = async () => { for (const k of ['s', 'k', 'i', 'p']) await page.keyboard.press(k); return page.evaluate(() => [window.__he.game.skipCuts, !document.querySelector('#overlay .dev-skip').hidden]); };
+  const tl = await page.evaluate(() => [document.getElementById('app').classList.contains('titling'), getComputedStyle(document.querySelector('.topbar')).visibility]);
+  const sOn = await sk(), sOff = await sk();
+  if (tl.join() !== 'true,hidden' || sOn.join() !== 'true,true' || sOff.join() !== 'false,false') {
+    console.error('타이틀 화면·컷씬 생략 스위치', JSON.stringify({ tl, sOn, sOff })); process.exit(1);
+  }
+  // 시작을 누른 첫 프레임부터 병실 화면이 비치지 않아야 한다: 검은 막이 다 덮였거나 이미 프롤로그 장면 (연출을 끄면 막이 곧바로 걷힌다)
+  await page.evaluate(() => {
+    const o = document.getElementById('overlay'), v = document.getElementById('veil');
+    window.__startVeil = null;
+    const tick = () => { if (o.hidden) { const s = window.__he.game.scene; window.__startVeil = getComputedStyle(v).opacity === '1' ? 'veil' : s && s.type === 'flashback' ? 'scene' : getComputedStyle(v).opacity; return; } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
   if (touch) await page.tap('#overlay .btn.primary'); // 처음부터
   else await page.keyboard.press('Enter');
   await page.waitForFunction(() => !window.__he.ui.overlayKey, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__startVeil != null, null, { timeout: 5000 });
+  const sv = await page.evaluate(() => window.__startVeil);
+  if (sv !== 'veil' && sv !== 'scene') { console.error('시작 직후 병실 화면이 비친다 (막 불투명도)', sv); process.exit(1); }
+  console.log(`시작 첫 프레임: ${sv === 'veil' ? '검은 막' : '프롤로그 장면'}`);
   // 프롤로그 (일상 → 쓰러짐): 입력 없이 끝까지. 봇이 그동안 확인 키를 계속 눌러도 줄이 넘어가지 않아야 한다
   const p0 = Date.now();
   await page.waitForFunction(() => window.__fb.prologue && !window.__he.game.inPrologue, null, { timeout: 90000 });

@@ -36,6 +36,22 @@
       if (onKey(e.code, e.repeat)) e.preventDefault();
     });
 
+    // 컷씬 생략 비밀 스위치 (터치): 두 손가락을 1.2초 가만히 누르고 있으면 켜고 끈다 (키보드는 S·K·I·P — UI.secretKey)
+    let twoHold = null, twoAt = null;
+    const twoStop = () => { clearTimeout(twoHold); twoHold = null; twoAt = null; };
+    doc.addEventListener('touchstart', e => {
+      twoStop();
+      if (e.touches.length !== 2) return;
+      twoAt = [...e.touches].map(t => [t.clientX, t.clientY]);
+      twoHold = setTimeout(() => { twoStop(); ui.toggleSkipCuts(); }, 1200);
+    }, { passive: true });
+    doc.addEventListener('touchmove', e => {
+      if (!twoAt) return;
+      if (e.touches.length !== 2 || [...e.touches].some((t, i) => Math.hypot(t.clientX - twoAt[i][0], t.clientY - twoAt[i][1]) > 30)) twoStop();
+    }, { passive: true });
+    doc.addEventListener('touchend', twoStop, { passive: true });
+    doc.addEventListener('touchcancel', twoStop, { passive: true });
+
     // 터치 패드: 이동 버튼은 누르고 있으면 반복
     const pad = doc.getElementById('pad');
     if (!pad) return;

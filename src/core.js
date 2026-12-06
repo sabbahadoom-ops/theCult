@@ -30,6 +30,8 @@
   HE.FLASH_FADE_OUT_MS = 900;
   HE.FLASH_HOLD_MS = 350;
   HE.FLASH_FADE_IN_MS = 1100;
+  HE.DEV_SKIP_KEY = 'he-dev-skip';   // 컷씬 생략 스위치를 기억하는 localStorage 키 (UI.toggleSkipCuts, 개발·시험용)
+  HE.FLASH_ART_WAIT_MS = 8000;   // 회상을 열 때 그 장면 그림이 다 읽힐 때까지 검은 화면에서 기다리는 최대 시간
   // 저절로 넘어가는 대사(프롤로그 — 회상 정의의 auto)가 떠 있는 시간: 읽을 만큼, 글자 수에 따라
   HE.autoLineMs = text => Math.max(2800, Math.min(7500, 1700 + 95 * String(text || '').length));
 

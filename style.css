@@ -469,3 +469,9 @@ kbd {
 .pt-json { width: 100%; height: 8em; margin-top: 0.4em; font-family: var(--font-mono); font-size: 11px; background: var(--panel); color: var(--bone); border: 1px solid var(--line); }
 .pt-msg { margin: 0.3em 0 0; font-size: 0.75em; color: var(--amber); min-height: 1em; }
 .card .pt-dl { font-family: var(--font-mono); }
+
+/* ---------------------------------------------------------------- 타이틀 (UI.titleMode — 뒤의 1인칭 화면이 비치지 않게, 팔찌·상태 줄·패드·대사창도 숨김) */
+.app.titling .topbar, .app.titling .status, .app.titling .pad, .app.titling .keyhelp, .app.titling .dialog { visibility: hidden; }
+.app.titling .overlay { background: radial-gradient(ellipse at 50% 40%, #111513, #000 75%); }
+.app.titling .toasts { z-index: 2; }   /* 비밀 스위치 알림이 타이틀 위에 보이게 */
+.card .dev-skip { color: var(--alarm); font-family: var(--font-mono); letter-spacing: 0.08em; }

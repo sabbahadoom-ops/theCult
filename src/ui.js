@@ -4,6 +4,7 @@
   'use strict';
   const HE = root.HE;
   const CONFIRM = new Set(['Space', 'Enter', 'NumpadEnter', 'KeyZ', 'KeyF']);
+  const SKIP_SEQ = ['KeyS', 'KeyK', 'KeyI', 'KeyP'];   // 컷씬 생략 비밀 스위치 (toggleSkipCuts)
   const CANCEL = new Set(['Escape', 'KeyX', 'Backspace']);
   const UP = new Set(['ArrowUp', 'KeyW']);
   const DOWN = new Set(['ArrowDown', 'KeyS']);
@@ -95,6 +96,7 @@
         };
         const done = () => { clearTimeout(timer); if (this.modal !== m) return; this.modal = null; this.hideDialogSoon(); res(); };
         const timer = o.auto ? setTimeout(done, (lock + o.auto) * (this.autoScale ?? 1)) : null;
+        m.say = true; m.done = done;   // 컷씬 생략을 켜면 지금 줄을 바로 넘긴다 (Game.setSkipCuts)
         this.modal = m;
       });
     }
@@ -382,11 +384,41 @@
     }
 
     // 화면 전체(대사창·상태 줄까지)를 덮는 검은 막 — 회상 컷씬이 들고 나고 컷이 바뀔 때 (Game.fadeCut). ms 동안 천천히
+    //   이미 그 상태면 그대로 둔다 (덮는 중에 다시 '천천히 덮기'가 걸려 막이 0부터 다시 차오르지 않게).
+    //   ms 0은 그 자리에서 바로 — 스타일을 한 번 계산시켜 다음 전환이 거기서 시작하게 한다
     veil(on, ms) {
       const v = this.el.veil;
-      if (!v) return;
+      if (!v || v.classList.contains('on') === !!on) return;
       v.style.transitionDuration = `${Math.max(0, ms || 0)}ms`;
       v.classList.toggle('on', !!on);
+      if (!ms) void v.offsetWidth;
+    }
+
+    // 타이틀 화면: 뒤의 1인칭 화면이 비치지 않는 검은 바탕, 팔찌·상태 줄·패드·대사창도 숨긴다
+    titleMode(on) {
+      const app = this.doc.getElementById('app');
+      if (app) app.classList.toggle('titling', !!on);
+    }
+
+    // ---------------------------------------------------------------- 컷씬 생략 (개발·시험용 비밀 스위치)
+    //   키보드로 S·K·I·P를 2초 안에 차례로 치거나, 터치로 두 손가락을 1.2초 누르고 있으면 켜고 끈다 (input.js).
+    //   켜면 프롤로그를 건너뛰고, 회상은 막 없이 줄이 저절로 바로 넘어간다 (차트·선택지는 그대로 받는다). 이 브라우저에 기억
+    toggleSkipCuts() {
+      const g = this.game;
+      if (!g) return;
+      const on = !g.skipCuts;
+      g.setSkipCuts(on);
+      try { root.localStorage && root.localStorage.setItem(HE.DEV_SKIP_KEY, on ? '1' : '0'); } catch (e) { /* 저장 막힘 */ }
+      this.toast(on ? '컷씬 생략 켬 (개발용)' : '컷씬 생략 끔', 'note');
+      const mark = this.el.overlay && this.el.overlay.querySelector && this.el.overlay.querySelector('.dev-skip');
+      if (mark) mark.hidden = !on;
+    }
+
+    secretKey(code) {
+      const t = now(), buf = this.secretBuf = (this.secretBuf || []).filter(k => t - k.t < 2000);
+      buf.push({ code, t });
+      if (buf.length > SKIP_SEQ.length) buf.shift();
+      if (buf.length === SKIP_SEQ.length && buf.every((k, i) => k.code === SKIP_SEQ[i])) { this.secretBuf = []; this.toggleSkipCuts(); }
     }
 
     // 환자 기록 차트 (스크립트의 chart 명령 — 회상 속 수술 준비에서 간호사가 넘기는 차트).
@@ -587,7 +619,8 @@
         `<p class="eyebrow">피험체 기록 · 병원 탈출</p>
          <h1>${esc(name)}</h1>
          <p>폐쇄 병동 격리실에서 눈을 떴다. 손목 이름표에는 번호 하나뿐이다.<br>1층 정문까지 내려가 병원을 빠져나가야 한다.</p>
-         <p class="small">소리가 납니다 · 메뉴 › 설정에서 끌 수 있어요</p>`,
+         <p class="small">소리가 납니다 · 메뉴 › 설정에서 끌 수 있어요</p>
+         <p class="small dev-skip"${this.game.skipCuts ? '' : ' hidden'}>컷씬 생략 켜짐 (개발용)</p>`,
         [{ label: '처음부터', value: 'new' }, { label: '이어하기', value: 'continue', disabled: !hasSave }],
       );
     }
@@ -937,6 +970,7 @@
 
     // ---------------------------------------------------------------- 키 처리 (소비했으면 true)
     handleKey(code) {
+      this.secretKey(code);
       if (this.overlayKey) return this.overlayKey(code);
       if (!this.el.menu.hidden) {
         if (code === 'Escape' || code === 'KeyI') { this.closeMenu(); return true; }

@@ -471,6 +471,60 @@ test('프롤로그: 입력 없이 저절로 흘러가고(시네마 모드·자�
   try { cinema.length = 0; await game.prologue(); assert.deepEqual(cinema, []); } finally { world.sc.prologue = P; }
 });
 
+test('컷씬 생략 (개발용 비밀 스위치): 프롤로그는 건너뛰고, 회상은 전환 없이 곧바로 넘어가며, 켜는 순간 떠 있는 대사도 넘긴다', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = makeGame(world, 1, { skipCuts: true });
+  assert.equal(game.skipCuts, true, '시작 옵션 (주소 ?skip·#skip, 이 브라우저에 켜 둔 스위치)');
+  const cinema = [], veils = [], said = [], sfx = [];
+  ui.cinema = on => cinema.push(on);
+  ui.veil = (on, ms) => veils.push([on, ms]);
+  game.sfx = n => sfx.push(n);
+  await game.prologue();
+  assert.deepEqual([cinema, veils, game.busy], [[], [], false], '프롤로그를 건너뛴다');
+  // 회상: 대사는 곧바로 넘어가고(auto 1ms), 막은 바로(0ms), 줄마다 소리(심전도)는 내지 않는다. 그림을 기다리지도 않는다
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push(o || {}); return say(text); };
+  const A = HE.Art;
+  HE.Art = { flashback: () => null, flashbackPending: () => true, flashbackReady: () => new Promise(() => {}) };
+  try {
+    await HE.runScript(game, [{ flashback: 'procedure' }, { text: '하나' }, { text: '둘' }, { flashback: false }], { floor: '4F', letter: 'a' });
+  } finally { HE.Art = A; }
+  assert.deepEqual(said.map(o => [o.auto, o.head]), [[1, '기억'], [1, '기억']]);
+  assert.ok(veils.length && veils.every(v => v[1] === 0), '막은 천천히가 아니라 바로');
+  assert.deepEqual(sfx, ['flashback', 'flashback_end']);
+  // 회상 도중에 켜면 지금 떠 있는 대사를 넘긴다 (회상 밖의 대사는 그대로)
+  game.setSkipCuts(false);
+  let done = 0;
+  ui.modal = { say: true, done: () => done++ };
+  game.setSkipCuts(true);
+  assert.equal(done, 0, '회상이 아니면 넘기지 않는다');
+  game.setSkipCuts(false);
+  game.scene = { type: 'flashback', shot: 'gurney', beat: 1 };
+  game.setSkipCuts(true);
+  assert.equal(done, 1);
+  ui.modal = null; game.scene = null;
+});
+
+test('회상을 열 때 그 장면 그림이 아직 읽히는 중이면 검은 막 아래에서 기다린다 (임시 그림을 비추지 않는다)', async () => {
+  require('../src/scenes.js');
+  const { game, ui } = newGame();
+  const said = [];
+  const say = ui.say.bind(ui);
+  ui.say = async (text, o) => { said.push(text); return say(text); };
+  let ready, pending = true;
+  const A = HE.Art;
+  HE.Art = { flashback: () => null, flashbackPending: () => pending, flashbackReady: () => new Promise(res => { ready = () => { pending = false; res(); }; }) };
+  try {
+    const run = HE.runScript(game, [{ flashback: 'gurney' }, { text: '하나' }, { flashback: false }], { floor: '4F', letter: 'a' });
+    for (let i = 0; i < 5; i++) await new Promise(res => setImmediate(res));
+    assert.deepEqual(said, [], '그림을 읽는 동안 대사가 뜨지 않는다');
+    assert.equal(game.scene.type, 'flashback');
+    ready();
+    await run;
+    assert.deepEqual(said, ['하나']);
+  } finally { HE.Art = A; }
+});
+
 test('chart 명령: 환자 기록을 적고, 대사·단서의 {name} {sex}가 바뀐다', async () => {
   const { game, ui } = newGame();
   assert.equal(game.state.profile, null);
