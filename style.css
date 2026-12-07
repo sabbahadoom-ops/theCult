@@ -227,6 +227,15 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .choices li.sel { background: var(--paper-ink); color: var(--bone); }
 .choices li.sel .n { color: var(--amber); }
 .choices li.off { opacity: 0.4; }
+/* 처음 나온 특별 전투 명령 (인사·의례·봉인 …): 써 보기 전까지 호박색 테와 '새' 표시, 천천히 숨 쉬듯 */
+.choices li.new { border-color: var(--amber) !important; box-shadow: inset 0 0 0 1px var(--amber); }
+.choices li.new::after {
+  content: "새"; align-self: center; font-family: var(--font-sans); font-size: 0.6em; line-height: 1.5;
+  color: #15130f; background: var(--amber); border-radius: 2px; padding: 0 0.3em;
+}
+.choices li.new:not(.sel) { animation: fresh 1.6s ease-in-out infinite; }
+@keyframes fresh { 50% { background: rgba(210, 154, 60, 0.25); } }
+@media (prefers-reduced-motion: reduce) { .choices li.new { animation: none; } }
 .choices.row { grid-template-columns: repeat(auto-fit, minmax(4.6em, 1fr)); gap: 0.3em; }
 .choices.row li { justify-content: center; border: 1px solid #b9b09a; }
 .choices.grid2 { grid-template-columns: 1fr 1fr; gap: 0.25em; font-size: 0.86em; }

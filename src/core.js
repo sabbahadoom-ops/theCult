@@ -34,6 +34,10 @@
   HE.FLASH_ART_WAIT_MS = 8000;   // 회상을 열 때 그 장면 그림이 다 읽힐 때까지 검은 화면에서 기다리는 최대 시간
   // 저절로 넘어가는 대사(프롤로그 — 회상 정의의 auto)가 떠 있는 시간: 읽을 만큼, 글자 수에 따라
   HE.autoLineMs = text => Math.max(2800, Math.min(7500, 1700 + 95 * String(text || '').length));
+  // 처음 몇 번만 알려 주는 것: 조사 힌트에 키 이름("[Space]")은 물건을 이만큼 조사하기 전까지 (키보드만, UI.hintKey)
+  HE.HINT_KEY_UNTIL = 3;
+  // 전투 명령 중 기본(공격·사격·방어·관찰·교체·아이템·도주)이 아닌 것은 처음 써 보기 전까지 '새' 표시 (state.usedCmds, UI.battleCommand)
+  HE.BASIC_CMDS = new Set(['attack', 'shoot', 'defend', 'observe', 'swap', 'item', 'flee']);
 
   // 환자 기록 (chart 명령으로 적는 이름·성별, state.profile). 대사의 {name} {sex}가 이것으로 바뀐다
   HE.SEX_KO = { M: '남성', F: '여성', U: '성별 미상' };   // 차트의 성별: 남·여·미상 (고르지 않고 적어도 미상)

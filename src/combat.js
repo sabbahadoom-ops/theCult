@@ -565,7 +565,19 @@
         const before = e.hp;
         e.hp = Math.min(e.maxHp, e.hp + (p.regen || 0));
         await b.log(`${p.regenText.replace('{name}', e.name)} (HP +${e.hp - before})`, 'warn');
+        s.regens = (s.regens || 0) + 1;
+        await this.stuck(b, e);
       }
+    },
+    // 공격이 재생에 묻히는 게 보이면(stuck.after번째 재생) 아는 만큼 한 번 떠올린다 — 전투에 한 번, 갓파가 둘이어도.
+    //   clue: 단서(knowStates)를 읽었으면 수칙 한 줄 / known: 관찰·이전 전투로 앎 / none: 관찰하라는 뜻만
+    async stuck(b, e) {
+      const n = this.p(e).stuck;
+      if (!n || b.plateStuck || e.bs.regens < (n.after || 2)) return;
+      b.plateStuck = true;
+      const k = this.p(e).knowStates;
+      const text = k && b.rules.cond(k) ? n.clue : this.known(b, e) ? n.known : n.none;
+      if (text) await b.log(text, 'warn');
     },
   });
 

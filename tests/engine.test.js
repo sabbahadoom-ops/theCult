@@ -32,12 +32,11 @@ test('맞닿은 두 칸은 같은 경계를 본다', () => {
   }
 });
 
-test('시작 위치: 침대를 조사하면 머리핀을 한 번만 준다', async () => {
+test('시작 위치: 침대를 마주 보고 깨어나고, 조사하면 머리핀을 한 번만 준다', async () => {
   const { game, ui } = newGame();
   const st = game.state;
-  assert.deepEqual([st.floor, st.x, st.y, st.dir], ['4F', 11, 8, 'W']);
-  await game.perform('right'); // W → N
-  assert.equal(st.dir, 'N');
+  assert.deepEqual([st.floor, st.x, st.y, st.dir], ['4F', 11, 8, 'N']);
+  assert.equal(game.frontInfo(), 'object', '처음 화면에 침대 조사 힌트');
   await game.perform('examine');
   assert.equal(game.rules.count('hairpin'), 1);
   await game.perform('examine');
@@ -51,7 +50,10 @@ test('잠긴 문: 아이템이 없으면 막히고, 있으면 한 번 열린 뒤
   st.x = 10; st.y = 8; st.dir = 'W';
   await game.perform('fwd');
   assert.equal(st.x, 10);
-  assert.equal(ui.lines.at(-1), '문이 밖에서 잠겨 있다. 작은 열쇠 구멍이 보인다.');
+  assert.equal(ui.lines.at(-2), '문이 밖에서 잠겨 있다. 작은 열쇠 구멍이 보인다.');
+  assert.match(ui.lines.at(-1), /가늘고 단단한 것만/);
+  await game.perform('examine');   // 다시 부딪히면(조사해도) 침대 쪽으로 이끈다
+  assert.match(ui.lines.at(-1), /침대를 돌아본다/);
   game.rules.give('hairpin');
   await game.perform('fwd'); // 열기
   assert.equal(st.x, 10);
@@ -159,7 +161,6 @@ test('엘리베이터: 전원과 카드키가 있어야 층 선택, 도착하면
 
 test('세이브 후 불러오면 위치·플래그·소지품·자기 상태가 그대로다', async () => {
   const { game } = newGame();
-  await game.perform('right');
   await game.perform('examine');
   game.rules.setFlag('power_on');
   await game.save();
@@ -752,6 +753,12 @@ test('첫 갓파: 실험실 문 앞에서 관리 수칙 1·2번을 보게 되고
   assert.ok(R.hasFlag('know_kappa_plate'));
   assert.equal(R.hasFlag('know_kappa_pledge'), false, '3번(증서)은 소독실에');
   assert.match(st.journal.find(j => j.id === 'kappa_rules').title, /일부/);
+  assert.ok(ui.lines.some(l => l.startsWith('고개를 숙이지 말라니')), '수칙 2번 뒤 속생각');
+  // 첫 전투 바로 앞에서 자동 기록 — 쓰러져도 프롤로그부터 다시 하지 않는다
+  assert.ok(ui.toasts.includes('여기까지 자동으로 기록했다.'));
+  const auto = game.saveStore.read();
+  assert.deepEqual([auto.floor, auto.x, auto.y], ['4F', 9, 6]);
+  assert.ok(auto.selfs['4F:k:seen'], '불러와도 물웅덩이 문구는 다시 나오지 않는다');
   const seen = [];
   st.hp = st.maxHp = 999;
   game.ui.battleCommand = async b => { seen.push(b.commands().map(c => c.type)); return HE.autoBattleCommand(b); };
@@ -800,6 +807,28 @@ test('갓파: 접시에 물이 있으면 자기 차례마다 상처가 아문다
   ui.battleLog = async t => { if (t.includes('의 피해.') && hpAfterHit == null && game.inBattle) hpAfterHit = game.inBattle.enemies[0].hp; };
   await kappaBattle(game, [hit, look]);
   assert.ok(hpNextTurn > hpAfterHit, `재생 (${hpAfterHit} → ${hpNextTurn})`);
+});
+
+test('갓파: 공격이 재생에 묻히면(두 번째 재생) 아는 만큼 한 줄 떠올린다 — 전투에 한 번', async () => {
+  const stuck = world.sc.monsters.kappa.behavior.stuck;
+  const run = async setup => {
+    const { game, ui } = newGame(14);
+    setup(game.rules);
+    game.state.hp = game.state.maxHp = 999;
+    let n = 0;
+    game.ui.battleCommand = async () => (n++ < 6 ? { type: 'attack', target: 0 } : { type: 'flee' });
+    await game.battle(['kappa'], false);
+    const log = ui.lines.filter(l => l.startsWith('  [전투] '));
+    const regen = log.map((l, i) => (l.includes('상처가 아문다') ? i : -1)).filter(i => i >= 0);
+    return { log, regen };
+  };
+  for (const [setup, key] of [[R => R.setFlag('know_kappa_plate'), 'clue'], [R => R.learnMonster('kappa'), 'known'], [() => {}, 'none']]) {
+    const { log, regen } = await run(setup);
+    const at = log.map((l, i) => (l.endsWith(stuck[key]) ? i : -1)).filter(i => i >= 0);
+    assert.equal(at.length, 1, `${key}: 한 번`);
+    assert.ok(regen.length >= 3 && at[0] === regen[1] + 1, `${key}: 두 번째 재생 바로 뒤`);
+    for (const other of ['clue', 'known', 'none'].filter(k => k !== key)) assert.ok(!log.some(l => l.endsWith(stuck[other])), `${key}: ${other} 문구는 없다`);
+  }
 });
 
 test('갓파: 인사는 단서가 있으면 처음부터, 없으면 관찰한 뒤에 열린다', async () => {

@@ -22,7 +22,6 @@ test('오브젝트 지도 표시 종류: 대화하는 NPC는 사람, 아이템�
 test('조사하면 examined에, 렌더러가 그린 오브젝트는 seen에 남고, 세이브에 같이 저장된다', async () => {
   const { game } = makeGame(world);
   assert.deepEqual(game.state.seen, {});
-  await game.perform('right');      // 시작 칸에서 북쪽 침대를 본다
   await game.perform('examine');
   assert.equal(Object.keys(game.state.examined).length, 1);
   game.markSeen('4F', 'l');

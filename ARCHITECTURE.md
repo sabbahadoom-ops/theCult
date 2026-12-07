@@ -124,6 +124,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 | 떠도는 실루엣 | 아래 "떠도는 실루엣" | `src/wander.js` |
 | 데미지 바닥 | HP 1 아래로는 내려가지 않는다 | `Game.floorDamage` |
 | 게임 오버 | 마지막 기록에서 다시 / 처음 화면으로 | `UI.gameOver` |
+| 처음 안내 (2026-12-07, 사전 공개에서 침대 머리핀을 못 찾고 문에 막히거나, 갓파에게 공격만 하다 죽는 사람이 많아서) | 키보드면 조사 힌트에 키 이름 `[Space]` (물건을 `HE.HINT_KEY_UNTIL`=3개 조사하기 전까지, 터치는 패드에 조사 버튼). 기본(`HE.BASIC_CMDS`)이 아닌 전투 명령(인사·증서·향·의례·봉인 …)은 처음 써 보기 전까지 '새' 표시 (`state.usedCmds`, `choose`의 `fresh`, CSS `.choices li.new`). 시나리오 쪽: 침대를 마주 보고 깨어나고, 격리실 문에 부딪히면 침대 쪽으로 이끄는 말 (`doors.1.bump`), 첫 전투 앞 물웅덩이에서 자동 기록 (`{"save": "auto"}` — 알림만), 갓파 `behavior.stuck` | `UI.hintKey`, `UI.battleCommand`, `script.js` `save` |
 | 간호사 동행 | 싸우지는 않고 해설한다: 조사·층 진입·처음 보는 악마·해결 때 한마디(한 번씩), 전투가 끝나면 45%로 HP 6~12 회복. 엔딩 문장도 바뀐다 | `companions`, `Game.companionSay` |
 | 층의 적 레벨 | 적 HP·공격이 싸우는 층의 적 레벨(`floors.<층>.enemyLevel`)에 비례 (레벨마다 +15%·+12%). 플레이어 레벨은 따라가지 않는다 — 규칙을 풀어 얻은 경험치로 오른 레벨은 그대로 이득. 노가다로 죽여 올린 레벨은 바포메트 피의 원이 되갚는다 (2026-12-04, 그전에는 플레이어 레벨 비례) | `HE.enemyLevel`, `HE.PLAYER.enemyScale`, `Battle` |
 | 종류째 해결 | 규칙을 풀면(증서·몸통 숨기기·공양·암호) 그 종류가 다시 나타나지 않는다. 해결 경험치. 도감에 "해결" 도장 | `Game.resolveSpecies`, `state.resolved` |
@@ -195,7 +196,7 @@ runScript(명령들) → game.say / choose / battle / teleport / elevator / save
 
 - `intro`: 새 게임을 시작할 때 보여 줄 문구 배열.
 - `monsters.<id>.charge`: `{ every, mult, text, releaseText }` — every턴마다 힘을 모으고 다음 턴에 mult배 공격.
-- `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파), `solveCoagula`(바포메트), `neck`(로쿠로쿠비), `unmourned`(온모라키), `guard`(경비원) (시나리오 README의 해당 절).
+- `monsters.<id>.behavior`: 몬스터 고유 규칙. `type`으로 `HE.Behaviors`의 규칙을 고르고, 수치·문구·조건은 전부 데이터에 둔다. 지금은 `plate`(갓파), `solveCoagula`(바포메트), `neck`(로쿠로쿠비), `unmourned`(온모라키), `guard`(경비원) (시나리오 README의 해당 절). `plate`의 `stuck` { `after`, `clue`, `known`, `none` }: 공격이 재생에 묻혀 `after`번째로 아물 때, 아는 만큼 전투 기록에 한 줄 (단서 `knowStates`를 앎 / 관찰·이전 전투로 앎 / 모름) — 전투에 한 번.
 - `monsters.<id>.observe`: 관찰했을 때 덧붙일 문구 (일반 몬스터).
 - `monsters.<id>.image`, `imageCredit`: 정면 그림(시나리오 폴더 기준 경로의 배경 투명 PNG)과 출처. 부팅 때 `HE.Art.load`가 기다리지 않고 읽어서 보스 크기(192px 높이)로 미리 부드럽게 줄여 둔다 (렌더러가 가까운 점으로 뽑아서 원본 크기로 두면 하프톤이 자글거린다). 읽기 전이나 실패하면 `art.js` 임시 그림. 단일 파일 빌드는 그림을 data URI로 `HE_BUNDLE.images`에 넣는다. 검증기는 파일이 있는지 본다.
 - `monsters.<id>.images.<상태>`: 고유 규칙의 상태별 그림. 규칙이 `artState(e)`로 상태 이름을 알려 주고(`plate`: `full`/`dry`, `solveCoagula`: `solve`/`coagula`/`imbalance`), 렌더러는 `HE.Art.monster(id, 상태)`로 그림을 고른다. 그림이 바뀌면 `SWAP_MS`(450ms) 동안 위상이 다른 BAYER 문턱으로 두 그림의 점을 나눠 찍어 섞는다. 값이 배열이면(`flicker`) 그 그림들의 섞는 비율을 시간에 따라 출렁이게 하고 이따금 옆으로 3px 튄다 (바포메트 불균형).

@@ -85,7 +85,12 @@ function installBot(touch) {
         const text = ui.el.text.textContent;
         if (text.startsWith('누구를')) pick = Math.max(0, b.alive().indexOf(b.enemies[cmd.target]));
         else if (text.startsWith('무엇을')) pick = Math.max(0, HE.healItems(game.rules).indexOf(cmd.id));
-        else pick = Math.max(0, b.commands().findIndex(c => c.type === cmd.type));
+        else {
+          pick = Math.max(0, b.commands().findIndex(c => c.type === cmd.type));
+          // 처음 나온 특별 명령의 '새' 표시를 기록한다 (써 본 뒤에는 사라져야 한다)
+          const fresh = [...list.children].filter(li => li.classList.contains('new')).map(li => li.lastChild.textContent);
+          (window.__freshLog = window.__freshLog || []).push({ fresh, pick: cmd.type });
+        }
       } else if (ui.el.text.textContent.startsWith('능력치')) {
         pick = statPicks++ % labels.length;   // 레벨업 점수는 돌아가며 골고루
       } else {
@@ -233,6 +238,11 @@ async function main() {
   if (pro.f.texts.length !== pro.lines || pro.f.beats !== pro.lines || !pro.f.cinema || !pro.f.memoryHead || pms < pro.min * 0.9 || /cinema/.test(pro.app)) {
     console.error('프롤로그가 제대로 흐르지 않았다', JSON.stringify(pro)); process.exit(1);
   }
+  // 처음 화면: 침대를 마주 보고 깨어나 조사 힌트가 뜬다 (키보드는 키 이름까지)
+  const wantHint = touch ? '무언가 있다 ▸ 조사' : '무언가 있다 ▸ 조사 [Space]';
+  await page.waitForFunction(w => { const { game, ui } = window.__he; return !ui.modal && !game.busy && ui.el.text.textContent === w; }, wantHint, { timeout: 15000 })
+    .catch(async () => { console.error('처음 화면 조사 힌트', JSON.stringify(await page.evaluate(() => [window.__he.ui.el.text.textContent, window.__he.game.state.dir]))); process.exit(1); });
+  console.log(`처음 화면 힌트: ${wantHint}`);
   const t0 = Date.now();
   const steps = [
     ['examineAt', 11, 7], ['examineAt', 9, 11], ['examineAt', 5, 7], ['examineAt', 0, 2], ['examineAt', 9, 0], ['goto', 0, 5, '3층으로'],
@@ -263,6 +273,12 @@ async function main() {
   const pt = await page.evaluate(() => { const s = window.__he.game.playtest.snapshot(); return { floors: Object.keys(s.floors), battles: s.totals.battles, bow: s.commands.bow || 0, clues: s.clues.length, ending: s.ending && s.ending.id }; });
   console.log('플레이 기록:', JSON.stringify(pt));
   if (!/플레이 시간/.test(card) || pt.floors.length !== 4 || pt.ending !== 'escape') { console.error('플레이 기록이 비었다'); process.exit(1); }
+  // 처음 나온 특별 명령은 '새' 표시가 붙고, 한 번 쓰면 다시 붙지 않는다 (첫 갓파의 인사)
+  const fl = await page.evaluate(() => window.__freshLog || []);
+  const bowAt = fl.findIndex(m => m.pick === 'bow');
+  const freshBow = fl.slice(0, bowAt + 1).some(m => m.fresh.includes('인사')), staleBow = fl.slice(bowAt + 1).some(m => m.fresh.includes('인사'));
+  console.log(`'새' 표시: ${[...new Set(fl.flatMap(m => m.fresh))].join(', ') || '없음'} (인사를 쓴 뒤 다시 붙음: ${staleBow})`);
+  if (bowAt < 0 || !freshBow || staleBow) { console.error('특별 명령의 새 표시', JSON.stringify(fl.slice(0, 12))); process.exit(1); }
   // 시나리오에 적힌 그림(몬스터 기본·상태별, 빌보드)은 PNG로 바뀌어 있어야 한다 (임시 그림 그대로면 실패)
   const art = await page.evaluate(() => {
     const sc = window.__he.world.sc, A = window.HE.Art, out = [];

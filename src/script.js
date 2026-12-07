@@ -69,7 +69,9 @@
     } else if ('heal' in c) {
       game.healAll();
     } else if ('save' in c) {
+      // true: 단말기·공중전화에서 고른 기록 / "auto": 처음 막히기 쉬운 곳 앞의 자동 기록 (알림만 띄운다)
       await game.save();
+      if (c.save === 'auto' && game.toast) game.toast('여기까지 자동으로 기록했다.');
     } else if ('teleport' in c) {
       const t = c.teleport;
       await game.teleport(t.floor, t.at, t.dir);

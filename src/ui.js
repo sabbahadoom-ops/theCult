@@ -101,6 +101,7 @@
       });
     }
 
+    // o.disabled: 고를 수 없는 번호, o.fresh: 눈에 띄게 할 번호 (처음 나온 전투 명령), o.row·o.grid: 가로·격자 배치, o.cancel: Esc가 고를 번호
     choose(prompt, options, o = {}) {
       return new Promise(res => {
         this.showDialog(o.head || (this.game && this.game.inBattle ? '전투' : '기록'), this.game && this.game.inBattle);
@@ -118,6 +119,7 @@
           li.innerHTML = `<span class="n">${i + 1}</span><span></span>`;
           li.lastChild.textContent = label;
           if (disabled.includes(i)) li.classList.add('off');
+          if (o.fresh && o.fresh.includes(i)) { li.classList.add('new'); li.title = '처음 나온 행동'; }
           li.addEventListener('click', ev => { ev.stopPropagation(); pick(i); });
           li.addEventListener('mouseenter', () => { if (!disabled.includes(i)) { sel = i; paint(); } });
           list.appendChild(li);
@@ -191,8 +193,12 @@
         const disabled = cmds.map((c, i) => (c.disabled ? i : -1)).filter(i => i >= 0);
         const charging = b.alive().some(e => e.charging);
         const prompt = `HP ${st.hp}/${st.maxHp}${charging ? ' — 큰 공격이 온다' : ''} · 어떻게 할까?`;
-        const i = await this.choose(prompt, cmds.map(c => c.label), { head: `전투 · ${b.turn}턴`, disabled, row: true });
+        // 처음 나온 특별 명령(인사·의례·봉인 …)은 써 보기 전까지 눈에 띄게
+        const used = st.usedCmds || {};
+        const fresh = cmds.map((c, i) => (!c.disabled && !HE.BASIC_CMDS.has(c.type) && !used[c.type] ? i : -1)).filter(i => i >= 0);
+        const i = await this.choose(prompt, cmds.map(c => c.label), { head: `전투 · ${b.turn}턴`, disabled, fresh, row: true });
         const type = cmds[i] && cmds[i].type;
+        if (type && !HE.BASIC_CMDS.has(type)) (st.usedCmds = st.usedCmds || {})[type] = 1;
         if (type === 'attack' || type === 'shoot') {
           const alive = b.alive();
           if (alive.length <= 1) return { type, target: alive.length ? b.enemies.indexOf(alive[0]) : -1 };
@@ -537,7 +543,17 @@
       if (this.modal || !this.el.dialog.classList.contains('idle')) return;
       if (g && g.busy && g.anim) return;
       const f = g && g.state && !g.inBattle && !g.scene && !g.state.ended && this.el.map.hidden ? g.frontInfo() : null;
-      this.setText(f ? { door: '문이 있다 ▸ 조사', object: '무언가 있다 ▸ 조사' }[f] : '', 'hint');
+      const text = f ? { door: '문이 있다 ▸ 조사', object: '무언가 있다 ▸ 조사' }[f] : '';
+      this.setText(text && this.hintKey(g) ? `${text} [Space]` : text, 'hint');
+    }
+
+    // 조사 힌트에 키 이름을 붙일까: 키보드로 하고, 아직 물건을 HINT_KEY_UNTIL개 조사하기 전까지 (터치는 패드에 '조사' 버튼이 있다)
+    hintKey(g) {
+      if (this.touch == null) {
+        const w = this.doc.defaultView;
+        this.touch = !!(w && w.matchMedia && w.matchMedia('(hover: none), (pointer: coarse)').matches);
+      }
+      return !this.touch && Object.keys((g.state && g.state.examined) || {}).length < HE.HINT_KEY_UNTIL;
     }
 
     // 문 앞에 서면 문패 (몇 호실, 무슨 방)
